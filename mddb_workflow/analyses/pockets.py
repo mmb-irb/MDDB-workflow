@@ -23,9 +23,10 @@
 # Peter Schmldtke, Axel Bidon-Chanal, Javier Luque, Xavier Barril, “MDpocket: open-source cavity detection
 # and characterization on molecular dynamics trajectories.”, Bioinformatics. 2011 Dec 1;27(23):3276-85
 
-from os.path import exists, getsize, split
+from os.path import exists, getsize, split, join
 from os import remove, chdir, getcwd
 import re
+from glob import glob
 from concurrent.futures import ThreadPoolExecutor
 
 from subprocess import run, PIPE
@@ -34,9 +35,9 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from mddb_workflow.tools.get_reduced_trajectory import get_reduced_trajectory
-from mddb_workflow.utils.auxiliar import warn, ToolError, save_json, get_available_cpus
+from mddb_workflow.utils.auxiliar import warn, ToolError, save_json, get_available_cpus, get_available_memory
 from mddb_workflow.utils.file import File
-from mddb_workflow.utils.gmx_spells import copy_xtc_frames
+from mddb_workflow.utils.gmx_spells import copy_xtc_frames, count_complete_xtc_frames
 from mddb_workflow.utils.constants import GREY_HEADER, COLOR_END
 from mddb_workflow.utils.constants import OUTPUT_POCKETS_FILENAME, OUTPUT_POCKET_STRUCTURES_PREFIX
 from mddb_workflow.utils.constants import POCKETS_ANALYSIS_VERSION
@@ -52,8 +53,20 @@ KNOWN_MDPOCKET_ERRORS = set([
 ])
 
 # Pdb file with the grid points of all selected pockets together, followed by mdpocket in a single run
-UNION_POCKET_FILENAME = 'union_pocket.pdb'
+# Mdpocket outputs of this run start with the same prefix
+UNION_POCKET_PREFIX = 'union'
+UNION_POCKET_FILENAME = f'{UNION_POCKET_PREFIX}_pocket.pdb'
 
+# Peak memory of a mdpocket run following pockets along a trajectory (fpocket 4.2)
+# Measured 200 MB with 2,745 atoms and 320 MB with 25,399 atoms, i.e. about 190 MB plus 5 kB per atom
+# A 20% margin is added
+MDPOCKET_MEMORY_BASE = 230 * 1024 ** 2
+MDPOCKET_MEMORY_PER_ATOM = 6 * 1024
+
+# Maximum number of values in the arrays used to calculate pocket volumes (8 bytes each)
+VOLUME_BATCH_VALUES = 2_000_000
+
+# WARNING: The following rules and values are those of fpocket 4, which is pinned in the environment for this reason
 # Rules mdpocket uses to follow a selected pocket (fpocket 4, headers/mdpbase.h)
 # An alpha sphere (Voronoi vertex) belongs to the pocket in a frame if its center is this close to a pocket grid point
 # M_MDP_CUBE_SIDE / 2
@@ -80,6 +93,27 @@ def pockets(
     # DANI: Cuando hagamos threading y no haya limite de tamaño para cargar en mongo podremos hacer más pockets
     maximum_pockets_number: int = 10):
     """Perform the pockets analysis."""
+    # The analysis runs from the MD directory so mdpocket gets short paths (see below)
+    # Always come back to the current directory and remove the structure for mdpocket, even if the analysis fails
+    recovery_path = getcwd()
+    try:
+        analyze_pockets_from_md_directory(structure, trajectory_file, output_directory, pbc_selection, snapshots,
+            frames_limit, maximum_pockets_number)
+    finally:
+        chdir(recovery_path)
+        auxiliar_structure_filepath = join(split(output_directory)[0], MDPOCKET_STRUCTURE_FILENAME)
+        if exists(auxiliar_structure_filepath): remove(auxiliar_structure_filepath)
+
+
+def analyze_pockets_from_md_directory(
+    structure: 'Structure',
+    trajectory_file: 'File',
+    output_directory: str,
+    pbc_selection: 'Selection',
+    snapshots: int,
+    frames_limit: int,
+    maximum_pockets_number: int):
+    """Perform the pockets analysis. The working directory is changed to the MD directory."""
     # DANI: De momento, no se hacen pockets para simulaciones con residuos en PBC (e.g. membrana)
     # DANI: Esto es debido a que los átomos donde NO queremos que encuentre pockets no se pueden descartar
     # DANI: Descartarlos significa quitarlos, pero si los quitamos entonces podemos encontrar pockets donde están estos átomos
@@ -88,9 +122,6 @@ def pockets(
     if pbc_selection:
         print(' Pockets analysis will be skipped since we have PBC atoms')
         return
-
-    # Set output filepaths
-    output_analysis_filepath = f'{output_directory}/{OUTPUT_POCKETS_FILENAME}'
 
     # Set a reduced trajectory with only 100 frames
     # Get the step between frames of the new reduced trajectory, since it will be append to the output
@@ -108,10 +139,9 @@ def pockets(
 
     # Save the MD path
     md_path, output_directory_name = split(output_directory)
-    # Save the current working directory so we can recover it later
-    recovery_path = getcwd()
 
     # Move to the MD path so all relative paths become shorter
+    # Note that the caller recovers the original directory
     chdir(md_path)
 
     # Now set the structure and trajectory paths relative to the current new location
@@ -373,9 +403,6 @@ def pockets(
 
     if len(pockets) == 0:
         print(' No pockets were found')
-        # Recover the original directory
-        remove(auxiliar_structure_filepath)
-        chdir(recovery_path)
         return
     # Sort pockets by their number of points, biggest first
     biggest_pockets = sorted(pockets.values(), key=len, reverse=True)
@@ -407,31 +434,41 @@ def pockets(
     union_pocket_filename = f'{output_directory_name}/{UNION_POCKET_FILENAME}'
     write_pocket_pdb(union_pocket_filename, set().union(*biggest_pockets), origin, dimensions)
 
-    # Split frames in as many chunks as CPUs we have
+    # Count the frames mdpocket can read, since the last frame may be incomplete (e.g. after an interrupted transfer)
+    readable_frames, incomplete_last_frame = count_complete_xtc_frames(auxiliar_trajectory_filepath)
+    if readable_frames != frames:
+        warn(f'Pockets are followed along {readable_frames} frames instead of the expected {frames}')
+    frames = readable_frames
+
+    # Split frames in chunks which are analyzed in parallel, one per CPU as long as there is memory for all of them
     # Every frame is analyzed on its own, so chunks can be analyzed in parallel and then put together
     # The only exception are pocket atoms, which come from the first frame and thus from the first chunk
-    chunks = max(1, min(get_available_cpus(), frames))
-    bounds = [round(c * frames / chunks) for c in range(chunks + 1)]
+    processes = get_mdpocket_processes(len(structure.atoms), frames)
+    chunks = get_frame_chunks(frames, processes)
     # Frame limits are in the output name so outputs from a previous run with different chunks are never mixed
-    chunk_outputs = [f'{output_directory_name}/union_{bounds[c]}-{bounds[c+1]}' for c in range(chunks)]
+    chunk_outputs = [f'{output_directory_name}/{UNION_POCKET_PREFIX}_{start}-{end}' for start, end in chunks]
+    # Use the trajectory as it is if there is a single chunk, unless mdpocket would read an incomplete frame
+    use_trajectory_as_is = len(chunks) == 1 and not incomplete_last_frame
 
-    def analyze_chunk(c: int):
-        """Analyze one chunk of frames.
+    def analyze_chunk(c: int) -> list[tuple[np.ndarray, np.ndarray]]:
+        """Analyze one chunk of frames and return the alpha spheres in every frame.
 
         Output files:
         - <prefix>_mdpocket.pdb: alpha spheres in the union pocket for every frame, each frame closed by 'ENDMDL'
         - <prefix>_mdpocket_atoms.pdb: atoms around the union pocket for every frame
         - <prefix>_descriptors.txt: descriptors of the union pocket for every frame, which we do not use
         """
+        start, end = chunks[c]
         chunk_output = chunk_outputs[c]
-        chunk_frames = bounds[c+1] - bounds[c]
         # Skip this chunk if it was already analyzed
-        if is_mdpocket_run_complete(chunk_output, chunk_frames): return
-        # Write a trajectory with the frames in this chunk, unless we have a single chunk
+        alpha_spheres = read_finished_mdpocket_run(chunk_output, end - start)
+        if alpha_spheres is not None: return alpha_spheres
+        # Write a trajectory with the frames in this chunk
         chunk_trajectory_filepath = auxiliar_trajectory_filepath
-        if chunks > 1:
+        if not use_trajectory_as_is:
             chunk_trajectory_filepath = f'{chunk_output}.xtc'
-            copy_xtc_frames(auxiliar_trajectory_filepath, chunk_trajectory_filepath, list(range(bounds[c], bounds[c+1])))
+            copy_xtc_frames(auxiliar_trajectory_filepath, chunk_trajectory_filepath, list(range(start, end)),
+                allow_incomplete_last_frame=True)
         error_logs = run([
             "mdpocket",
             "--trajectory_file",
@@ -451,50 +488,27 @@ def pockets(
             # Note that it does not change the alpha spheres mdpocket finds
             "-v", "1",
         ], stdout=PIPE, stderr=PIPE).stderr.decode()
-        if chunks > 1: remove(chunk_trajectory_filepath)
+        if not use_trajectory_as_is: remove(chunk_trajectory_filepath)
         # If outputs are not complete at this point then something went wrong
-        if not is_mdpocket_run_complete(chunk_output, chunk_frames):
+        alpha_spheres = read_finished_mdpocket_run(chunk_output, end - start)
+        if alpha_spheres is None:
             print(error_logs)
-            raise ToolError(f'Something went wrong with mdpocket while analysing pockets in frames {bounds[c]+1}-{bounds[c+1]}')
+            raise ToolError(f'Something went wrong with mdpocket while analysing pockets in frames {start+1}-{end}')
+        return alpha_spheres
 
-    print(f' Analyzing {pockets_number} pockets along {frames} frames with {chunks} mdpocket run(s) in parallel')
-    with ThreadPoolExecutor(max_workers=chunks) as executor:
-        # Note that the list is required to raise errors from the threads
-        list(executor.map(analyze_chunk, range(chunks)))
-
-    # Mine the alpha spheres of the union pocket in every frame, in order
-    frame_alpha_spheres = []
-    for chunk_output in chunk_outputs:
-        frame_alpha_spheres += read_alpha_spheres(chunk_output + '_mdpocket.pdb')
-    if len(frame_alpha_spheres) != frames:
-        raise ToolError(f'Expected {frames} frames in mdpocket outputs but found {len(frame_alpha_spheres)}')
+    print(f' Analyzing {pockets_number} pockets along {frames} frames with {len(chunks)} mdpocket run(s) in parallel')
+    with ThreadPoolExecutor(max_workers=len(chunks)) as executor:
+        # Note that the list is also required to raise errors from the threads
+        chunk_alpha_spheres = list(executor.map(analyze_chunk, range(len(chunks))))
+    frame_alpha_spheres = [frame for alpha_spheres in chunk_alpha_spheres for frame in alpha_spheres]
     # Mine the atoms around the union pocket in the first frame
     atom_numbers, atom_coordinates = read_first_frame_atoms(chunk_outputs[0] + '_mdpocket_atoms.pdb')
 
     # Split alpha spheres and atoms among pockets, with the same rules mdpocket uses to follow a pocket
+    # Random numbers for volumes are seeded by pocket so volumes are reproducible
     for p, pocket_name in enumerate(pocket_names, 1):
-        # Set a tree with the pocket grid points to find what is close to them
-        pocket_tree = cKDTree(pocket_coordinates[p-1])
-        # Get the atoms close to the pocket in the first frame
-        # Atoms keep the order in the mdpocket output, which is the order in the structure
-        atoms = []
-        if len(atom_coordinates) > 0:
-            distances, _ = pocket_tree.query(atom_coordinates, distance_upper_bound=ATOM_DISTANCE_CUTOFF + 0.1)
-            atoms = [number for number, distance in zip(atom_numbers, distances) if distance <= ATOM_DISTANCE_CUTOFF]
-        # Get the volume of the alpha spheres close to the pocket in every frame
-        # Random numbers are seeded by pocket so volumes are reproducible
-        random_generator = np.random.default_rng(p)
-        volumes = []
-        for centers, radii in frame_alpha_spheres:
-            # Note that a pocket with no alpha spheres in a frame has volume 0, as mdpocket says
-            if len(centers) == 0:
-                volumes.append(0.0)
-                continue
-            distances, _ = pocket_tree.query(centers, distance_upper_bound=VERTEX_DISTANCE_CUTOFF + 0.1)
-            in_pocket = distances <= VERTEX_DISTANCE_CUTOFF
-            volume = get_alpha_spheres_volume(centers[in_pocket], radii[in_pocket], random_generator)
-            # Round as mdpocket writes volumes
-            volumes.append(round(volume, 2))
+        atoms, volumes = split_union_pocket(pocket_coordinates[p-1], atom_numbers, atom_coordinates,
+            frame_alpha_spheres, np.random.default_rng(p))
 
         # Format the mined data and append it to the output data
         # NEVER FORGET: Mdpocket descriptors of the union pocket are not those of each pocket
@@ -507,15 +521,38 @@ def pockets(
 
         output_analysis.append(output)
 
-    # Recover the original directory
-    remove(auxiliar_structure_filepath)
-    chdir(recovery_path)
-
     # By default, the starting frame is always 0
     start = 0
 
     # Export the analysis in json format
-    save_json({'data': output_analysis, 'start': start, 'step': step, 'version': POCKETS_ANALYSIS_VERSION}, output_analysis_filepath)
+    # Note that we are in the MD directory
+    save_json({'data': output_analysis, 'start': start, 'step': step, 'version': POCKETS_ANALYSIS_VERSION},
+        f'{output_directory_name}/{OUTPUT_POCKETS_FILENAME}')
+
+    # Remove the union pocket files, which are not needed anymore
+    # Note that this includes outputs of interrupted runs with a different number of chunks
+    for union_filepath in glob(f'{output_directory_name}/{UNION_POCKET_PREFIX}_*'):
+        remove(union_filepath)
+
+
+def get_mdpocket_processes(atoms: int, frames: int) -> int:
+    """Set how many mdpocket runs we have in parallel: one per CPU, as long as there is memory for all of them."""
+    processes = min(get_available_cpus(), frames)
+    available_memory = get_available_memory()
+    if available_memory is not None:
+        run_memory = MDPOCKET_MEMORY_BASE + MDPOCKET_MEMORY_PER_ATOM * atoms
+        processes = min(processes, available_memory // run_memory)
+    return max(1, processes)
+
+
+def get_frame_chunks(frames: int, chunks: int) -> list[tuple[int, int]]:
+    """Split frames in consecutive chunks of similar size, as long as there are frames for all of them.
+
+    Return the first frame of each chunk and the first frame after it.
+    """
+    chunks = max(1, min(chunks, frames))
+    bounds = [round(c * frames / chunks) for c in range(chunks + 1)]
+    return list(zip(bounds[:-1], bounds[1:]))
 
 
 def write_pocket_pdb(filepath: str, grid_indices: set, origin: tuple, dimensions: tuple) -> np.ndarray:
@@ -541,18 +578,23 @@ def write_pocket_pdb(filepath: str, grid_indices: set, origin: tuple, dimensions
     return np.array(coordinates, dtype=float).reshape(-1, 3)
 
 
-def is_mdpocket_run_complete(output_prefix: str, frames: int) -> bool:
-    """Check if a 'selected pocket' mdpocket run finished, i.e. it wrote alpha spheres for all frames and pocket atoms."""
+def read_finished_mdpocket_run(output_prefix: str, frames: int) -> Optional[list[tuple[np.ndarray, np.ndarray]]]:
+    """Read the alpha spheres of a finished 'selected pocket' mdpocket run (see read_alpha_spheres).
+
+    Return None if the run is missing or did not finish, i.e. it did not write alpha spheres for all frames
+    or atoms for the first frame (e.g. it was interrupted).
+    """
     alpha_spheres_filename = output_prefix + '_mdpocket.pdb'
     atoms_filename = output_prefix + '_mdpocket_atoms.pdb'
     if not exists(alpha_spheres_filename) or not exists(atoms_filename):
-        return False
-    with open(alpha_spheres_filename, 'r') as file:
-        written_frames = sum(1 for line in file if line.startswith('ENDMDL'))
-    if written_frames != frames:
-        return False
+        return None
+    alpha_spheres = read_alpha_spheres(alpha_spheres_filename)
+    if len(alpha_spheres) != frames:
+        return None
     with open(atoms_filename, 'r') as file:
-        return any(line.startswith('ENDMDL') for line in file)
+        if not any(line.startswith('ENDMDL') for line in file):
+            return None
+    return alpha_spheres
 
 
 def read_alpha_spheres(filepath: str) -> list[tuple[np.ndarray, np.ndarray]]:
@@ -564,24 +606,23 @@ def read_alpha_spheres(filepath: str) -> list[tuple[np.ndarray, np.ndarray]]:
     ATOM      1    C STP     4      35.386  22.432  34.989    0.00     3.83
     Mdpocket repeats an alpha sphere once per pocket point close to it, one after the other.
     These repetitions are removed since they do not change the pocket volume.
+    Lines after the last 'ENDMDL' are ignored, since the file may end in the middle of a frame if mdpocket was interrupted.
     """
-    frames = []
-    current_frame = []
+    alpha_spheres = []
+    frame_lines = []
     with open(filepath, 'r') as file:
         for line in file:
             if line.startswith('ATOM'):
-                # Columns are fixed: numbers which do not fit are written in hexadecimal
-                current_frame.append((float(line[30:38]), float(line[38:46]), float(line[46:54]), float(line[65:71])))
+                frame_lines.append(line)
             elif line.startswith('ENDMDL'):
-                frames.append(current_frame)
-                current_frame = []
-    alpha_spheres = []
-    for frame in frames:
-        values = np.array(frame, dtype=float).reshape(-1, 4)
-        # Remove consecutive repetitions
-        if len(values) > 1:
-            values = values[np.r_[True, np.any(values[1:] != values[:-1], axis=1)]]
-        alpha_spheres.append((values[:, 0:3], values[:, 3]))
+                # Columns are fixed: numbers which do not fit are written in hexadecimal
+                values = np.array([(float(line[30:38]), float(line[38:46]), float(line[46:54]), float(line[65:71]))
+                    for line in frame_lines], dtype=float).reshape(-1, 4)
+                # Remove consecutive repetitions
+                if len(values) > 1:
+                    values = values[np.r_[True, np.any(values[1:] != values[:-1], axis=1)]]
+                alpha_spheres.append((values[:, 0:3], values[:, 3]))
+                frame_lines = []
     return alpha_spheres
 
 
@@ -605,35 +646,76 @@ def read_first_frame_atoms(filepath: str) -> tuple[list[int], np.ndarray]:
     return numbers, np.array(coordinates, dtype=float).reshape(-1, 3)
 
 
+def split_union_pocket(
+    pocket_coordinates: np.ndarray,
+    atom_numbers: list[int],
+    atom_coordinates: np.ndarray,
+    frame_alpha_spheres: list[tuple[np.ndarray, np.ndarray]],
+    random_generator: np.random.Generator,
+) -> tuple[list[int], list[float]]:
+    """Get the atoms of a pocket and its volume in every frame from those of the union pocket.
+
+    Pocket atoms are those close to a pocket grid point in the first frame (ATOM_DISTANCE_CUTOFF).
+    Alpha spheres of the pocket in a frame are those whose center is close to a pocket grid point (VERTEX_DISTANCE_CUTOFF).
+    These are the rules mdpocket uses to follow a pocket.
+    Atoms keep their order, which is the order in the structure.
+    A pocket with no alpha spheres in a frame has volume 0, as mdpocket says.
+    """
+    # Set a tree with the pocket grid points to find what is close to them
+    pocket_tree = cKDTree(pocket_coordinates)
+    atoms = []
+    if len(atom_coordinates) > 0:
+        distances, _ = pocket_tree.query(atom_coordinates, distance_upper_bound=ATOM_DISTANCE_CUTOFF + 0.1)
+        atoms = [number for number, distance in zip(atom_numbers, distances) if distance <= ATOM_DISTANCE_CUTOFF]
+    volumes = []
+    for centers, radii in frame_alpha_spheres:
+        if len(centers) == 0:
+            volumes.append(0.0)
+            continue
+        distances, _ = pocket_tree.query(centers, distance_upper_bound=VERTEX_DISTANCE_CUTOFF + 0.1)
+        in_pocket = distances <= VERTEX_DISTANCE_CUTOFF
+        volume = get_alpha_spheres_volume(centers[in_pocket], radii[in_pocket], random_generator)
+        # Round as mdpocket writes volumes
+        volumes.append(round(volume, 2))
+    return atoms, volumes
+
+
+def get_volume_box(centers: np.ndarray, radii: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Get the box where fpocket throws random points to calculate the volume of a set of alpha spheres.
+
+    Fpocket (get_verts_volume_ptr) goes through spheres in order and, for every axis, a sphere which lowers
+    the minimum does not raise the maximum, even if it reaches further. Both limits use the corrected radius
+    with the same sign: minimum = center - radius + correction and maximum = center + radius + correction.
+    Return the minimum and maximum of the box in every axis.
+    """
+    lows = centers - radii[:, None] + VOLUME_RADIUS_CORRECTION
+    highs = centers + radii[:, None] + VOLUME_RADIUS_CORRECTION
+    # The minimum before every sphere and whether every sphere lowers it
+    running_minimums = np.minimum.accumulate(lows, axis=0)
+    lowering = lows[1:] < running_minimums[:-1]
+    # The maximum is raised by the first sphere and by every sphere which does not lower the minimum
+    box_max = np.max(np.where(lowering, highs[0], highs[1:]), axis=0, initial=-np.inf)
+    return running_minimums[-1], np.maximum(highs[0], box_max)
+
+
 def get_alpha_spheres_volume(centers: np.ndarray, radii: np.ndarray, random_generator: np.random.Generator) -> float:
     """Calculate the volume of a set of alpha spheres with the Monte Carlo method fpocket uses for pocket volumes.
 
-    This is the same method as fpocket get_verts_volume_ptr (src/voronoi.c), including its box:
-    every sphere extends the minimum, or else the maximum, of every axis by its corrected radius.
-    Random points are thrown in the box and the volume is the box volume times the fraction of points
-    falling inside any sphere with the corrected radius.
+    This is the same method as fpocket get_verts_volume_ptr (src/voronoi.c): random points are thrown in a box
+    (see get_volume_box) and the volume is the box volume times the fraction of points falling inside any sphere
+    with the corrected radius.
     """
     if len(centers) == 0:
         return 0.0
-    correction = VOLUME_RADIUS_CORRECTION
-    lows = centers - radii[:, None] + correction
-    highs = centers + radii[:, None] + correction
-    box_min = lows[0].copy()
-    box_max = highs[0].copy()
-    for low, high in zip(lows[1:], highs[1:]):
-        for axis in range(3):
-            if box_min[axis] > low[axis]:
-                box_min[axis] = low[axis]
-            elif box_max[axis] < high[axis]:
-                box_max[axis] = high[axis]
+    box_min, box_max = get_volume_box(centers, radii)
     box_volume = float(np.prod(box_max - box_min))
     points = random_generator.uniform(box_min, box_max, size=(VOLUME_RANDOM_POINTS, 3))
-    squared_radii = (radii + correction) ** 2
+    squared_radii = (radii + VOLUME_RADIUS_CORRECTION) ** 2
     squared_center_norms = (centers ** 2).sum(axis=1)
     # Count points inside any sphere
-    # Squared distances are calculated as |p|² + |c|² - 2 p·c, in batches of points to save memory
+    # Squared distances are calculated as |p|² + |c|² - 2 p·c, in batches of points to bound memory
     inside = 0
-    batch = 10000
+    batch = max(1, VOLUME_BATCH_VALUES // len(centers))
     for start in range(0, VOLUME_RANDOM_POINTS, batch):
         batch_points = points[start:start+batch]
         squared_distances = (batch_points ** 2).sum(axis=1)[:, None] + squared_center_norms[None, :] - 2 * batch_points @ centers.T

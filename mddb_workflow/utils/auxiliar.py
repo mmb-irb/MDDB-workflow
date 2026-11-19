@@ -1073,6 +1073,106 @@ def get_available_cpus() -> int:
     return max(cpus, 1)
 
 
+def _read_integer_file(filepath: str) -> Optional[int]:
+    """Read a file holding a single integer (e.g. a cgroup limit). Return None if it is missing or not an integer."""
+    try:
+        with open(filepath, 'r') as file:
+            value = file.read().strip()
+    except OSError:
+        return None
+    return int(value) if value.isdigit() else None
+
+
+def _read_key_values(filepath: str) -> dict[str, int]:
+    """Read a file of 'key value' lines (e.g. /proc/meminfo or a cgroup memory.stat). Missing files give no values."""
+    values = {}
+    try:
+        with open(filepath, 'r') as file:
+            for line in file:
+                fields = line.replace(':', ' ').split()
+                if len(fields) >= 2 and fields[1].isdigit():
+                    values[fields[0]] = int(fields[1])
+    except OSError:
+        pass
+    return values
+
+
+def _get_cgroup_memory_limits() -> list[tuple[int, int]]:
+    """Get the memory limits of the cgroups of this process and their parents, with the memory each one uses.
+
+    Both cgroup v1 (e.g. SLURM jobs in the IRB cluster) and v2 (e.g. systemd units, containers) are read.
+    File cache is not counted as used, since it is released when memory is needed.
+    Return a list of (limit, used) in bytes.
+    """
+    limits = []
+    try:
+        with open('/proc/self/cgroup', 'r') as file:
+            lines = file.read().splitlines()
+    except OSError:
+        return limits
+    for line in lines:
+        fields = line.split(':', 2)
+        if len(fields) != 3: continue
+        hierarchy, controllers, path = fields
+        # cgroup v2
+        if hierarchy == '0' and controllers == '':
+            root, limit_name, usage_name, cache_key = '/sys/fs/cgroup', 'memory.max', 'memory.current', 'file'
+        # cgroup v1, memory controller
+        elif 'memory' in controllers.split(','):
+            root, limit_name, usage_name, cache_key = '/sys/fs/cgroup/memory', 'memory.limit_in_bytes', 'memory.usage_in_bytes', 'total_cache'
+        else:
+            continue
+        # The limit may be set in any parent cgroup
+        while True:
+            directory = root + path.rstrip('/')
+            limit = _read_integer_file(f'{directory}/{limit_name}')
+            # Note that cgroup v1 sets a huge number when there is no limit, and v2 sets 'max'
+            if limit is not None and limit < 2 ** 60:
+                used = _read_integer_file(f'{directory}/{usage_name}') or 0
+                cache = _read_key_values(f'{directory}/memory.stat').get(cache_key, 0)
+                limits.append((limit, max(used - cache, 0)))
+            if path in ('', '/'): break
+            path = os.path.dirname(path)
+    return limits
+
+
+def get_available_memory() -> Optional[int]:
+    """Estimate the memory this process may still use, in bytes. Return None if it can not be known (e.g. in macOS).
+
+    The free memory of the machine is wrong in clusters and containers, which limit the memory of each job.
+    Take the lowest of the memory available in the machine, the memory requested to SLURM minus what this
+    process uses, and the cgroup memory limits of this process minus what their cgroups use.
+    """
+    available = []
+    # Memory available in the machine, in kB
+    machine_available = _read_key_values('/proc/meminfo').get('MemAvailable')
+    if machine_available is not None:
+        available.append(machine_available * 1024)
+    # Memory requested to SLURM, in MB, either for the whole job in the node or per CPU
+    # Note that 0 (--mem=0) requests all the memory in the node, which the machine and cgroup limits already cover
+    slurm_memory = None
+    memory_per_node = os.environ.get('SLURM_MEM_PER_NODE')
+    memory_per_cpu = os.environ.get('SLURM_MEM_PER_CPU')
+    if memory_per_node and memory_per_node.isdigit() and int(memory_per_node) > 0:
+        slurm_memory = int(memory_per_node) * 1024 ** 2
+    elif memory_per_cpu and memory_per_cpu.isdigit() and int(memory_per_cpu) > 0:
+        slurm_memory = int(memory_per_cpu) * 1024 ** 2 * get_available_cpus()
+    if slurm_memory is not None:
+        # Resident memory of this process: second field of /proc/self/statm, in pages
+        used = 0
+        try:
+            with open('/proc/self/statm', 'r') as file:
+                used = int(file.read().split()[1]) * os.sysconf('SC_PAGE_SIZE')
+        except (OSError, IndexError, ValueError, AttributeError):
+            pass
+        available.append(slurm_memory - used)
+    # Memory limits of the cgroups of this process
+    for limit, used in _get_cgroup_memory_limits():
+        available.append(limit - used)
+    if len(available) == 0: return None
+    return max(min(available), 0)
+
+
 def _timeout_worker(func, result_queue, args, kwargs):
     """Worker function that runs in a separate process for timeout support."""
     try:

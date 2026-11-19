@@ -47,17 +47,26 @@ Changed
   parts of the molecule are kept
 - The pockets analysis (``pockets``) follows all selected pockets in a single mdpocket run instead of one run per
   pocket, since every run repeats the whole pocket search in every frame. The frames of this run are split in chunks
-  analysed in parallel, one per CPU, and alpha spheres and atoms are split among pockets with the rules mdpocket uses.
+  analysed in parallel, one per CPU as long as there is memory for all of them (SLURM and cgroup limits included),
+  and alpha spheres and atoms are split among pockets with the rules mdpocket uses.
   Pocket volumes use fpocket's own Monte Carlo method with a seeded generator, so they are reproducible. Pocket grids
   and atoms are those of the previous analysis and volumes differ within mdpocket's own noise (about 2% per frame),
   while the analysis is about 15 times faster on 16 CPUs. Per-pocket ``.dx`` grids are no longer written: mdpocket
-  does not read them and the loader does not upload them, and they were most of the output disk
+  does not read them and the loader does not upload them, and they were most of the output disk. fpocket is pinned to
+  version 4 in the environment, since the analysis copies its rules and volume method
 
 Removed
 -------
 - Remove the biobb_mem dependency, only used for the FATSLiM area per lipid. LiPyphilic (thickness) and pygorder
   (lipid order), which came with it, are now required directly. Environments no longer get biobb_common, FATSLiM and
   MDAHOLE2
+
+Fixed
+-----
+- Pockets analysis: frames where mdpocket finds no pocket at all no longer shift the volumes of the following frames
+  (they have volume 0), a pocket run interrupted half way is no longer taken as finished when the analysis is resumed,
+  pockets are followed only along the complete frames of the trajectory, and a failed analysis no longer leaves the
+  process in the MD directory
 
 [0.1.15] - 2026-12-01
 =====================

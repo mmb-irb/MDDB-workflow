@@ -15,7 +15,8 @@ dependencies:
   # Its version is pinned since the energies golden test (test/unittests/test_energies.py) holds the values it prints
   - bioconda::cmip=2.7.0
   # Fpocket is used for the pockets analysis
-  - fpocket
+  # The analysis follows pockets with the rules and volume method of mdpocket 4 (analyses/pockets.py), hence the pin
+  - fpocket >=4,<5
   # Gromacs is used for several processing and analysis steps
   - bioconda::gromacs_mddb=2025.3=he1b2d42_6
   # MDanalysis is used for some processing steps
