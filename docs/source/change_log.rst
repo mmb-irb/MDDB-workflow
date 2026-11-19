@@ -45,6 +45,13 @@ Changed
 - Screenshots (project, clusters and markov) are WebP with a transparent background instead of JPG, so they look good
   in dark mode. VMD renders them over white and over black and the transparency comes from the difference, so white
   parts of the molecule are kept
+- The pockets analysis (``pockets``) follows all selected pockets in a single mdpocket run instead of one run per
+  pocket, since every run repeats the whole pocket search in every frame. The frames of this run are split in chunks
+  analysed in parallel, one per CPU, and alpha spheres and atoms are split among pockets with the rules mdpocket uses.
+  Pocket volumes use fpocket's own Monte Carlo method with a seeded generator, so they are reproducible. Pocket grids
+  and atoms are those of the previous analysis and volumes differ within mdpocket's own noise (about 2% per frame),
+  while the analysis is about 15 times faster on 16 CPUs. Per-pocket ``.dx`` grids are no longer written: mdpocket
+  does not read them and the loader does not upload them, and they were most of the output disk
 
 Removed
 -------

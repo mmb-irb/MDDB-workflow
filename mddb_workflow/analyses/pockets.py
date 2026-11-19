@@ -6,8 +6,13 @@
 # The analysis is performed over 100 frames selected along the trajectory. First of all, an 'MDpocket'
 # analysis is run over these frames thus generating an output grid file. This grid contains a measure
 # of frequency of how many times the pocket was open during the trajectory. The most stable and wide
-# pockets are selected from this grid and then analyzed again with MDpocket individually. This second
-# run returns dynamic data of the pocket volume and drugability score, among others.
+# pockets are selected from this grid and then analyzed again with MDpocket along the trajectory. This
+# second run returns, for every frame, the alpha spheres (Voronoi vertices) found in the pocket and the
+# atoms around it, from which we get the pocket volume in every frame.
+#
+# MDpocket can only follow one pocket per run and every run repeats the whole pocket search in every
+# frame, so all selected pockets are followed together in a single run and then split among pockets
+# with the same rules MDpocket uses. Frames of this run are split in chunks analyzed in parallel.
 #
 # Vincent Le Guilloux, Peter Schmidtke and Pierre Tuffery, “Fpocket: An open source platform for ligand
 # pocket detection”, BMC Bioinformatics 2009, 10:168
@@ -21,30 +26,47 @@
 from os.path import exists, getsize, split
 from os import remove, chdir, getcwd
 import re
+from concurrent.futures import ThreadPoolExecutor
 
 from subprocess import run, PIPE
 
+import numpy as np
+from scipy.spatial import cKDTree
+
 from mddb_workflow.tools.get_reduced_trajectory import get_reduced_trajectory
-from mddb_workflow.utils.auxiliar import warn, ToolError, save_json
+from mddb_workflow.utils.auxiliar import warn, ToolError, save_json, get_available_cpus
 from mddb_workflow.utils.file import File
+from mddb_workflow.utils.gmx_spells import copy_xtc_frames
 from mddb_workflow.utils.constants import GREY_HEADER, COLOR_END
 from mddb_workflow.utils.constants import OUTPUT_POCKETS_FILENAME, OUTPUT_POCKET_STRUCTURES_PREFIX
 from mddb_workflow.utils.constants import POCKETS_ANALYSIS_VERSION
 from mddb_workflow.utils.type_hints import *
 
-CURSOR_UP_ONE = '\x1b[1A'
-ERASE_LINE = '\x1b[2K'
-ERASE_PREVIOUS_LINE = CURSOR_UP_ONE + ERASE_LINE
-
 # Mdpocket can not read mmCIF so we give it a PDB
 # Note that pocket atoms are read by their number so chains do not matter
 MDPOCKET_STRUCTURE_FILENAME = '.mdpocket_structure.pdb'
-ERASE_4_PREVIOUS_LINES = ERASE_PREVIOUS_LINE + ERASE_PREVIOUS_LINE + ERASE_PREVIOUS_LINE + ERASE_PREVIOUS_LINE + CURSOR_UP_ONE
 
 # Set some known error logs to check if we are having them
 KNOWN_MDPOCKET_ERRORS = set([
     'Error in creating clustering tree, return NULL pointer...breaking up'
 ])
+
+# Pdb file with the grid points of all selected pockets together, followed by mdpocket in a single run
+UNION_POCKET_FILENAME = 'union_pocket.pdb'
+
+# Rules mdpocket uses to follow a selected pocket (fpocket 4, headers/mdpbase.h)
+# An alpha sphere (Voronoi vertex) belongs to the pocket in a frame if its center is this close to a pocket grid point
+# M_MDP_CUBE_SIDE / 2
+VERTEX_DISTANCE_CUTOFF = 1.0
+# The pocket atoms are those this close to a pocket grid point in the first frame
+# M_MDP_WP_ATOM_DIST
+ATOM_DISTANCE_CUTOFF = 4.0
+
+# Monte Carlo volume of a set of alpha spheres, as fpocket computes the pocket volume (src/voronoi.c, get_verts_volume_ptr)
+# Alpha sphere radii are corrected by this value, as fpocket does when it calculates pocket descriptors
+VOLUME_RADIUS_CORRECTION = -1.6
+# Number of random points: 100 repetitions of 300 points (M_MC_ITER) in fpocket
+VOLUME_RANDOM_POINTS = 100 * 300
 
 
 def pockets(
@@ -363,184 +385,123 @@ def pockets(
         biggest_pockets = biggest_pockets[0:maximum_pockets_number]
         pockets_number = maximum_pockets_number
 
-    # First of all, get all header lines from the original grid file
-    # We need them to write grid files further
-    with open(grid_filename, 'r') as file:
-        header_lines = []
-        header_pattern = "^[a-z]"
-        for line in file:
-            if re.match(header_pattern, line):
-                header_lines.append(line)
-            elif re.match(grid_values_pattern, line):
-                break
-
     # Set the dict where all output data will be stored
     output_analysis = []
 
     # Set the output pocket structure files prefix
     output_pocket_structure_prefix = f'{output_directory_name}/{OUTPUT_POCKET_STRUCTURES_PREFIX}_'
 
-    # Next, we analyze each selected pocket independently. The steps for each pocket are:
-    # 1 - Create a new grid file
-    # 2 - Conver the grid to pdb
-    # 3 - Analyze this pdb with mdpocket
-    # 4 - Harvest the volumes over time and write them in the pockets analysis file
+    # Next, we follow the selected pockets along the trajectory. The steps are:
+    # 1 - Write the grid points of each pocket in a pdb file, and all of them together in the union pocket pdb file
+    # 2 - Analyze the union pocket with mdpocket, splitting frames in chunks which are analyzed in parallel
+    # 3 - Split the alpha spheres and atoms of the union pocket among pockets and calculate pocket volumes
+    # Note that mdpocket repeats the whole pocket search in every frame for every pocket it follows
+    # Following pockets one by one repeats this search for every pocket, which is most of the time of this analysis
+    pocket_names = []
+    pocket_coordinates = []
     for p, pocket_indices in enumerate(biggest_pockets, 1):
         # WARNING: This name must match the final name of the pocket file once loaded in the database
-        pocket_name = 'pocket_' + str(p).zfill(2)
-        pocket_output = output_directory_name + '/' + pocket_name
-        # Check if current pocket files already exist and are complete. If so, skip this pocket
-        # Output files:
-        # - pX.dx: it is created and completed at the begining by this workflow
-        # - pX_descriptors.txt: it is created at the begining and completed along the mdpocket progress
-        # - pX_mdpocket_atoms.pdb: it is completed at the begining but remains size 0 until the end of mdpocket
-        # - pX_mdpocket.pdb: it is completed at the begining but remains size 0 until the end of mdpocket
-        # Note that checking pX_mdpocket_atoms.pdb or pX_mdpocket.pdb is enought to know if mdpocket was completed
-        checking_filename = pocket_output + '_mdpocket.pdb'
-        if not (exists(checking_filename) and getsize(checking_filename) > 0):
+        pocket_names.append('pocket_' + str(p).zfill(2))
+        pocket_structure_filename = f'{output_pocket_structure_prefix}{str(p).zfill(2)}.pdb'
+        pocket_coordinates.append(write_pocket_pdb(pocket_structure_filename, pocket_indices, origin, dimensions))
+    union_pocket_filename = f'{output_directory_name}/{UNION_POCKET_FILENAME}'
+    write_pocket_pdb(union_pocket_filename, set().union(*biggest_pockets), origin, dimensions)
 
-            # Update the logs
-            print(f' Analyzing pocket {p}/{pockets_number}', end='\r')
+    # Split frames in as many chunks as CPUs we have
+    # Every frame is analyzed on its own, so chunks can be analyzed in parallel and then put together
+    # The only exception are pocket atoms, which come from the first frame and thus from the first chunk
+    chunks = max(1, min(get_available_cpus(), frames))
+    bounds = [round(c * frames / chunks) for c in range(chunks + 1)]
+    # Frame limits are in the output name so outputs from a previous run with different chunks are never mixed
+    chunk_outputs = [f'{output_directory_name}/union_{bounds[c]}-{bounds[c+1]}' for c in range(chunks)]
 
-            # Create the new grid for this pocket, where all values from other pockets are set to 0
-            new_grid_values = [str(value).ljust(5, '0') if v in pocket_indices else '0.000' for v, value in enumerate(grid_values)]
-            new_grid_filename = output_directory_name + '/' + pocket_name + '.dx'
-            with open(new_grid_filename, 'w') as file:
-                # Write the header lines
-                for line in header_lines:
-                    file.write(line)
-                # Write values in lines of 3 values
-                count = 0
-                line = ''
-                for value in new_grid_values:
-                    if count == 0:
-                        line = value
-                        count += 1
-                    elif count == 1:
-                        line = line + ' ' + value
-                        count += 1
-                    elif count == 2:
-                        line = line + ' ' + value + ' \n'
-                        file.write(line)
-                        count = 0
+    def analyze_chunk(c: int):
+        """Analyze one chunk of frames.
 
-            def get_coordinates(index: int) -> tuple:
-                """Get the 'x, y, z' coordinates of a given grid point index."""
-                x, rem = divmod(index, yl*zl)
-                y, z = divmod(rem, zl)
-                return (x, y, z)
+        Output files:
+        - <prefix>_mdpocket.pdb: alpha spheres in the union pocket for every frame, each frame closed by 'ENDMDL'
+        - <prefix>_mdpocket_atoms.pdb: atoms around the union pocket for every frame
+        - <prefix>_descriptors.txt: descriptors of the union pocket for every frame, which we do not use
+        """
+        chunk_output = chunk_outputs[c]
+        chunk_frames = bounds[c+1] - bounds[c]
+        # Skip this chunk if it was already analyzed
+        if is_mdpocket_run_complete(chunk_output, chunk_frames): return
+        # Write a trajectory with the frames in this chunk, unless we have a single chunk
+        chunk_trajectory_filepath = auxiliar_trajectory_filepath
+        if chunks > 1:
+            chunk_trajectory_filepath = f'{chunk_output}.xtc'
+            copy_xtc_frames(auxiliar_trajectory_filepath, chunk_trajectory_filepath, list(range(bounds[c], bounds[c+1])))
+        error_logs = run([
+            "mdpocket",
+            "--trajectory_file",
+            # WARNING: There is a silent sharp limit of characters here
+            # To avoid the problem we must use the relative path instead of the absolute path
+            chunk_trajectory_filepath,
+            "--trajectory_format",
+            "xtc",
+            "-f",
+            auxiliar_structure_filepath,
+            "-o",
+            chunk_output,
+            "--selected_pocket",
+            union_pocket_filename,
+            # Mdpocket calculates the volume of every pocket in every frame with a Monte Carlo of 300 x 100 points
+            # These volumes are not used (see below) so do a single iteration to save time
+            # Note that it does not change the alpha spheres mdpocket finds
+            "-v", "1",
+        ], stdout=PIPE, stderr=PIPE).stderr.decode()
+        if chunks > 1: remove(chunk_trajectory_filepath)
+        # If outputs are not complete at this point then something went wrong
+        if not is_mdpocket_run_complete(chunk_output, chunk_frames):
+            print(error_logs)
+            raise ToolError(f'Something went wrong with mdpocket while analysing pockets in frames {bounds[c]+1}-{bounds[c+1]}')
 
-            # Convert the grid coordinates to pdb
-            new_pdb_lines = []
-            lines_count = 0
-            new_pdb_filename = f'{output_pocket_structure_prefix}{str(p).zfill(2)}.pdb'
-            for j in sorted(pocket_indices):
-                x, y, z = get_coordinates(j)
-                lines_count += 1
-                atom_num = str(lines_count).rjust(6, ' ')
-                x_coordinates = str(round((origin[0] + x) * 1000) / 1000).rjust(8, ' ')
-                y_coordinates = str(round((origin[1] + y) * 1000) / 1000).rjust(8, ' ')
-                z_coordinates = str(round((origin[2] + z) * 1000) / 1000).rjust(8, ' ')
-                line = "ATOM "+ atom_num +"  C   PTH     1    "+ x_coordinates + y_coordinates + z_coordinates +"  0.00  0.00\n"
-                new_pdb_lines.append(line)
+    print(f' Analyzing {pockets_number} pockets along {frames} frames with {chunks} mdpocket run(s) in parallel')
+    with ThreadPoolExecutor(max_workers=chunks) as executor:
+        # Note that the list is required to raise errors from the threads
+        list(executor.map(analyze_chunk, range(chunks)))
 
-            # Write the pdb file
-            with open(new_pdb_filename, 'w') as file:
-                for line in new_pdb_lines:
-                    file.write(line)
+    # Mine the alpha spheres of the union pocket in every frame, in order
+    frame_alpha_spheres = []
+    for chunk_output in chunk_outputs:
+        frame_alpha_spheres += read_alpha_spheres(chunk_output + '_mdpocket.pdb')
+    if len(frame_alpha_spheres) != frames:
+        raise ToolError(f'Expected {frames} frames in mdpocket outputs but found {len(frame_alpha_spheres)}')
+    # Mine the atoms around the union pocket in the first frame
+    atom_numbers, atom_coordinates = read_first_frame_atoms(chunk_outputs[0] + '_mdpocket_atoms.pdb')
 
-            # Run the mdpocket analysis focusing in this specific pocket
-            print(GREY_HEADER)
-            error_logs = run([
-                "mdpocket",
-                "--trajectory_file",
-                auxiliar_trajectory_filepath,
-                "--trajectory_format",
-                "xtc",
-                "-f",
-                # WARNING: There is a silent sharp limit of characters here
-                # To avoid the problem we must use the relative path instead of the absolute path
-                auxiliar_structure_filepath,
-                "-o",
-                pocket_output,
-                "--selected_pocket",
-                new_pdb_filename,
-            ], stderr=PIPE).stderr.decode()
-            print(COLOR_END)
-
-            # If file does not exist or is still empty at this point then somethin went wrong
-            if not exists(checking_filename) or getsize(checking_filename) == 0:
-                print(error_logs)
-                raise Exception(f'Something went wrong with mdpocket while analysing pocket {p}')
-
-            # Remove previous lines
-            print(ERASE_4_PREVIOUS_LINES)
-
-        # Mine data from the mdpocket 'descriptors' output file
-        descriptors_data = {}
-        mdpocket_descriptors_filename = pocket_output + '_descriptors.txt'
-        with open(mdpocket_descriptors_filename, 'r') as file:
-            # The '[:-1]' is to remove the break line at the end of each line
-            entries = re.split("[ ]+", next(file)[:-1])
-            for entry in entries:
-                descriptors_data[entry] = []
-            for line in file:
-                line_data = re.split("[ ]+", line[:-1])
-                for v, value in enumerate(line_data):
-                    descriptors_data[entries[v]].append(value)
-
-        # Mine the Voronoi vertices which represent the pocket each frame
-        # Mine their positions and radius for each frame
-        # Example of lines in hte file to be mined:
-        # ATOM      0    O STP   105      79.352  75.486  84.079    0.00     4.25
-        # ATOM      1    C STP   105      79.735  75.228  84.482    0.00     4.13
-        # ATOM      2    C STP   105      79.624  74.251  84.263    0.00     4.52
-        # vertices = []
-        # vertices_filename = pocket_output + '_mdpocket.pdb'
-        # with open(vertices_filename,'r') as file:
-        #     frame_vertices = []
-        #     for line in file:
-        #         line_data = re.split("[ ]+", line[:-1])
-        #         if line_data[0] == 'ATOM':
-        #             frame_vertices.append({
-        #                 'e': line_data[2],
-        #                 'n': line_data[4],
-        #                 'x': line_data[5],
-        #                 'y': line_data[6],
-        #                 'z': line_data[7],
-        #                 'r': line_data[9],
-        #             })
-        #         if line_data[0] == 'ENDMDL':
-        #             vertices.append(frame_vertices)
-        #             frame_vertices = []
-
-        # Mine the atoms implicated in each pocket
-        # In this file atoms are listed for each frame, but they are always the same
-        # For this reason, we mine only atoms in the first frame
+    # Split alpha spheres and atoms among pockets, with the same rules mdpocket uses to follow a pocket
+    for p, pocket_name in enumerate(pocket_names, 1):
+        # Set a tree with the pocket grid points to find what is close to them
+        pocket_tree = cKDTree(pocket_coordinates[p-1])
+        # Get the atoms close to the pocket in the first frame
+        # Atoms keep the order in the mdpocket output, which is the order in the structure
         atoms = []
-        atoms_filename = pocket_output + '_mdpocket_atoms.pdb'
-        with open(atoms_filename, 'r') as file:
-            for line in file:
-                line_data = re.split("[ ]+", line[:-1])
-                if line_data[0] == 'MODEL':
-                    continue
-                # In big systems the atom number may be glued to the record name (e.g. 'ATOM100000')
-                # DANI: En realidad no estoy seguro, es más un check
-                if re.fullmatch('ATOM[0-9]+', line_data[0]):
-                    raise ValueError(f'Atom number glued to the record name in {atoms_filename}: {line}')
-                if line_data[0] == 'ATOM':
-                    atoms.append(int(line_data[1]))
-                if line_data[0] == 'ENDMDL':
-                    break
+        if len(atom_coordinates) > 0:
+            distances, _ = pocket_tree.query(atom_coordinates, distance_upper_bound=ATOM_DISTANCE_CUTOFF + 0.1)
+            atoms = [number for number, distance in zip(atom_numbers, distances) if distance <= ATOM_DISTANCE_CUTOFF]
+        # Get the volume of the alpha spheres close to the pocket in every frame
+        # Random numbers are seeded by pocket so volumes are reproducible
+        random_generator = np.random.default_rng(p)
+        volumes = []
+        for centers, radii in frame_alpha_spheres:
+            # Note that a pocket with no alpha spheres in a frame has volume 0, as mdpocket says
+            if len(centers) == 0:
+                volumes.append(0.0)
+                continue
+            distances, _ = pocket_tree.query(centers, distance_upper_bound=VERTEX_DISTANCE_CUTOFF + 0.1)
+            in_pocket = distances <= VERTEX_DISTANCE_CUTOFF
+            volume = get_alpha_spheres_volume(centers[in_pocket], radii[in_pocket], random_generator)
+            # Round as mdpocket writes volumes
+            volumes.append(round(volume, 2))
 
         # Format the mined data and append it to the output data
-        # NEVER FORGET: The 'descriptors_data' object contains a lot of data, not only pocket volumes
-        # (e.g. drugability score)
-        # DANI: Habría que sentarnos un día a ver que otros valores queremos quedarnos
+        # NEVER FORGET: Mdpocket descriptors of the union pocket are not those of each pocket
+        # If other pocket descriptors are ever needed (e.g. drugability score) they must be calculated here
         output = {
             'name': pocket_name,
-            'volumes': list(map(float, descriptors_data['pock_volume'])),
-            # 'vertices': vertices,
+            'volumes': volumes,
             'atoms': atoms,
         }
 
@@ -555,3 +516,126 @@ def pockets(
 
     # Export the analysis in json format
     save_json({'data': output_analysis, 'start': start, 'step': step, 'version': POCKETS_ANALYSIS_VERSION}, output_analysis_filepath)
+
+
+def write_pocket_pdb(filepath: str, grid_indices: set, origin: tuple, dimensions: tuple) -> np.ndarray:
+    """Write the grid points of a pocket as atoms in a pdb file.
+
+    Grid points are 1 Ångstrom apart and are disposed first in 'z' order, then 'y', and finally 'x'.
+    Return the coordinates of the points as they are written, which is how mdpocket reads them.
+    """
+    _, yl, zl = dimensions
+    lines = []
+    coordinates = []
+    for count, index in enumerate(sorted(grid_indices), 1):
+        x, remainder = divmod(index, yl*zl)
+        y, z = divmod(remainder, zl)
+        atom_number = str(count).rjust(6, ' ')
+        x_coordinate = str(round((origin[0] + x) * 1000) / 1000).rjust(8, ' ')
+        y_coordinate = str(round((origin[1] + y) * 1000) / 1000).rjust(8, ' ')
+        z_coordinate = str(round((origin[2] + z) * 1000) / 1000).rjust(8, ' ')
+        lines.append("ATOM "+ atom_number +"  C   PTH     1    "+ x_coordinate + y_coordinate + z_coordinate +"  0.00  0.00\n")
+        coordinates.append((float(x_coordinate), float(y_coordinate), float(z_coordinate)))
+    with open(filepath, 'w') as file:
+        file.writelines(lines)
+    return np.array(coordinates, dtype=float).reshape(-1, 3)
+
+
+def is_mdpocket_run_complete(output_prefix: str, frames: int) -> bool:
+    """Check if a 'selected pocket' mdpocket run finished, i.e. it wrote alpha spheres for all frames and pocket atoms."""
+    alpha_spheres_filename = output_prefix + '_mdpocket.pdb'
+    atoms_filename = output_prefix + '_mdpocket_atoms.pdb'
+    if not exists(alpha_spheres_filename) or not exists(atoms_filename):
+        return False
+    with open(alpha_spheres_filename, 'r') as file:
+        written_frames = sum(1 for line in file if line.startswith('ENDMDL'))
+    if written_frames != frames:
+        return False
+    with open(atoms_filename, 'r') as file:
+        return any(line.startswith('ENDMDL') for line in file)
+
+
+def read_alpha_spheres(filepath: str) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Read the alpha spheres a 'selected pocket' mdpocket run writes for every frame.
+
+    Return a list with the centers and radii of the alpha spheres in every frame.
+    Example of lines in the file (a frame ends with 'ENDMDL'):
+    ATOM      0    C STP     4      35.386  22.432  34.989    0.00     3.83
+    ATOM      1    C STP     4      35.386  22.432  34.989    0.00     3.83
+    Mdpocket repeats an alpha sphere once per pocket point close to it, one after the other.
+    These repetitions are removed since they do not change the pocket volume.
+    """
+    frames = []
+    current_frame = []
+    with open(filepath, 'r') as file:
+        for line in file:
+            if line.startswith('ATOM'):
+                # Columns are fixed: numbers which do not fit are written in hexadecimal
+                current_frame.append((float(line[30:38]), float(line[38:46]), float(line[46:54]), float(line[65:71])))
+            elif line.startswith('ENDMDL'):
+                frames.append(current_frame)
+                current_frame = []
+    alpha_spheres = []
+    for frame in frames:
+        values = np.array(frame, dtype=float).reshape(-1, 4)
+        # Remove consecutive repetitions
+        if len(values) > 1:
+            values = values[np.r_[True, np.any(values[1:] != values[:-1], axis=1)]]
+        alpha_spheres.append((values[:, 0:3], values[:, 3]))
+    return alpha_spheres
+
+
+def read_first_frame_atoms(filepath: str) -> tuple[list[int], np.ndarray]:
+    """Read the numbers and coordinates of the atoms in the first frame of a 'selected pocket' mdpocket run.
+
+    Example of lines in the file (a frame starts with 'MODEL' and ends with 'ENDMDL'):
+    MODEL        0
+    ATOM    207    O GLY A  13      31.120  30.520  35.550  0.94  0.00           O 0
+    Atom numbers are those in the input structure, which are always lower than 100000 since we cycle them.
+    """
+    numbers = []
+    coordinates = []
+    with open(filepath, 'r') as file:
+        for line in file:
+            if line.startswith('ENDMDL'):
+                break
+            if line.startswith('ATOM'):
+                numbers.append(int(line[6:11]))
+                coordinates.append((float(line[30:38]), float(line[38:46]), float(line[46:54])))
+    return numbers, np.array(coordinates, dtype=float).reshape(-1, 3)
+
+
+def get_alpha_spheres_volume(centers: np.ndarray, radii: np.ndarray, random_generator: np.random.Generator) -> float:
+    """Calculate the volume of a set of alpha spheres with the Monte Carlo method fpocket uses for pocket volumes.
+
+    This is the same method as fpocket get_verts_volume_ptr (src/voronoi.c), including its box:
+    every sphere extends the minimum, or else the maximum, of every axis by its corrected radius.
+    Random points are thrown in the box and the volume is the box volume times the fraction of points
+    falling inside any sphere with the corrected radius.
+    """
+    if len(centers) == 0:
+        return 0.0
+    correction = VOLUME_RADIUS_CORRECTION
+    lows = centers - radii[:, None] + correction
+    highs = centers + radii[:, None] + correction
+    box_min = lows[0].copy()
+    box_max = highs[0].copy()
+    for low, high in zip(lows[1:], highs[1:]):
+        for axis in range(3):
+            if box_min[axis] > low[axis]:
+                box_min[axis] = low[axis]
+            elif box_max[axis] < high[axis]:
+                box_max[axis] = high[axis]
+    box_volume = float(np.prod(box_max - box_min))
+    points = random_generator.uniform(box_min, box_max, size=(VOLUME_RANDOM_POINTS, 3))
+    squared_radii = (radii + correction) ** 2
+    squared_center_norms = (centers ** 2).sum(axis=1)
+    # Count points inside any sphere
+    # Squared distances are calculated as |p|² + |c|² - 2 p·c, in batches of points to save memory
+    inside = 0
+    batch = 10000
+    for start in range(0, VOLUME_RANDOM_POINTS, batch):
+        batch_points = points[start:start+batch]
+        squared_distances = (batch_points ** 2).sum(axis=1)[:, None] + squared_center_norms[None, :] - 2 * batch_points @ centers.T
+        inside += int((squared_distances < squared_radii[None, :]).any(axis=1).sum())
+    return inside / VOLUME_RANDOM_POINTS * box_volume
