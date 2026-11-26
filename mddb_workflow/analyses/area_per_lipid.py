@@ -2,12 +2,14 @@ from biobb_mem.fatslim.fatslim_apl import fatslim_apl
 from mddb_workflow.utils.auxiliar import save_json, load_json
 from mddb_workflow.utils.constants import OUTPUT_APL_FILENAME, APL_ANALYSIS_VERSION
 from mddb_workflow.tools.membrane_mapping import get_bilayers, get_bilayer_polar_atoms
+from mddb_workflow.tools.get_reduced_trajectory import get_reduced_trajectory
 from mddb_workflow.utils.type_hints import *
 from scipy.interpolate import griddata
 from contextlib import redirect_stdout
 import pandas as pd
 import numpy as np
 import os
+import warnings
 
 
 def area_per_lipid(
@@ -16,6 +18,8 @@ def area_per_lipid(
     trajectory_file: 'File',
     universe: 'Universe',
     output_directory: str,
+    snapshots: int,
+    frames_limit: int = 100,
 ):
     """Area per lipid analysis."""
     bilayers = get_bilayers(membrane_map)
@@ -23,7 +27,7 @@ def area_per_lipid(
         print('-> No flat bilayers found, skipping area per lipid analysis')
         return
     if universe.select_atoms('protein').n_atoms == 0:
-        print('-> Analysis not implemented yet without protein. Skipping channels analysis')
+        print('-> Analysis not implemented yet without protein. Skipping area per lipid analysis')
         # TODO: shere should be APL without protein, but fatslim_apl is not working without a selection, so we skip it for now
         return
     # Set the main output filepath
@@ -39,10 +43,12 @@ def area_per_lipid(
         'disable_sandbox': True,
     }
     apl_tmp = '.apl.csv'
-    print(' Running BioBB FATSLiM APL')
+    # FATSLiM analyses every frame of the trajectory, so it gets the reduced one
+    reduced_trajectory_filepath, _, frames_count = get_reduced_trajectory(trajectory_file, snapshots, frames_limit)
+    print(f' Running BioBB FATSLiM APL on {frames_count} frames')
     with redirect_stdout(None):
         fatslim_apl(input_top_path=structure_file.path,
-                    input_traj_path=trajectory_file.path,
+                    input_traj_path=reduced_trajectory_filepath,
                     output_csv_path=apl_tmp,
                     properties=prop)
     grids, grid_x, grid_y, m, s = process_apl(apl_tmp)
@@ -64,24 +70,36 @@ def area_per_lipid(
 
 
 def process_apl(output_csv_path, res=100j):
+    """Go from the FATSLiM area of every lipid in every frame to the grid of each leaflet averaged over the frames.
+
+    Also return the grid coordinates (Å) and the median and standard deviation of all the areas (Å²).
+    """
     df = pd.read_csv(output_csv_path)
+    # biobb_mem 5.3.1 and older read the structure coordinates only and write no frame column
+    if 'frame' not in df:
+        raise RuntimeError('The area per lipid analysis needs biobb_mem 5.4.0 or later')
     grids = []
     # Create separate plots for each leaflet
-    df['Area per lipid'] *= 100  # Convert to A^2
+    df['Area per lipid'] *= 100  # Convert nm² to Å²
+    df[['X coords', 'Y coords']] *= 10  # Convert nm to Å
     m = df['Area per lipid'].median()
     s = df['Area per lipid'].std()
 
-    # Define common grid for both plots
+    # Define common grid for both plots and every frame
     x_all = df['X coords']
     y_all = df['Y coords']
     grid_x, grid_y = np.mgrid[min(x_all):max(x_all):res,
                              min(y_all):max(y_all):res]
     for leaflet in ['lower leaflet', 'upper leaflet']:
-        df_leaflet = df[df['leaflet'] == leaflet]
-        points = np.stack((np.array(df_leaflet['X coords']).T, np.array(df_leaflet['Y coords']).T), axis=-1)
-        values = np.array(df_leaflet['Area per lipid'])
-        grid = griddata(points, values, (grid_x, grid_y), method='cubic')
-        grids.append(grid)
+        frame_grids = []
+        for _, df_frame in df[df['leaflet'] == leaflet].groupby('frame'):
+            points = df_frame[['X coords', 'Y coords']].to_numpy()
+            values = df_frame['Area per lipid'].to_numpy()
+            frame_grids.append(griddata(points, values, (grid_x, grid_y), method='cubic'))
+        # Average every grid point over the frames, NaN where no frame has a value
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore', RuntimeWarning)
+            grids.append(np.nanmean(frame_grids, axis=0))
     return grids, grid_x, grid_y, m, s
 
 

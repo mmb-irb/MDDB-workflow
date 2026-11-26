@@ -36,10 +36,18 @@ Changed
   (e.g. ``Pfam`` instead of ``PFAM``) and changed a few match fields
 - Stop the ``chains`` task with an error when the remote InterProScan jobs do not finish in 5 minutes. Before, the
   task ended as done and the missing chains were never requested again
+- Average the ``apl`` maps of every leaflet over up to 100 frames spread along the trajectory, the frames of the
+  other membrane analyses. It needs biobb_mem 5.4.0, whose FATSLiM blocks read the trajectory: before, FATSLiM got
+  only the structure coordinates. The median and standard deviation are those of every lipid in every frame.
+  New ``apl`` analyses have version 0.1.0
 
 Removed
 -------
 - Remove the AiiDA provenance input (``-ad``) and its ``aiidata`` task, replaced by the provenance RO-Crates
+
+Fixed
+-----
+- Store the ``apl`` grid coordinates in Å, as the client shows them, instead of nm
 
 [0.1.14] - 2026-11-18
 =====================

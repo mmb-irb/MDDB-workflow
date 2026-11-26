@@ -1473,7 +1473,7 @@ class MD:
     thickness_analysis = property(get_thickness_analysis, None, None, "Membrane thickness analysis")
 
     # Area per lipid analysis
-    run_apl_analysis = Task('apl', 'Membrane area per lipid analysis', area_per_lipid)
+    run_apl_analysis = Task('apl', 'Membrane area per lipid analysis', area_per_lipid, {'frames_limit': 100})
 
     # Calculate lipid order parameters for membranes
     run_lipid_order_analysis = Task('lorder', 'Membrane lipid order analysis',
