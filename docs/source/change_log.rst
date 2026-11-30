@@ -10,6 +10,9 @@ and this project adheres to `Semantic Versioning <https://semver.org/spec/v2.0.0
 [Unreleased]
 ============
 
+[0.1.15] - 2026-12-01
+=====================
+
 Added
 -----
 - Add a local InterProScan flag (``-lip``) to run the ``chains`` task with a local InterProScan 6.0.3.0 (InterPro
