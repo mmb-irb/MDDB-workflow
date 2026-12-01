@@ -7,35 +7,15 @@
 # The pairs are the same as in the numpy version this kernel replaced (all pairs, in double precision); only the order
 # of the additions differs, so per-atom sums agree to float rounding.
 
-import os
 import math
 import numba
 import numpy as np
 
-from mddb_workflow.utils.auxiliar import get_available_cpus
-
-# OpenMP threads spin-wait between parallel regions and slow everything down when the machine is busy (measured
-# 2026-11-12: 0.45 s instead of 5 ms per call), so use numba's own thread pool, which does not spin, unless the user
-# chose a layer. This must be set before the first parallel call in the process.
-if 'NUMBA_THREADING_LAYER' not in os.environ:
-    numba.config.THREADING_LAYER = 'workqueue'
+from mddb_workflow.utils.numba_tools import compile_kernel, get_thread_count
 
 # Rows (atoms of the larger group) are split in this many chunks, whatever the number of threads, and the column sums
 # of each chunk are added in chunk order: results do not depend on the number of threads.
 ROW_CHUNKS = 64
-
-
-def compile_kernel(function):
-    """Compile a parallel kernel, cached on disk when numba finds a writable place for its cache.
-
-    numba caches next to this module, else in the user's cache directory, or in NUMBA_CACHE_DIR if set. When none is
-    writable (e.g. a read-only install with a read-only home), caching raises at compile setup and the analysis could not
-    run at all, so the kernel is compiled in every process instead (about 1.3 s, measured 2026-11-13).
-    """
-    try:
-        return numba.njit(parallel=True, cache=True)(function)
-    except RuntimeError:
-        return numba.njit(parallel=True)(function)
 
 
 @compile_kernel
@@ -95,19 +75,6 @@ def _pair_energy_sums(
         vdw_2 += vdw_columns[chunk]
         es_2 += es_columns[chunk]
     return vdw_1, es_1, vdw_2, es_2
-
-
-def get_thread_count() -> int:
-    """Get the threads for the kernel: OMP_NUM_THREADS if set (the variable CMIP follows), else the CPUs available.
-
-    numba's own default follows the CPUs this process may run on, but a SLURM job is not always pinned to the CPUs it
-    requested, so the default is the workflow's count of available CPUs, which also reads the SLURM variables.
-    """
-    maximum = numba.config.NUMBA_NUM_THREADS
-    requested = os.environ.get('OMP_NUM_THREADS', '')
-    if requested.isdigit() and int(requested) > 0:
-        return min(int(requested), maximum)
-    return max(1, min(get_available_cpus(), maximum))
 
 
 def pair_energy_sums(

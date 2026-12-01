@@ -1,106 +1,100 @@
-from biobb_mem.fatslim.fatslim_apl import fatslim_apl
 from mddb_workflow.utils.auxiliar import save_json, load_json
 from mddb_workflow.utils.constants import OUTPUT_APL_FILENAME, APL_ANALYSIS_VERSION
-from mddb_workflow.tools.membrane_mapping import get_bilayers, get_bilayer_polar_atoms
-from mddb_workflow.tools.get_reduced_trajectory import get_reduced_trajectory
+from mddb_workflow.tools.membrane_mapping import get_bilayers
+from mddb_workflow.tools.get_reduced_trajectory import calculate_frame_step
 from mddb_workflow.utils.type_hints import *
-from scipy.interpolate import griddata
-from contextlib import redirect_stdout
-import pandas as pd
 import numpy as np
-import os
-import warnings
+
+# Protein atoms which take area from the lipids, one per residue (CA in all atom and BB in Martini) as lipids have one
+# head atom each: with every protein atom, the protein would also take part of the area of the lipids around it
+PROTEIN_SELECTION = 'protein and name CA BB'
+# Protein atoms closer than this distance (Å) to any head atom of a leaflet take area in it
+PROTEIN_CUTOFF = 10
+# Grid points of the area per lipid maps along the box x and y
+GRID_POINTS = 100
 
 
 def area_per_lipid(
     membrane_map: dict,
-    structure_file: 'File',
-    trajectory_file: 'File',
     universe: 'Universe',
     output_directory: str,
     snapshots: int,
     frames_limit: int = 100,
 ):
-    """Area per lipid analysis."""
+    """Area per lipid analysis.
+
+    The area of every lipid in every frame is the area of the cell of its head atom in the 2D Voronoi tessellation of
+    its leaflet, like LiPyphilic's AreaPerLipid. Protein backbone atoms close to the head atoms of the leaflet are seeds
+    of the tessellation too, so the area the protein occupies is not given to the lipids around it.
+    The map of every leaflet has, at every grid point, the area of the lipid whose cell has the point averaged over the
+    frames, and no value (-1) where protein cells have the point in half the frames or more. Grid points are at the same
+    fractions of the box in every frame, so they follow the box when it changes size. The median and standard deviation
+    are those of every lipid in every frame. Frames are those of the other membrane analyses (up to frames_limit).
+    """
     bilayers = get_bilayers(membrane_map)
     if len(bilayers) == 0:
         print('-> No flat bilayers found, skipping area per lipid analysis')
         return
-    if universe.select_atoms('protein').n_atoms == 0:
-        print('-> Analysis not implemented yet without protein. Skipping area per lipid analysis')
-        # TODO: shere should be APL without protein, but fatslim_apl is not working without a selection, so we skip it for now
+    if universe.dimensions is None:
+        print('-> No box found, skipping area per lipid analysis')
         return
+    # Leaflets are tessellated in the xy lattice of the box, so its c vector must be along z (e.g. hexagonal prisms)
+    if not np.allclose(universe.dimensions[3:5], 90):
+        print('-> The box is tilted out of the membrane plane, skipping area per lipid analysis')
+        return
+    # numba is only loaded when the analysis runs
+    from mddb_workflow.analyses.area_per_lipid_kernel import tessellate_leaflet
     # Set the main output filepath
     output_analysis_filepath = f'{output_directory}/{OUTPUT_APL_FILENAME}'
 
-    head_sel = get_bilayer_polar_atoms(bilayers)
-    head_sel_mda = 'index ' + " ".join(map(str, (head_sel)))
-    # Run the analysis on the whole membrane
-    prop = {
-        'lipid_selection': head_sel_mda,
-        'ignore_no_box': True,
-        'disable_logs': True,
-        'disable_sandbox': True,
-    }
-    apl_tmp = '.apl.csv'
-    # FATSLiM analyses every frame of the trajectory, so it gets the reduced one
-    reduced_trajectory_filepath, _, frames_count = get_reduced_trajectory(trajectory_file, snapshots, frames_limit)
-    print(f' Running BioBB FATSLiM APL on {frames_count} frames')
-    with redirect_stdout(None):
-        fatslim_apl(input_top_path=structure_file.path,
-                    input_traj_path=reduced_trajectory_filepath,
-                    output_csv_path=apl_tmp,
-                    properties=prop)
-    grids, grid_x, grid_y, m, s = process_apl(apl_tmp)
-    os.remove(apl_tmp)
-    # Replace NaNs with -1 in the grids so the loader don't break
-    grids = [np.nan_to_num(grid, nan=-1) for grid in grids]
+    frame_step, frames_count = calculate_frame_step(snapshots, frames_limit)
+    protein_atoms = universe.select_atoms(PROTEIN_SELECTION).indices
+    # Head atoms of every leaflet in every bilayer, by leaflet name
+    leaflets = {name: [np.array(bilayer['polar_atoms'][name], dtype=int) for bilayer in bilayers]
+        for name in ('top', 'bot')}
+    # Sums of the lipid areas and counts of lipid and protein cells at every grid point
+    grid_shape = (GRID_POINTS, GRID_POINTS)
+    area_sums = {name: np.zeros(grid_shape) for name in leaflets}
+    lipid_counts = {name: np.zeros(grid_shape, dtype=int) for name in leaflets}
+    protein_counts = {name: np.zeros(grid_shape, dtype=int) for name in leaflets}
+    lipid_areas = []
+    box_sizes = []
+    print(f' Tessellating the leaflets in {frames_count} frames')
+    for ts in universe.trajectory[0:snapshots:frame_step]:
+        box = ts.triclinic_dimensions
+        box_sizes.append((box[0, 0], box[1, 1]))
+        protein_positions = ts.positions[protein_atoms]
+        for name, bilayer_heads in leaflets.items():
+            for heads in bilayer_heads:
+                areas, grid, _ = tessellate_leaflet(ts.positions[heads], protein_positions, box,
+                    PROTEIN_CUTOFF, GRID_POINTS)
+                lipid_areas.append(areas)
+                is_lipid = ~np.isnan(grid)
+                area_sums[name][is_lipid] += grid[is_lipid]
+                lipid_counts[name] += is_lipid
+                protein_counts[name] += ~is_lipid
+    grids = {}
+    for name in leaflets:
+        grid = np.full(grid_shape, -1.0)
+        # Points in lipid cells more often than in protein cells
+        is_lipid = lipid_counts[name] > protein_counts[name]
+        grid[is_lipid] = area_sums[name][is_lipid] / lipid_counts[name][is_lipid]
+        grids[name] = grid
+    lipid_areas = np.concatenate(lipid_areas)
+    box_x, box_y = np.mean(box_sizes, axis=0)
+    fractions = (np.arange(GRID_POINTS) + 0.5) / GRID_POINTS
     # Save the data
     data = {'data': {
-        'lower leaflet': grids[0].tolist(),
-        'upper leaflet': grids[1].tolist(),
-        'grid_x': grid_x[:, 0].tolist(),
-        'grid_y': grid_y[0, :].tolist(),
-        'median': m,
-        'std': s,
+        'lower leaflet': grids['bot'].tolist(),
+        'upper leaflet': grids['top'].tolist(),
+        'grid_x': (fractions * box_x).tolist(),
+        'grid_y': (fractions * box_y).tolist(),
+        'median': float(np.median(lipid_areas)),
+        'std': float(np.std(lipid_areas, ddof=1)),
         },
         'version': APL_ANALYSIS_VERSION,
     }
     save_json(data, output_analysis_filepath)
-
-
-def process_apl(output_csv_path, res=100j):
-    """Go from the FATSLiM area of every lipid in every frame to the grid of each leaflet averaged over the frames.
-
-    Also return the grid coordinates (Å) and the median and standard deviation of all the areas (Å²).
-    """
-    df = pd.read_csv(output_csv_path)
-    # biobb_mem 5.3.1 and older read the structure coordinates only and write no frame column
-    if 'frame' not in df:
-        raise RuntimeError('The area per lipid analysis needs biobb_mem 5.4.0 or later')
-    grids = []
-    # Create separate plots for each leaflet
-    df['Area per lipid'] *= 100  # Convert nm² to Å²
-    df[['X coords', 'Y coords']] *= 10  # Convert nm to Å
-    m = df['Area per lipid'].median()
-    s = df['Area per lipid'].std()
-
-    # Define common grid for both plots and every frame
-    x_all = df['X coords']
-    y_all = df['Y coords']
-    grid_x, grid_y = np.mgrid[min(x_all):max(x_all):res,
-                             min(y_all):max(y_all):res]
-    for leaflet in ['lower leaflet', 'upper leaflet']:
-        frame_grids = []
-        for _, df_frame in df[df['leaflet'] == leaflet].groupby('frame'):
-            points = df_frame[['X coords', 'Y coords']].to_numpy()
-            values = df_frame['Area per lipid'].to_numpy()
-            frame_grids.append(griddata(points, values, (grid_x, grid_y), method='cubic'))
-        # Average every grid point over the frames, NaN where no frame has a value
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore', RuntimeWarning)
-            grids.append(np.nanmean(frame_grids, axis=0))
-    return grids, grid_x, grid_y, m, s
 
 
 def plot_apl(output_analysis_filepath):

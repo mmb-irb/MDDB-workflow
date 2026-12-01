@@ -28,7 +28,7 @@ dependencies:
   # Numpy and scipy are usually already included but they are required
   - numpy
   - scipy
-  # Numba compiles the pair-energy kernel of the grid-free energies engine (BSD-2-Clause, with llvmlite)
+  # Numba compiles the kernels of the grid-free energies engine and the area per lipid (BSD-2-Clause, with llvmlite)
   - numba
   # VMD is used for some processing steps
   - vmd=1.9.3=hbf76b22_2

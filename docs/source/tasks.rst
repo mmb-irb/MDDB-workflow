@@ -72,7 +72,7 @@ Files
 Analyses
 ~~~~~~~~~~~~~~
 
-* ``apl`` `[source] <https://github.com/mmb-irb/MDDB-workflow/blob/master/mddb_workflow/analyses/area_per_lipid.py#L15>`__: area per lipid analysis.
+* ``apl`` `[source] <https://github.com/mmb-irb/MDDB-workflow/blob/master/mddb_workflow/analyses/area_per_lipid.py#L17>`__: area per lipid analysis. The area of every lipid is the area of the cell of its head atom in the 2D Voronoi tessellation of its leaflet, with the protein backbone atoms close to the leaflet as seeds too, so the area the protein occupies is not given to the lipids around it.
 
 * ``average`` `[source] <https://github.com/mmb-irb/MDDB-workflow/blob/master/mddb_workflow/utils/pyt_spells.py#L182>`__: get an average structure from a trajectory. This process is carried by pytraj, since the Gromacs average may be displaced.
 
