@@ -64,8 +64,8 @@
             <a id="indexLink" class="nav" href="index.html">&Hat; index</a> &nbsp; &nbsp;
             <a id="nextFileLink" class="nav" href="z_a9828aef9944aa3b_tmscores_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
-            <a class="nav" href="https://coverage.readthedocs.io/en/7.17.3">coverage.py v7.17.3</a>,
-            created at 2026-11-18 17:11 +0000
+            <a class="nav" href="https://coverage.readthedocs.io/en/7.18.0">coverage.py v7.18.0</a>,
+            created at 2026-12-01 11:10 +0000
         </p>
         <aside class="hidden">
             <button type="button" class="button_next_chunk" data-shortcut="j"></button>
@@ -154,8 +154,8 @@
     <p class="run run2"><span class="n"><a id="t72" href="#t72">72</a></span><span class="t">        <span class="str">&#x27;std_positive&#x27;</span><span class="op">:</span> <span class="nam">zpos_stds</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t73" href="#t73">73</a></span><span class="t">        <span class="str">&#x27;std_negative&#x27;</span><span class="op">:</span> <span class="nam">zneg_stds</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t74" href="#t74">74</a></span><span class="t">        <span class="str">&#x27;thickness&#x27;</span><span class="op">:</span> <span class="op">[</span><span class="nam">zpos_mean</span> <span class="op">-</span> <span class="nam">zneg_mean</span> <span class="key">for</span> <span class="nam">zpos_mean</span><span class="op">,</span> <span class="nam">zneg_mean</span> <span class="key">in</span> <span class="nam">zip</span><span class="op">(</span><span class="nam">zpos_means</span><span class="op">,</span> <span class="nam">zneg_means</span><span class="op">)</span><span class="op">]</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run run2"><span class="n"><a id="t75" href="#t75">75</a></span><span class="t">        <span class="com"># Sum of standard deviations</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run run2"><span class="n"><a id="t76" href="#t76">76</a></span><span class="t">        <span class="str">&#x27;std_thickness&#x27;</span><span class="op">:</span> <span class="nam">np</span><span class="op">.</span><span class="nam">sqrt</span><span class="op">(</span><span class="op">[</span><span class="nam">zpos_std</span><span class="op">**</span><span class="num">2</span> <span class="key">for</span> <span class="nam">zpos_std</span> <span class="key">in</span> <span class="nam">zpos_stds</span><span class="op">]</span> <span class="op">+</span> <span class="op">[</span><span class="nam">zneg_std</span><span class="op">**</span><span class="num">2</span> <span class="key">for</span> <span class="nam">zneg_std</span> <span class="key">in</span> <span class="nam">zneg_stds</span><span class="op">]</span><span class="op">)</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t75" href="#t75">75</a></span><span class="t">        <span class="com"># Standard deviations of both leaflets combined in every frame</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t76" href="#t76">76</a></span><span class="t">        <span class="str">&#x27;std_thickness&#x27;</span><span class="op">:</span> <span class="nam">np</span><span class="op">.</span><span class="nam">sqrt</span><span class="op">(</span><span class="nam">np</span><span class="op">.</span><span class="nam">square</span><span class="op">(</span><span class="nam">zpos_stds</span><span class="op">)</span> <span class="op">+</span> <span class="nam">np</span><span class="op">.</span><span class="nam">square</span><span class="op">(</span><span class="nam">zneg_stds</span><span class="op">)</span><span class="op">)</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t77" href="#t77">77</a></span><span class="t">        <span class="str">&#x27;midplane_z&#x27;</span><span class="op">:</span> <span class="nam">midplane_z</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t78" href="#t78">78</a></span><span class="t">        <span class="op">}</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t79" href="#t79">79</a></span><span class="t">        <span class="str">&#x27;version&#x27;</span><span class="op">:</span> <span class="nam">THICKNESS_ANALYSIS_VERSION</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
@@ -212,8 +212,8 @@
             <a class="nav" href="index.html">&Hat; index</a> &nbsp; &nbsp;
             <a class="nav" href="z_a9828aef9944aa3b_tmscores_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
-            <a class="nav" href="https://coverage.readthedocs.io/en/7.17.3">coverage.py v7.17.3</a>,
-            created at 2026-11-18 17:11 +0000
+            <a class="nav" href="https://coverage.readthedocs.io/en/7.18.0">coverage.py v7.18.0</a>,
+            created at 2026-12-01 11:10 +0000
         </p>
     </div>
 </footer>
