@@ -585,6 +585,10 @@ def find_leaflets(universe: 'Universe', headgroup_ag: Optional['AtomGroup'], tai
         print("No headgroup atoms found, cannot assign leaflets.")
         return membrane_map
     if lipid_of is None: lipid_of = np.arange(len(universe.residues))
+    if len(headgroup_ag) < MIN_LEAFLET_LIPIDS:
+        print(f"Only {len(headgroup_ag)} lipids, fewer than the {MIN_LEAFLET_LIPIDS} of a leaflet: no membranes.")
+        membrane_map['no_mem_lipid'] = lipid_atoms(universe, lipid_of, headgroup_ag.resindices).indices.tolist()
+        return membrane_map
     box = universe.dimensions[:3].copy() if universe.dimensions is not None else None
     if box is not None and not np.all(box > 0): box = None
     dimensions = universe.dimensions if box is not None else None

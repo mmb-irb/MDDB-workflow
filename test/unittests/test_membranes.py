@@ -1420,3 +1420,19 @@ class TestUpdateReferences:
         assert load_json(str(self.output)) == [{'inchi': 'A', 'remade': False}, {'inchi': 'B', 'remade': True}]
         output = capsys.readouterr().out
         assert 'WARNING' in output and 'The 1 references already updated' in output
+
+
+def test_few_lipids_no_membranes_with_small_box():
+    """With fewer lipids than a leaflet there are no membranes, and their neighbours are not searched.
+    In PLAS-20K the only ligand may be a lipid (e.g. a sterol in 3wt6) and the invalid box of the PDB (no solvent box)
+    is smaller than the neighbour cutoffs, which made MDAnalysis raise "Cutoff too large for box".
+    """
+    from mddb_workflow.tools.membrane_mapping import AA_CORE_CONTACT_DISTANCE
+    heads = np.array([[8 * i, 0, 0] for i in range(10)], dtype=float)
+    universe, headgroups = build_lipids(heads, np.tile([0, 0, 1], (len(heads), 1)), [150, 150, 150])
+    # CRYST1 record of the PDB of 3wt6, a flat triclinic cell
+    universe.dimensions = [156.322, 144.304, 141.652, 14.21, 9.12, 7.04]
+    tails = universe.select_atoms('name C1 C2')
+    membrane_map = find_leaflets(universe, headgroups, tails, AA_CORE_CONTACT_DISTANCE)
+    assert membrane_map['n_mems'] == 0
+    assert membrane_map['no_mem_lipid'] == list(range(len(universe.atoms)))
