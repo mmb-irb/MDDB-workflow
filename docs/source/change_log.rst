@@ -53,6 +53,8 @@ Removed
 Fixed
 -----
 - Store the ``apl`` grid coordinates in Å, as the client shows them, instead of nm
+- Make the release with the default GitHub token instead of a personal one, which expired. The container image
+  publication is started from the release once the tag is pushed
 
 [0.1.14] - 2026-11-18
 =====================
