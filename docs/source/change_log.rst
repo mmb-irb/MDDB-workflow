@@ -53,6 +53,8 @@ Removed
 Fixed
 -----
 - Store the ``apl`` grid coordinates in Å, as the client shows them, instead of nm
+- Filter Gromacs ``.top`` topologies with our own filter, since pytraj can not write them. Local ``.itp`` files are
+  written inside the new topology and molecules which keep only some of their atoms get a new definition
 - Make the release with the default GitHub token instead of a personal one, which expired. The container image
   publication is started from the release once the tag is pushed
 
