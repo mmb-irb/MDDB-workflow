@@ -110,3 +110,28 @@ def test_ligand_matching_continues_after_neutralization_error(fake_post, monkeyp
     finally:
         socket.setdefaulttimeout(old_socket_timeout)
     assert references[inchikey]['pubchem'] == PHENOL_CID
+
+
+@pytest.mark.unit_int
+def test_ligand_matching_continues_when_neutralized_molecule_can_not_be_kekulized(fake_post, monkeypatch, tmp_path):
+    """Test that the ligands are still matched when the neutralized molecule can not be kekulized.
+
+    For the ligand of PDB 5CFP (a cyclic dinucleotide) ChargeParent works but the InChIKey of its result raised a
+    KekulizeException, which made the whole ligands task fail.
+    """
+    inchi = 'InChI=1S/C20H23N10O14P2/c21-19-25-13-7(15(33)27-19)23-3-29(13)17-9(31)11-5(41-17)1-39-45(35,36)44-12-6(2-40-46(37,38)43-11)42-18(10(12)32)30-4-24-8-14(30)26-20(22)28-16(8)34/h3-6,9,11-12,17-18,31-32H,1-2H2,(H8,21,22,25,26,27,28,33,34,35,36,37,38)/q-1/p+1/t5-,6-,9-,11-,12-,17-,18-/m1/s1'
+    fake_post.return_value = TIMEOUT_RESPONSE
+    monkeypatch.setattr(get_ligands, 'get_database_inchikey_reference', lambda *args: None)
+    monkeypatch.setattr(get_ligands, 'inchikey_2_pubchem', lambda *args: None)
+    monkeypatch.setattr(get_ligands, 'pdbs_2_pubchems', lambda *args: [{'pubchem': '123', 'inchi': inchi, 'pdb': True}])
+    monkeypatch.setattr(get_ligands, 'obtain_pubchem_data_from_input', lambda *args: {})
+    inchikey = Chem.MolToInchiKey(Chem.MolFromInchi(inchi))
+    inchikeys = {inchikey: InChIKeyData(inchi=inchi, resindices=[0], fragments=[], resnames={'LIG'},
+        molname='LIG', moltype='residue', classification=set(), frag_len=1, references={})}
+    cache = Cache(File(str(tmp_path / '.mwf_cache.json')))
+    old_socket_timeout = socket.getdefaulttimeout()
+    try:
+        references = get_ligands.generate_ligand_references(None, cache, [], ['5CFP'], inchikeys)
+    finally:
+        socket.setdefaulttimeout(old_socket_timeout)
+    assert references[inchikey]['pubchem'] == '123'
