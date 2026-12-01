@@ -617,6 +617,7 @@ def import_references(protein_references_file: 'File') -> list:
 # AGUS: Esta función parece resolver el problema: https://github.com/biopython/biopython/issues/4769
 # Set the aligner
 aligner = Align.PairwiseAligner(mode='local')
+AMBIGUOUS_RESIDUE_LETTERS = str.maketrans('BZJ', 'XXX')
 aligner.substitution_matrix = substitution_matrices.load("BLOSUM62")
 aligner.open_gap_score = -10
 aligner.extend_gap_score = -0.5
@@ -638,6 +639,9 @@ def align(ref_sequence: str, new_sequence: str, verbose: bool = False) -> Option
     # Then an array filled with None is returned
     if all([letter == 'X' for letter in new_sequence]):
         return None
+
+    ref_sequence = ref_sequence.translate(AMBIGUOUS_RESIDUE_LETTERS)
+    new_sequence = new_sequence.translate(AMBIGUOUS_RESIDUE_LETTERS)
 
     # Make sure all characters in both sequences belong to valid aminoacids or are X
     # Otherwise stop here because the aligner will complain -> e.g. sequences containing 'U'

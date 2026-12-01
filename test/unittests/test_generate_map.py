@@ -5,7 +5,7 @@ import json
 import urllib.request
 from urllib.error import HTTPError
 import pytest
-from mddb_workflow.tools.generate_map import ProteinMapper, get_uniprot_reference, read_uniprot_response
+from mddb_workflow.tools.generate_map import ProteinMapper, align, get_uniprot_reference, read_uniprot_response
 from mddb_workflow.utils.auxiliar import InputError, RequestError
 
 
@@ -74,3 +74,19 @@ def test_uniprot_entry_not_found(monkeypatch):
     waits = fake_uniprot(monkeypatch, [404, {'accession': 'P12345'}])
     assert get_uniprot_reference('P12345') is None
     assert waits == []
+
+
+def test_align_ambiguous_residue_letters():
+    """Ambiguous residue letters (B, Z, J) in a sequence (e.g. the reference of PLAS-20K 2pka) are aligned as unknown
+    residues instead of raising an error, keeping the residue indices.
+    """
+    reference = 'APPIQSRIIGGRECEKNSHPWQVAIYHYSSFQCGGVLVNPKWVLTAAHCKNDNYEVWLGRHNLFENENTAQFFGVTADFPHPGFNLSLLKXHTKADGKDYSHDLMLLRLQSPAKITDAVKVLELPTQEPELGSTCEASGWGSIEPGPDBFEFPDEIQCVQLTLLQNTFCABAHPBKVTESMLCAGYLPGGKDTCMGDSGGPLICNGMWQGITSWGHTPCGSANKPSIYTKLIFYLDWINDTITENP'
+    new = reference.replace('B', 'D').replace('X', 'A')
+    # The mapping gives the reference residue numbers, which start at 1
+    mapping, _ = align(reference, new)
+    assert mapping == list(range(1, len(new) + 1))
+    # Also in the new sequence, where they are not mapped (like X)
+    fragment = 'IIGGRZCEKJSHPWQVAIYHY'
+    mapping, _ = align(new, fragment)
+    start = new.index('IIGGR') + 1
+    assert mapping == [None if letter in 'ZJ' else start + i for i, letter in enumerate(fragment)]
