@@ -190,6 +190,7 @@ Links to somewhere related to the simulation.
 These links are displayed in the overview page.
 MolSSI uses this field to find simulations in our database and place the embed viewer in their website.
 You must fit to the standard when adding a new MolSSI simulation.
+If ping is set to true then the API will ping the correspoding URL every time the project is accessed.
 
 .. note::
  This field has no effect in our workflow BUT others may rely on it.
@@ -203,6 +204,7 @@ You must fit to the standard when adding a new MolSSI simulation.
 	  url: https://data.source.org/
 	  - name: Second data source
 	  url: https://mydata.com/
+	  ping: true
 
 ``pdb_ids``
 ~~~~~~~~~~~
@@ -246,11 +248,13 @@ Use the "noref" flag to mark a chain as "no referable" (e.g. antibodies, synthet
 	  B: P0DTC2
 	  C: noref
 
-``ligands``
-~~~~~~~~~~~
+``forced_ligands``
+~~~~~~~~~~~~~~~~~~
 
-Set ligands in the simulation.
-The workflow identifies ligands by their pubchem accession.
+Set ligands to force in the simulation. This input is optional.
+Ligands are found automatically from the InChI keys of the molecules in the structure.
+Use this input only to correct or complete the automatic detection, e.g. to force which residues are a ligand,
+to name it or to give its accession when the molecule is not found in PubChem.
 If a pubchem accession is passed then it is used.
 Otherwise, the pubchem accession is found using other database accessions.
 Each ligand must have at least one of the following attributes:
@@ -261,18 +265,22 @@ Each ligand must have at least one of the following attributes:
 
 - chembl: the ChEMBL accession
 
-Optionally, a list of vmd selections may be provided to force the mapping
+Optionally, the following attributes may be provided:
 
-- vmd_selection: a list of vmd selections (chain D)
+- vmd_selection: a list of vmd selections to force the mapping (chain D)
+
+- name: the name of the ligand to be displayed in the web client
 
 Ligands are mapped in the standard topology file.
-In addition, an RMSD analysis is run for every defined ligand.
+In addition, an RMSD analysis is run for every ligand, found automatically or forced.
+
+The former name of this input ("ligands") is still accepted.
 
 
 
 ::
 
-	ligands:
+	forced_ligands:
 	  - pubchem: 1986
 	  - drugbank: DB00945
 
@@ -344,6 +352,24 @@ Temperature in Kelvin (K).
 
 	temp: 310 # K
 
+``mintemp``
+~~~~~~~~~~~
+
+Minimum and maximum temperatures in Kelvin (K).
+Fill these fields only when the temperature is not constant (e.g. simulated annealing).
+Leave 'temp' empty then, since a constant temperature and a temperature range can not be set together.
+Both fields must be set together.
+
+
+
+::
+
+	mintemp: 300 # K
+	  maxtemp: 400 # K
+
+``maxtemp``
+~~~~~~~~~~~
+
 ``ensemble``
 ~~~~~~~~~~~~
 
@@ -388,7 +414,6 @@ Water force fields.
 ::
 
 	wat: TIP3P
-
 
 Analysis parameters
 -------------------
@@ -486,6 +511,7 @@ These residues are excluded in the follwoing analyses:
 If this field is set to 'auto' then PBC residues are set automatically.
 Solvent, counter ions and membrane lipids are selected in this cases.
 Note that these are the most tipical residues under periodic boundary conditions.
+You may also add your own selection to the automatic one using 'auto + <selection>' (e.g. auto + resname LIG).
 
 This field is also useful for those scenarions with several protein or nucleic acid molecules floating around.
 In this situation you can not image and fit all molecules.
@@ -497,7 +523,9 @@ These residues are defined using `VMD selection language <https://www.ks.uiuc.ed
 
 ::
 
-	pbc_selection: water or ions
+	pbc_selection: auto
+	pbc_selection: auto + resname LIG
+	pbc_selection: chain X
 
 Default: ``auto``
 
@@ -505,10 +533,15 @@ Default: ``auto``
 ~~~~~~~~~~~~~~~~
 
 Set those atoms which are not actual "atoms" but coarse grained (CG) beads.
-Use ``auto`` to guess them from the force fields, atom names, atoms per residue and bond lengths.
+Atom selections are defined using `VMD selection language <https://www.ks.uiuc.edu/Research/vmd/vmd-1.3/ug/node132.html>`_.
+Use the flag 'auto' to guess them from the force fields, atom names, atoms per residue and bond lengths.
 
 .. warning::
  EXPERIMENTAL INPUT
+
+
+
+Default: ``auto``
 
 ``ua_selection``
 ~~~~~~~~~~~~~~~~
@@ -517,26 +550,8 @@ Set those atoms which belong to united atom (UA) residues, where carbons have th
 Note that polar hydrogens may be still present.
 These residues are skipped where explicit hydrogens are needed (e.g. InChI keys).
 Their atoms may also have less bonds in the coherent bonds test (e.g. a terminal methyl is a carbon with 1 bond).
-Use ``auto`` to guess them by looking for carbons with missing hydrogens.
-
-.. warning::
- EXPERIMENTAL INPUT
-
-``qm_selection``
-~~~~~~~~~~~~~~~~
-
-Set those atoms which are treated with quantum mechanics (QM) in QM/MM simulations.
-
-.. warning::
- EXPERIMENTAL INPUT
-
-
-
-``dummy_selection``
-~~~~~~~~~~~~~~~~~~~
-
-Set those atoms which are not real atoms but dummy atoms thus representing other entities.
-These dummy atoms are used in some methodologies such as alchemical bonds
+Atom selections are defined using `VMD selection language <https://www.ks.uiuc.edu/Research/vmd/vmd-1.3/ug/node132.html>`_.
+Use the flag 'auto' to guess them by looking for carbons with missing hydrogens.
 
 .. warning::
  EXPERIMENTAL INPUT
@@ -544,6 +559,52 @@ These dummy atoms are used in some methodologies such as alchemical bonds
 
 
 Default: ``auto``
+
+``dummy_selection``
+~~~~~~~~~~~~~~~~~~~
+
+Set those atoms which are not real atoms but dummy atoms thus representing other entities.
+These dummy atoms are used in some methodologies such as alchemical bonds
+Atom selections are defined using `VMD selection language <https://www.ks.uiuc.edu/Research/vmd/vmd-1.3/ug/node132.html>`_.
+Use the flag 'auto' to guess them by their atom names (e.g. MW, LP1, EPW and those starting with DM).
+NEVER FORGET: We already tried to guess dummy atoms by looking at atoms with mass = 0
+NEVER FORGET: However there are many exceptions where both hydrogens and heavy atoms have mass 0 and are not dummy.
+
+.. warning::
+ EXPERIMENTAL INPUT
+
+
+
+Default: ``auto``
+
+``qm_selection``
+~~~~~~~~~~~~~~~~
+
+Set those atoms which are treated with quantum mechanics (QM) in QM/MM simulations.
+Atom selections are defined using `VMD selection language <https://www.ks.uiuc.edu/Research/vmd/vmd-1.3/ug/node132.html>`_.
+
+.. warning::
+ This inputs is not yet implemented
+
+
+
+``forced_class_selections``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Set forced molecule classifications (e.g. protein, nucleic, etc.)
+This fields is particularly useful when dealing with systems where not even standard residue names are respected
+This may happen in some "strongly customized" coarse grains
+
+.. warning::
+ EXPERIMENTAL INPUT
+
+
+
+::
+
+	forced_class_selections:
+	  protein: not resname ADX
+	  other: resname ADX
 
 Representation parameters
 -------------------------
@@ -680,6 +741,27 @@ Set some additional inputs requested by the referees.
 ``cv19_nanobs``
 ~~~~~~~~~~~~~~~
 
+Additional metadata
+-------------------
+
+``metadditions``
+~~~~~~~~~~~~~~~~
+
+Set any additional metadata
+Field names and values are fully costumizable
+This data will be stored in the database, in the project metadata, and they will be accessible to read
+This data will be also recovered when downloading the inputs file from the API
+However these fields will have no further effects on the workflow, API or web client
+API queries based on these fields are supported but the integration in the client is limited
+
+
+
+::
+
+	  add_meta:
+	  my_custom_field: 42
+	  my_custom_field_2: whatever
+
 Input files
 -----------
 
@@ -721,8 +803,6 @@ Each MD is to be stored in an independent folder when running the workflow.
 Each MD must have a different name, which will be used also to assign directories in the workflow.
 
 MDs may include additional metadata to overwrite the project metadata for a specific case.
-The processing inputs ``image``, ``fit`` and ``translation`` may also be set per MD to overwrite the project values.
-Note that these values are overwritten in all MDs when passed through the command line.
 
 
 
@@ -754,4 +834,167 @@ If there is not an MD which is more important than others then simply set the fi
 ~~~~~~~~~~~~~~~~
 
 Path to the dataset storage file for the Dataset object.
+
+Workflow control parameters
+---------------------------
+
+These fields have an effect in the workflow but they are NOT propagated to the database.
+They are not metadata, but instructions on how the workflow must process the inputs.
+All these values may be passed through command line as well.
+Note that values passed through command line override the ones in this file.
+
+``filter_selection``
+~~~~~~~~~~~~~~~~~~~~
+
+Set atoms to be filtered (removed) from the topology and trajectory.
+Use a VMD selection to filter specific atoms.
+Set 'auto' to filter water and counter ions.
+Equivalent to the "-filt" command line argument.
+It may also be set for a specific MD inside the 'mds' list (e.g. a replica which comes with water while others do not).
+
+
+
+::
+
+	filter_selection: resname SOL or resname NA
+
+Default: ``auto``
+
+``image``
+~~~~~~~~~
+
+Set if the trajectory is to be imaged so atoms stay in the PBC box.
+See the "pbc_selection" field for more information.
+Use 'auto' to image only if non-PBC molecules are split by the box boundaries in some frames.
+If the image was not done and the trajectory integrity test fails then the workflow is run again with the image.
+Equivalent to the "-img" command line argument.
+
+
+
+::
+
+	image: true
+
+Default: ``auto``
+
+``translation``
+~~~~~~~~~~~~~~~
+
+Set the translation (x y z in nm) applied to the trajectory before imaging.
+The goal is that non-PBC molecules are not split by the box boundaries in the first frame.
+Use 'auto' to find a translation which places the box boundaries away from non-PBC atoms.
+If all atoms are PBC then lipids are used instead, so membranes are not split along their normal.
+This has no effect if the trajectory is not to be imaged.
+Equivalent to the "-trans" command line argument.
+
+
+
+::
+
+	translation: [0.5, -1, 0]
+
+Default: ``auto``
+
+``fit``
+~~~~~~~
+
+Set if the trajectory is to be fitted (both rotation and translation).
+The fitting minimizes the RMSD of the protein and nucleic acid backbone.
+Equivalent to the "-fit" command line argument.
+
+
+
+::
+
+	fit: true
+
+Default: ``auto``
+
+``chainer``
+~~~~~~~~~~~
+
+Set chains in the processed structure.
+Use a dict where keys are chain letters and values are VMD selections.
+Use the 'auto' key to set a new chain per fragment (i.e. covalently bonded atoms) in the selection.
+Entries are applied in order so the last ones overwrite the previous ones.
+Atoms out of all selections keep their original chain.
+Note that the automatic fix of missing chains is skipped when this field is passed.
+The automatic fix is good enough for most scenarios, this field is only used to manually fix the exceptions.
+
+
+
+::
+
+	chainer:
+	  A: protein and resid 1 to 300
+	  B: protein and resid 301 to 600
+	  M: resname POPC POPE
+	  auto: nucleic
+
+``skip_frames``
+~~~~~~~~~~~~~~~
+
+Set a number of frames to be excluded from the beginning of the trajectory of each MD.
+Use a dict where keys are MD indices (starting at 0, as in 'mdref') and values are the number of frames to skip.
+Negative numbers exclude frames from the end instead; use a list to exclude frames from both ends.
+An incomplete last frame (e.g. after an interrupted simulation or file transfer) counts as one frame.
+Otherwise trajectories with an incomplete last frame are not processed.
+MDs out of this dict keep all their frames.
+These frames are removed before any other processing step (e.g. filtering, imaging or fitting).
+Note that frames are counted after merging all input trajectory files of the MD.
+Equivalent to the "-skip" ("--skip_frames") command line argument.
+
+
+
+::
+
+	skip_frames:
+	  0: 100
+	  1: -1
+	  2: [50, -1]
+
+``mercy``
+~~~~~~~~~
+
+Set which checkings are allowed to fail without killing the process.
+Set 'true' to allow all checkings to fail.
+Available checkings: stabonds, cohbonds, intrajrity, pbcontacts, elements, refseq, interact, ligands, lipids, chains, largeaa
+Equivalent to the "-m" ("--mercy") command line argument.
+
+
+
+::
+
+	mercy:
+	  - stabonds
+	  - refseq
+
+``trust``
+~~~~~~~~~
+
+Set which checkings are to be skipped.
+Set 'true' to skip all checkings.
+Available checkings: stabonds, cohbonds, intrajrity, pbcontacts
+Equivalent to the "-t" ("--trust") command line argument.
+
+
+
+::
+
+	trust:
+	  - intrajrity
+
+``faith``
+~~~~~~~~~
+
+Force-skip all data processing thus asuming inputs are already processed.
+WARNING: Do not use this field if you don't know what you are doing.
+WARNING: This may lead to several silent errors.
+Equivalent to the "-f" ("--faith") command line argument.
+
+
+
+::
+
+	faith: true
 

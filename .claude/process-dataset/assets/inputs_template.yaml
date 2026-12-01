@@ -26,7 +26,7 @@ links:
 pdb_ids:
   - {{ DIR.split('_')[0]|upper }}
 forced_references: null
-ligands: null
+forced_ligands: null
 
 # --- Simulation metadata ---
 framestep: 0.01

@@ -52,7 +52,7 @@ def record_pubchem_match(
 def generate_ligand_references(
     structure: 'Structure',
     cache: 'Cache',
-    input_ligands: Optional[list[dict[str, int]]],
+    input_forced_ligands: Optional[list[dict[str, int]]],
     pdb_ids: list[str],
     inchikeys: dict[str, 'InChIKeyData'],
     mercy: list[str] = [],
@@ -88,7 +88,7 @@ def generate_ligand_references(
     socket_timeout.start()
     # Ligands have already been validated and normalized (see validate_inputs):
     # each entry is a mapping with at least one of pubchem/drugbank/chembl
-    input_ligands = input_ligands or []
+    input_forced_ligands = input_forced_ligands or []
     # Create a dictionary to store the references generated without user input
     automatic_references = {key: {} for key in inchikeys}
     pubchem_ids_from_pdb = []
@@ -214,7 +214,7 @@ def generate_ligand_references(
     # 4. User-forced selections
     input_ligands_data = []
     user_references = {}
-    for input_ligand in input_ligands:
+    for input_ligand in input_forced_ligands:
         ligand_data = obtain_pubchem_data_from_input(input_ligand, cache)
         # If the user defined a ligand name, it will be respected and added to the metadata
         if forced_name := input_ligand.get('name', None):

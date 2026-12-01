@@ -39,7 +39,7 @@ interactions:
   selection_2: chain A or chain B
 license: This trajectory dataset is released under a Creative Commons Attribution
   4.0 International Public License
-ligands: null
+forced_ligands: null
 linkcense: https://creativecommons.org/licenses/by/4.0/
 links:
 - name: Data source

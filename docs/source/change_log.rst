@@ -43,6 +43,8 @@ Changed
   other membrane analyses. It needs biobb_mem 5.4.0, whose FATSLiM blocks read the trajectory: before, FATSLiM got
   only the structure coordinates. The median and standard deviation are those of every lipid in every frame.
   New ``apl`` analyses have version 0.1.0
+- Rename the ``ligands`` input to ``forced_ligands``, since ligands are found automatically from their InChI keys and
+  this input only forces them. The old name is still accepted
 
 Removed
 -------

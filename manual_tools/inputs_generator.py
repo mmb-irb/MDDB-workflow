@@ -14,7 +14,7 @@ inputs = {
         "A": "Protein",
         "B": "Ligand"
     },
-    "ligands": [],
+    "forced_ligands": [],
     "exceptions": [],
     "interactions": [
         {
@@ -92,7 +92,7 @@ input_name = 'EGFR - ' + mutation.replace('_',' ') + ' ' + ligand.replace('_',' 
 
 # Update default inputs
 inputs['name'] = input_name
-inputs['ligands'].append(input_ligand)
+inputs['forced_ligands'].append(input_ligand)
 
 # Rewrite the inputs file in a pretty formatted way
 inputs_filename = 'inputs.json'

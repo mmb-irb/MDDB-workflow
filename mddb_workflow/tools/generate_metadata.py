@@ -30,7 +30,7 @@ def prepare_project_metadata (
     protein_references_file : 'File',
     pdb_references : list[dict],
     input_protein_references : list[str] | dict,
-    input_ligands : list[dict],
+    input_forced_ligands : list[dict],
     interactions : list[dict],
     warnings : dict,
     simulation_box : tuple[tuple],
@@ -203,7 +203,7 @@ def prepare_project_metadata (
         'PRESE': prese,
         'COVERES': coveres,
         'PRESRES': presres,
-        'INPUT_LIGANDS': input_ligands,
+        'INPUT_LIGANDS': input_forced_ligands,
         # TODO: Ligands are now inchikeys only, remove after checking it does not break the client removing this
         'LIGANDS': [],
         'LIGANDNAMES': forced_ligand_names,

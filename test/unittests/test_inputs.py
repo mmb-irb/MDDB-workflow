@@ -36,7 +36,7 @@ def test_full_inputs_are_valid():
         'pdb_ids': ['5GGR'],
         'forced_references': {'A': 'noref', 'B': 'Q15116'},
         'chainnames': {'A': 'Antibody', 'C': 'Protein'},
-        'ligands': [
+        'forced_ligands': [
             {'pubchem': 1986},
             {'drugbank': 'DB00945'},
             {'chembl': 'CHEMBL25', 'vmd_selection': ['chain D']},
@@ -80,25 +80,25 @@ def test_forced_references_accepts_list_and_dict():
 def test_ligand_requires_an_accession():
     """A ligand without any database accession must be rejected."""
     with pytest.raises(InputError) as excinfo:
-        validate_inputs({'ligands': [{'vmd_selection': 'chain D'}]})
+        validate_inputs({'forced_ligands': [{'vmd_selection': 'chain D'}]})
     assert 'at least one' in str(excinfo.value)
 
 
 @pytest.mark.unit_int
 def test_ligand_shorthand_pubchem_cid():
     """A bare PubChem CID (int or numeric string) is expanded into a full entry."""
-    data = {'ligands': [1986, '2244', {'drugbank': 'DB00945'}]}
+    data = {'forced_ligands': [1986, '2244', {'drugbank': 'DB00945'}]}
     validate_inputs(data)
-    assert data['ligands'][0] == {'pubchem': '1986'}
-    assert data['ligands'][1] == {'pubchem': '2244'}
-    assert data['ligands'][2] == {'drugbank': 'DB00945'}
+    assert data['forced_ligands'][0] == {'pubchem': '1986'}
+    assert data['forced_ligands'][1] == {'pubchem': '2244'}
+    assert data['forced_ligands'][2] == {'drugbank': 'DB00945'}
 
 
 @pytest.mark.unit_int
 def test_ligand_name_string_is_rejected():
     """A non-numeric bare string (a ligand name) must be rejected."""
     with pytest.raises(InputError) as excinfo:
-        validate_inputs({'ligands': ['aspirin']})
+        validate_inputs({'forced_ligands': ['aspirin']})
     assert 'aspirin' in str(excinfo.value)
 
 
@@ -215,13 +215,13 @@ def test_error_message_lists_all_problems():
     """The formatted error should report every problem found, not just the first."""
     data = {
         'framestep': 'not a number',
-        'ligands': [{'vmd_selection': 'x'}],
+        'forced_ligands': [{'vmd_selection': 'x'}],
     }
     with pytest.raises(InputError) as excinfo:
         validate_inputs(data)
     message = str(excinfo.value)
     assert 'framestep' in message
-    assert 'ligands' in message
+    assert 'forced_ligands' in message
 
 
 @pytest.mark.CI

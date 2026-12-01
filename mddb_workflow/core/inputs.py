@@ -201,6 +201,12 @@ class ProjectInputs:
         if old_pdb_ids:
             warn('Inputs "pdbIds" field is deprecated. Replacing it by "pdb_ids".')
             inputs_data['pdb_ids'] = old_pdb_ids
+        old_ligands = inputs_data.pop('ligands', None)
+        if old_ligands:
+            if inputs_data.get('forced_ligands'):
+                raise InputError('Inputs "ligands" (deprecated) and "forced_ligands" can not be set together')
+            warn('Inputs "ligands" field is deprecated. Replacing it by "forced_ligands".')
+            inputs_data['forced_ligands'] = old_ligands
         # Validate the inputs against the workflow schema before using them
         # This raises an InputError with a clear per-field message on any problem
         validate_inputs(inputs_data)

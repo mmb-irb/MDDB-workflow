@@ -681,3 +681,13 @@ def test_gridfree_run_without_numba(tmp_path, monkeypatch, capsys):
     with pytest.raises(WorkflowEnvironmentError, match='needs numba.*conda env update'):
         workflow(project_parameters=parameters, include=['energies'])
     assert 'Processing MD' not in capsys.readouterr().out
+
+
+def test_project_inputs_maps_legacy_ligands_before_validation(tmp_path):
+    inputs_path = tmp_path / 'inputs.yaml'
+    inputs_path.write_text('ligands:\n  - pubchem: 1986\n', encoding='utf-8')
+
+    inputs = ProjectInputs(File(str(inputs_path)), directory_name='demo')
+
+    assert inputs.file_inputs['forced_ligands'] == [{'pubchem': 1986}]
+    assert 'ligands' not in inputs.file_inputs

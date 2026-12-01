@@ -187,8 +187,9 @@ pdb_ids:
 
 forced_references:
 
-# Set ligands in the simulation.
-# The workflow identifies ligands by their pubchem accession.
+# Manually force ligands to be found in the system. This input is optional.
+# Normally ligands are found automatically from the InChI keys of the molecules in the structure.
+# Use this input only to correct or complete the automatic detection as well as to force a custom name.
 # If a pubchem accession is passed then it is used.
 # Otherwise, the pubchem accession is found using other database accessions.
 # Each ligand must have at least one of the following attributes:
@@ -196,20 +197,22 @@ forced_references:
 #   - drugbank: the DrugBank accession
 #   - chembl: the ChEMBL accession
 #
-# Optionally, a list of vmd selections may be provided to force the mapping
-#   - vmd_selection: a list of vmd selections (chain D)
+# Optionally, the following attributes may be provided:
+#   - vmd_selection: a selection or list of selections in VMD syntax to force the mapping (e.g. 'chain D')
+#   - name: the name of the ligand to be displayed in the web client
 #
 # Ligands are mapped in the standard topology file.
-# In addition, an RMSD analysis is run for every defined ligand.
+# In addition, an RMSD analysis is run for every ligand, found automatically or forced.
 #
+# The former name of this input ("ligands") is still accepted.
 #
 # Example:
 #
-# ligands:
+# forced_ligands:
 #   - pubchem: 1986
 #   - drugbank: DB00945
 
-ligands:
+forced_ligands:
 
 # Set residue names to be treated as lipids.
 # Lipids are identified from their structure following the LIPID MAPS categories, synthetic lipids included

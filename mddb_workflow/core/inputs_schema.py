@@ -4,7 +4,7 @@ This module validates the user-provided inputs file and reports problems in a
 clear, per-field way before the workflow proceeds. Validation is intentionally
 lenient with unknown top-level fields (they are preserved and only warned about)
 so legacy or forward-compatible files keep working, while the structured nested
-fields (ligands, interactions, mds, links, customs...) are strongly typed since
+fields (forced_ligands, interactions, mds, links, customs...) are strongly typed since
 mistakes there are the hardest to debug.
 """
 
@@ -73,6 +73,8 @@ class Ligand(InputsBaseModel):
     pubchem: Optional[Union[int, str]] = None
     drugbank: Optional[str] = None
     chembl: Optional[str] = None
+    # Optional name to show instead of the one found in PubChem
+    name: Optional[str] = None
     # Optional forced mapping through a list of VMD selections
     vmd_selection: Optional[Union[str, list[str]]] = None
 
@@ -202,7 +204,8 @@ class WorkflowInputs(InputsBaseModel):
     pdb_ids: Optional[Union[str, list[str]]] = None
     # Forced references may be a list of accessions or a per-chain mapping
     forced_references: Optional[Union[list[str], dict[str, str]]] = None
-    ligands: Optional[list[Ligand]] = None
+    # Ligands forced by the user. They are optional, since ligands are found automatically from their InChI keys
+    forced_ligands: Optional[list[Ligand]] = None
     # Residue names to be treated as lipids although their structure is not recognised as a lipid
     forced_lipids: Optional[list[str]] = None
 
@@ -336,7 +339,7 @@ def format_validation_error(error: ValidationError) -> str:
     """Format a pydantic ValidationError into a readable, per-field message."""
     lines = [f'Found {error.error_count()} problem(s) in the inputs file:']
     for problem in error.errors():
-        # Build a dotted location path (e.g. "ligands -> 0 -> pubchem")
+        # Build a dotted location path (e.g. "forced_ligands -> 0 -> pubchem")
         location = ' -> '.join(str(part) for part in problem['loc']) or '(root)'
         # Custom validators raise plain ValueErrors, which pydantic prefixes with
         # "Value error, "; strip it since our messages are already self-contained
@@ -375,8 +378,8 @@ def validate_inputs(inputs_data: dict, strict_unknown: bool = False) -> dict:
     except ValidationError as error:
         raise InputError(format_validation_error(error))
     # Write back the normalized ligands
-    if validated.ligands is not None:
-        inputs_data['ligands'] = [ligand.model_dump(exclude_none=True) for ligand in validated.ligands]
+    if validated.forced_ligands is not None:
+        inputs_data['forced_ligands'] = [ligand.model_dump(exclude_none=True) for ligand in validated.forced_ligands]
     # Write back the PDB ids, since extended ids are converted to the classic ones
     if validated.pdb_ids is not None:
         inputs_data['pdb_ids'] = validated.pdb_ids

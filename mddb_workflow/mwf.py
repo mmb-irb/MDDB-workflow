@@ -2210,7 +2210,7 @@ class Project:
     input_pdb_ids = inputs_property('pdb_ids', "Protein Data Bank IDs used for the setup of the system (read only)")
     input_forced_lipids = inputs_property('forced_lipids', "Residue names to be treated as lipids (read only)")
     input_type = inputs_property('type', "Set if its a trajectory or an ensemble (read only)")
-    input_ligands = inputs_property('ligands', "Input ligand references (read only)")
+    input_forced_ligands = inputs_property('forced_ligands', "Ligands forced by the user (read only)")
     input_force_fields = inputs_property('ff', "Input force fields (read only)")
     input_collections = inputs_property('collections', "Input collections (read only)")
     input_chain_names = inputs_property('chainnames', "Input chain names (read only)")
