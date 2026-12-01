@@ -80,3 +80,33 @@ def test_ligand_matching_continues_after_standardization_timeout(fake_post, monk
         socket.setdefaulttimeout(old_socket_timeout)
     assert fake_post.call_count == 1
     assert references[inchikey]['pubchem'] == PHENOL_CID
+
+
+@pytest.mark.unit_int
+def test_ligand_matching_continues_after_neutralization_error(fake_post, monkeypatch, tmp_path):
+    """Test that the ligands are still matched when the charge neutralization fails to kekulize the molecule.
+
+    RDKit ChargeParent raised a KekulizeException for the ligands of some PDBs (e.g. 1GNR, 5CFP), which made the
+    whole ligands task fail.
+    """
+    fake_post.return_value = TIMEOUT_RESPONSE
+    monkeypatch.setattr(get_ligands, 'get_database_inchikey_reference', lambda *args: None)
+    monkeypatch.setattr(get_ligands, 'inchikey_2_pubchem', lambda *args: None)
+    monkeypatch.setattr(get_ligands, 'pdbs_2_pubchems',
+        lambda *args: [{'pubchem': PHENOL_CID, 'inchi': PHENOL_INCHI, 'pdb': True}])
+    monkeypatch.setattr(get_ligands, 'obtain_pubchem_data_from_input', lambda *args: {})
+
+    def charge_parent(mol):
+        raise Chem.KekulizeException("Can't kekulize mol.  Unkekulized atoms: 0 1 2")
+
+    monkeypatch.setattr(get_ligands.rdMolStandardize, 'ChargeParent', charge_parent)
+    inchikey = Chem.MolToInchiKey(Chem.MolFromInchi(PHENOL_INCHI))
+    inchikeys = {inchikey: InChIKeyData(inchi=PHENOL_INCHI, resindices=[0], fragments=[], resnames={'IPH'},
+        molname='IPH', moltype='residue', classification=set(), frag_len=1, references={})}
+    cache = Cache(File(str(tmp_path / '.mwf_cache.json')))
+    old_socket_timeout = socket.getdefaulttimeout()
+    try:
+        references = get_ligands.generate_ligand_references(None, cache, [], ['1ABC'], inchikeys)
+    finally:
+        socket.setdefaulttimeout(old_socket_timeout)
+    assert references[inchikey]['pubchem'] == PHENOL_CID

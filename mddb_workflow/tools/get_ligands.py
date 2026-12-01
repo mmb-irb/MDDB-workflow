@@ -132,7 +132,11 @@ def generate_ligand_references(
             # print_molecule_terminal(mol)
             continue
         # 2.1. Neutralize charges
-        neutral_mol = rdMolStandardize.ChargeParent(mol)
+        try:
+            neutral_mol = rdMolStandardize.ChargeParent(mol)
+        except Chem.MolSanitizeException as error:
+            warn(f'Could not neutralize molecule with InChIKey {inchikey} ({error}). Using it as it is.')
+            neutral_mol = mol
         neutral_inchikey = Chem.MolToInchiKey(neutral_mol)
         if pubchem_id := cached_inchikey_2_pubchem(neutral_inchikey):
             if record_pubchem_match(inchikey, pubchem_id, neutral_mol, ligand_fg,
