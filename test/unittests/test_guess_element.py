@@ -34,3 +34,10 @@ def test_guess_element_bonded_cs_is_carbon():
     structure = Structure.from_pdb('\n'.join(lines) + '\n')
     assert structure.atoms[1].guess_element() == 'C'
     assert structure.atoms[2].guess_element() == 'Cs'
+
+
+def test_guess_element_yttrium_ion():
+    """A lone yttrium ion named Y (e.g. PLAS-20K 5g46) is guessed as yttrium."""
+    line = (f'HETATM    1  Y     Y A   1    {0.0:8.3f}{0.0:8.3f}{0.0:8.3f}  1.00  0.00').ljust(80)
+    structure = Structure.from_pdb(line + '\n')
+    assert structure.atoms[0].guess_element() == 'Y'

@@ -439,6 +439,7 @@ AVAILABLE_LETTERS = AVAILABLE_CAPS + AVAILABLE_LOWS
 # DANI: Tb was found in PDB 359D
 # DANI: Ag was found in PDB 5AY2
 # DANI: Rb was found in PDB 3GGK
+# Y was found in PDB 5G46 (PLAS-20K)
 
 # Set elements which are always "bonded"
 SUPPORTED_POLYMER_ELEMENTS = set(['C', 'N', 'O', 'H', 'P', 'S', 'D'])
@@ -449,7 +450,7 @@ SUPPORTED_COORDINATED_ELEMENTS = set([
     'V', 'Al', 'Ba', 'Be', 'F', 'Te', 'Hg', 'Cd', 'W', 'Ta'
 ])
 # Set elements which are always "alone"
-SUPPORTED_ION_ELEMENTS = set(['K', 'Cl', 'Na', 'Mg', 'Br', 'I', 'Ca', 'Tb', 'Ag', 'Tl', 'Rb', 'Cs'])
+SUPPORTED_ION_ELEMENTS = set(['K', 'Cl', 'Na', 'Mg', 'Br', 'I', 'Ca', 'Tb', 'Ag', 'Tl', 'Rb', 'Cs', 'Y'])
 SUPPORTED_ELEMENTS = {
     *SUPPORTED_POLYMER_ELEMENTS,
     *SUPPORTED_COORDINATED_ELEMENTS,
