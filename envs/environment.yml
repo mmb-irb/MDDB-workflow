@@ -38,8 +38,10 @@ dependencies:
   - rdkit
   # mordred compatible with new numpy versions
   - mordredcommunity 
+  # Membrane analyses: LiPyphilic for the thickness and gorder for the lipid order (UAOrder and CGOrder)
+  - lipyphilic >=0.11.0
+  - pygorder >=1.5
   # Membrane proteins analysis
-  - bioconda::biobb_mem >=5.4.0
   - bioconda::chap_mddb
   # - bioconda::chap
   - requests # To check is molecules is in LIPID MAPS

@@ -24,6 +24,12 @@ Changed
   points are at fixed fractions of the box, so they cover the whole periodic box and follow it when it changes size.
   New ``apl`` analyses have version 0.2.0
 
+Removed
+-------
+- Remove the biobb_mem dependency, only used for the FATSLiM area per lipid. LiPyphilic (thickness) and pygorder
+  (lipid order), which came with it, are now required directly. Environments no longer get biobb_common, FATSLiM and
+  MDAHOLE2
+
 [0.1.15] - 2026-12-01
 =====================
 
