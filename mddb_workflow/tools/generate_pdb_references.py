@@ -1,4 +1,5 @@
 import os
+from os.path import exists
 import json
 import urllib.request
 
@@ -7,6 +8,7 @@ from mddb_workflow.utils.auxiliar import request_pdb_data, round_to_thousandths,
 from mddb_workflow.utils.constants import PROTEIN_RESIDUE_NAME_LETTERS, PDB_REFERENCE_VERSION
 from mddb_workflow.utils.structures import Structure
 from mddb_workflow.utils.gmx_spells import run_gromacs
+from mddb_workflow.utils.reference_images import save_pdb_image
 from mddb_workflow.utils.type_hints import *
 
 from mddb_workflow.tools.generate_map import get_protein_reference, align, normalize_protein_sequence
@@ -36,12 +38,14 @@ def prepare_pdb_references(
     for p, pdb_id in enumerate(pdb_ids, 1):
         print(f'Processing PDB {pdb_id} ({p}/{pdb_count})')
         # Find if we already have this PDB id among the previous references
+        # References made with an older version of the workflow are made again
         pdb_reference = previous_pdb_references.get(pdb_id, None)
-        if pdb_reference:
+        if pdb_reference and pdb_reference.get('version') == PDB_REFERENCE_VERSION \
+            and exists(f'{pdb_references_file.basepath}/{pdb_reference["image"][5:]}'):
             pdb_references.append(pdb_reference)
             continue
         # Otherwise download and mine the PDB data
-        pdb_reference = get_pdb_reference(pdb_id, cache, database)
+        pdb_reference = get_pdb_reference(pdb_id, cache, pdb_references_file.basepath, database)
         if pdb_reference is not None:
             pdb_references.append(pdb_reference)
     # Write references to a json file
@@ -49,8 +53,15 @@ def prepare_pdb_references(
     return pdb_references
 
 
-def get_pdb_reference(pdb_id: str, cache: 'Cache', database: Optional['Database'] = None) -> dict:
-    """Download PDB data from the PDB API."""
+def get_pdb_reference(
+    pdb_id: str,
+    cache: 'Cache',
+    references_directory: str,
+    database: Optional['Database'] = None,
+) -> dict:
+    """Download PDB data from the PDB API.
+    The PDB image is saved in the references directory, to be uploaded with the reference.
+    """
     # Set the request query
     query = '''query ($id: String!) {
         entry(entry_id: $id) {
@@ -120,6 +131,8 @@ def get_pdb_reference(pdb_id: str, cache: 'Cache', database: Optional['Database'
     for key, value in pdb_data.items():
         if type(value) == dict:
             pdb_data[key] = dict(sorted(value.items()))
+    # Save the PDB image to be uploaded together with the reference
+    pdb_data['image'] = save_pdb_image(final_pdb_id, references_directory)
     # Set a version number so new references can replace old references
     pdb_data['version'] = PDB_REFERENCE_VERSION
     return pdb_data

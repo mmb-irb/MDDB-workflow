@@ -46,21 +46,21 @@ REFERENCE_TYPE_CONFIGURATIONS = {
         'version': PROTEIN_REFERENCE_VERSION,
         'endpoint': 'proteins',
         'id_key': 'uniprot',
-        'maker': lambda uniprot_id, cache, database: get_uniprot_reference(uniprot_id),
+        'maker': lambda uniprot_id, cache, database, directory: get_uniprot_reference(uniprot_id),
         'output': PROTEIN_REFERENCES_FILENAME,
     },
     'inchi': {
         'version': INCHI_REFERENCE_VERSION,
         'endpoint': 'inchikeys',
         'id_key': 'inchi',
-        'maker': lambda inchi, cache, database: get_inchi_reference(inchi, cache),
+        'maker': lambda inchi, cache, database, directory: get_inchi_reference(inchi, cache),
         'output': INCHIKEY_REFERENCES_FILENAME,
     },
     'pdb': {
         'version': PDB_REFERENCE_VERSION,
         'endpoint': 'pdbs',
         'id_key': 'id',
-        'maker': lambda pdb_id, cache, database: get_pdb_reference(pdb_id, cache, database),
+        'maker': lambda pdb_id, cache, database, directory: get_pdb_reference(pdb_id, cache, directory, database),
         'output': PDB_REFERENCES_FILENAME,
     },
     # Chain references are remade with the local InterProScan, which must be set up
@@ -70,7 +70,7 @@ REFERENCE_TYPE_CONFIGURATIONS = {
         'version': CHAINS_VERSION,
         'endpoint': 'chains',
         'id_key': 'sequence',
-        'maker': lambda sequence, cache, database: load_json(str(get_chain_reference_filepath(sequence))),
+        'maker': lambda sequence, cache, database, directory: load_json(str(get_chain_reference_filepath(sequence))),
         'output': OUTPUT_CHAINS_FILENAME,
     },
 }
@@ -228,7 +228,7 @@ def update_references (
         print(f'  Remaking {label} ({o}/{remote_outdated_count})')
         # Wrap the updater in a try/except so we are resilient when having response issues
         try:
-            new_reference = reference_maker(outdated_reference_id, cache, database)
+            new_reference = reference_maker(outdated_reference_id, cache, database, directory)
         except:
             warn(f'Something went wrong while updating {outdated_reference_id} -> Skipped')
             failed_references_count += 1

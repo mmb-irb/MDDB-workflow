@@ -86,7 +86,7 @@ def markov (
         # Update the reference structure coordinates
         reference_structure.set_new_coordinates(coordinates)
         # Set the screenshot filename
-        screenshot_filename = f'markov_screenshot_{str(i).zfill(2)}.jpg'
+        screenshot_filename = f'markov_screenshot_{str(i).zfill(2)}.webp'
         # Generate the screenshot
         get_screenshot(reference_structure, screenshot_filename, cg_selection)
     # Export the analysis data to a json file

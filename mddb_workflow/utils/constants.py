@@ -212,10 +212,14 @@ OUTPUT_CHAINS_FILENAME = 'chains.json'
 OUTPUT_METADATA_FILENAME = 'metadata.json'
 
 # Set the screenshot filename
-OUTPUT_SCREENSHOT_FILENAME = 'mdf.screenshot.jpg'
+OUTPUT_SCREENSHOT_FILENAME = 'mdf.screenshot.webp'
+
+# Quality of the WebP images (screenshots and reference images), from 0 to 100
+# The transparency is always saved without losses
+WEBP_QUALITY = 90
 
 # Additional screenshot filenames
-OUTPUT_CLUSTER_SCREENSHOT_FILENAMES = 'mdf.clusters_*_screenshot_??.jpg'
+OUTPUT_CLUSTER_SCREENSHOT_FILENAMES = 'mdf.clusters_*_screenshot_??.webp'
 
 # Set analyses files to be generated
 OUTPUT_INTERACTIONS_FILENAME = 'mda.interactions.json'
@@ -394,6 +398,7 @@ EXTENSION_FORMATS = {
     'h5': 'h5',
     'jpg': 'jpg',
     'jpeg': 'jpg',
+    'webp': 'webp',
 }
 
 # Topology and trajectory file formats supported by PyTraj
@@ -718,7 +723,7 @@ LIGAND_REFERENCE_VERSION = '0.0.1'
 INCHI_REFERENCE_VERSION = _add_versions(LIPID_REFERENCE_VERSION, LIGAND_REFERENCE_VERSION)
 # Version of references made while a remote service they need was not available, so they are remade later
 INCOMPLETE_REFERENCE_VERSION = '0.0.0'
-PDB_REFERENCE_VERSION = '0.0.6'
+PDB_REFERENCE_VERSION = '0.0.8'
 
 # Project metadata version
 PROJECT_METADATA_VERSION = '0.0.9'

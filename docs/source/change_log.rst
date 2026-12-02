@@ -10,6 +10,11 @@ and this project adheres to `Semantic Versioning <https://semver.org/spec/v2.0.0
 [Unreleased]
 ============
 
+Added
+-----
+- PDB references have an ``image`` with the PDBe image of the first assembly (transparent background, axes removed),
+  saved in ``reference_images/`` next to the references file and uploaded by the loader together with the reference
+
 Changed
 -------
 - Calculate the area per lipid (``apl``) with our own periodic 2D Voronoi tessellation of every leaflet, compiled with
@@ -23,6 +28,9 @@ Changed
   and no value (-1) where protein cells have the point in half the frames or more, instead of an interpolation. Grid
   points are at fixed fractions of the box, so they cover the whole periodic box and follow it when it changes size.
   New ``apl`` analyses have version 0.2.0
+- Screenshots (project, clusters and markov) are WebP with a transparent background instead of JPG, so they look good
+  in dark mode. VMD renders them over white and over black and the transparency comes from the difference, so white
+  parts of the molecule are kept
 
 Removed
 -------

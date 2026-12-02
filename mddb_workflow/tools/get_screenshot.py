@@ -6,6 +6,7 @@ import math
 import numpy as np
 
 from mddb_workflow.utils.auxiliar import ToolError, InputError, get_auxiliar_filepath
+from mddb_workflow.utils.constants import WEBP_QUALITY
 from mddb_workflow.utils.type_hints import *
 
 # The Convex Hull is a polygon which covers all the given point and Convex Hull is the smallest polygon.
@@ -41,15 +42,16 @@ def get_screenshot (
     If a reference_structure is provided it is overlaid behind the main structure as a flat-colored,
     transparent silhouette (e.g. to compare two frames of the same molecule).
     Returns the rotation values used to take the photo so they can be saved and reused."""
-    # Check the output screenshot file extension is JPG
-    if output_file.format != 'jpg':
-        print(output_file)
-        raise InputError(f'You must provide a .jpg file name. {output_file.format} format is not supported')
+    # Check the output screenshot file extension is WebP
+    if output_file.format != 'webp':
+        raise InputError(f'You must provide a .webp file name. {output_file.format} format is not supported')
 
     # The main structure is always rendered normally; the reference structure, if any, is overlaid
     structures = [structure] + ([reference_structure] if reference_structure is not None else [])
 
+    # The image is rendered twice, over white and over black, to find the transparency of every pixel
     auxiliar_tga_filepath = get_auxiliar_filepath('.transition_screenshot.tga')
+    auxiliar_black_tga_filepath = get_auxiliar_filepath('.transition_screenshot_black.tga')
 
     # Set the solvent selection and totally remove it from every structure
     # This way not only we hide it from the representation, but we also prevent the center to be far away from the camera
@@ -450,6 +452,9 @@ def get_screenshot (
 
         # Finally generate the image from the current view
         file.write(f'render TachyonInternal {auxiliar_tga_filepath} \n')
+        # Render it again over black
+        file.write('color Display Background black \n')
+        file.write(f'render TachyonInternal {auxiliar_black_tga_filepath} \n')
         # Exit VMD
         file.write('exit\n')
 
@@ -464,20 +469,18 @@ def get_screenshot (
     ], stdout=PIPE, stderr=PIPE)
     logs = process.stdout.decode()
     # If the output file does not exist at this point then it means something went wrong with VMD
-    if not exists(auxiliar_tga_filepath):
+    if not exists(auxiliar_tga_filepath) or not exists(auxiliar_black_tga_filepath):
         print(logs)
         error_logs = process.stderr.decode()
         print(error_logs)
         raise ToolError('Something went wrong with VMD while taking the screenshot')
 
-    im = Image.open(auxiliar_tga_filepath)
-    # converting to jpg
-    rgb_im = im.convert("RGB")
-    # exporting the image
-    rgb_im.save(output_file.path)
+    # Make the background transparent and save the image
+    image = transparent_from_backgrounds(Image.open(auxiliar_tga_filepath), Image.open(auxiliar_black_tga_filepath))
+    image.save(output_file.path, 'WEBP', quality=WEBP_QUALITY)
 
     # Remove trash files
-    trash_files = [ *auxiliar_structure_filepaths, commands_filename_1, commands_filename_2, auxiliar_tga_filepath, center_filename ]
+    trash_files = [ *auxiliar_structure_filepaths, commands_filename_1, commands_filename_2, auxiliar_tga_filepath, auxiliar_black_tga_filepath, center_filename ]
     for trash_file in trash_files:
         remove(trash_file)
 
@@ -492,6 +495,20 @@ def get_screenshot (
         'x_axis_difference_vector': x_axis_difference_vector,
         'scale': scale
     }
+
+def transparent_from_backgrounds(over_white: Image.Image, over_black: Image.Image) -> Image.Image:
+    """Get the image with a transparent background from the same image rendered over white and over black.
+    A solid pixel looks the same over both backgrounds, while a background pixel goes from white to black.
+    Thus the difference between both images tells how transparent every pixel is.
+    This keeps white parts of the molecule and makes the fog of distant atoms transparent.
+    """
+    white = np.asarray(over_white.convert('RGB')).astype(float) / 255
+    black = np.asarray(over_black.convert('RGB')).astype(float) / 255
+    alpha = np.clip(1 - (white - black).mean(axis=2), 0, 1)
+    # Over black, the pixel color is its own color times its opacity
+    color = np.clip(black / np.maximum(alpha, 1e-6)[..., None], 0, 1)
+    rgba = np.concatenate([color, alpha[..., None]], axis=2)
+    return Image.fromarray((rgba * 255).round().astype(np.uint8), 'RGBA')
 
 # Set a function to write a tuple of numbers (point coorinates) as VMD expect these value: a string separated by space
 def tuple_to_vmd (point : tuple) -> str:

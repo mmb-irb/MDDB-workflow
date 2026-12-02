@@ -93,7 +93,7 @@ def markov (
         # Update the reference structure coordinates
         reference_structure.set_new_coordinates(coordinates)
         # Set the screenshot filename
-        screenshot_filepath = f'{output_directory}/markov_screenshot_{str(i).zfill(2)}.jpg'
+        screenshot_filepath = f'{output_directory}/markov_screenshot_{str(i).zfill(2)}.webp'
         screenshot_file = File(screenshot_filepath)
         # Generate the screenshot
         screenshot_parameters = get_screenshot(reference_structure, screenshot_file, cg_selection, parameters=screenshot_parameters)
