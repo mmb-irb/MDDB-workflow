@@ -113,7 +113,7 @@ def parse_input_glob(path: str, output_filenames: set[str]) -> list[str]:
     """
     parsed_paths = parse_glob(path)
     if not is_glob(path): return parsed_paths
-    input_paths = [ parsed_path for parsed_path in parsed_paths if basename(parsed_path) not in output_filenames ]
+    input_paths = [parsed_path for parsed_path in parsed_paths if basename(parsed_path) not in output_filenames]
     if len(input_paths) == 0: return parsed_paths
     return input_paths
 
@@ -1233,7 +1233,7 @@ class MD:
         """
         return get_excluded_atoms_indices(self.structure, self.pbc_selection, self.cg_selection)
     excluded_atom_indices = property(get_excluded_atom_indices, None, None, "Excluded atom indices (read only)")
-    
+
     # Other input files
 
     def get_populations(self) -> list[float]:
@@ -1304,9 +1304,9 @@ class MD:
     simulation_box_size = property(get_simulation_box_size, None, None, "Simulation box size (read only)")
 
     def check_is_simulation_box_constant(self) -> Optional[bool]:
-            """Check if the simulation box is constant (True) or dynamic (False).
-            Return None if is is missing."""
-            return self.simulation_box_data[2]
+        """Check if the simulation box is constant (True) or dynamic (False).
+        Return None if is is missing."""
+        return self.simulation_box_data[2]
     is_simulation_box_constant = property(check_is_simulation_box_constant, None, None, "Whether the simulation box is constant or dynamic (read only)")
 
     def check_is_simulation_box_orthogonal(self) -> Optional[bool]:
@@ -1741,7 +1741,7 @@ class Project:
         self.accession = accession
         self.remote = None
         if self.database and self.accession:
-            self.remote = Remote(self.database, accession)
+            self.remote = Remote(self.database, self.accession)
 
         # If an accession is passed then make sure no other inputs file paths are passed
         # If input data files are to be downloaded then the workflow will automatically handle their paths
@@ -2811,7 +2811,7 @@ class ErrorHandling:
     def __init__(self,
         cache: 'Cache',
         keep_going: bool = False,
-        dataset: Dataset = None,
+        dataset: Optional[Dataset] = None,
         clear_register: bool = False,
     ):
         """Initialize the error handling."""

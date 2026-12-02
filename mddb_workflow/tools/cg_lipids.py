@@ -150,7 +150,7 @@ def coarse_grain_tail_chains(names: list[str]) -> list[list[str]]:
     return [chains[chain] for chain in sorted(chains)]
 
 
-def coarse_grain_head_tail_split(residue: 'Residue') -> tuple['AtomGroup', 'AtomGroup']:
+def coarse_grain_head_tail_split(residue: 'MDAResidue') -> tuple['AtomGroup', 'AtomGroup']:
     """Split a coarse grained lipid residue into its head and tail beads (see coarse_grain_lipid_tails).
 
     Lipids whose bead names do not follow the conventions (e.g. lipids found by residue name with too short tails)

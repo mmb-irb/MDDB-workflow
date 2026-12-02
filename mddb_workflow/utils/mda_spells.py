@@ -195,7 +195,7 @@ def get_tpr_bonds_mdanalysis(tpr_filepath: str) -> list[tuple[int, int]]:
     return bonds
 
 
-def get_all_acyl_chains(residue: 'MDAnalysis.Residue', min_length=6, removeHs=True) -> list[list[int]]:
+def get_all_acyl_chains(residue: 'MDAResidue', min_length=6, removeHs=True) -> list[list[int]]:
     """Find all groups of connected Carbon atoms within a residue which are not in rings.
 
     Returns:
@@ -252,7 +252,7 @@ def get_all_acyl_chains(residue: 'MDAnalysis.Residue', min_length=6, removeHs=Tr
 
 
 def get_acyl_chain_atom_names(
-    residue: 'MDAnalysis.Residue',
+    residue: 'MDAResidue',
     removeHs: bool = True,
     sort_key=None,
 ) -> list[list[str]]:
@@ -272,7 +272,7 @@ def get_acyl_chain_atom_names(
     return result
 
 
-def get_tail_atom_group(residue: 'MDAnalysis.Residue', include_hydrogens: bool = True) -> 'MDAnalysis.AtomGroup':
+def get_tail_atom_group(residue: 'MDAResidue', include_hydrogens: bool = True) -> 'MDAnalysis.AtomGroup':
     """Get the tail (acyl chain) AtomGroup for a lipid residue.
 
     Finds connected carbon chains via `get_all_acyl_chains` and optionally
@@ -305,7 +305,7 @@ def get_tail_atom_group(residue: 'MDAnalysis.Residue', include_hydrogens: bool =
 
 
 def get_head_tail_split(
-    residue: 'MDAnalysis.Residue',
+    residue: 'MDAResidue',
     include_hydrogens: bool = True,
 ) -> tuple['MDAnalysis.AtomGroup', 'MDAnalysis.AtomGroup']:
     """Split a lipid residue into headgroup and tail AtomGroups.

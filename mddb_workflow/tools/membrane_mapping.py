@@ -202,7 +202,7 @@ def all_atom_headgroups(
     return headgroup_ag
 
 
-def guess_polar_atom(residue: 'Residue') -> int | None:
+def guess_polar_atom(residue: 'MDAResidue') -> int | None:
     """Guess the headgroup atom of a lipid residue from elements and bonds when charges are missing.
 
     Candidates are tried by priority: phosphate P (bonded only to O), N (e.g. amine or ammonium),
