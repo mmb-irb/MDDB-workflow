@@ -1238,7 +1238,12 @@ class MD:
 
     def get_populations(self) -> list[float]:
         """Get equilibrium populations from a MSM from the project."""
-        return self.project.populations
+        populations = self.project.populations
+        # This getter runs every time a task needs the populations, so a changed file is checked again
+        # MSM populations have one value per frame
+        if populations is not None and len(populations) != self.snapshots:
+            raise InputError(f'Populations file has {len(populations)} values but the trajectory has {self.snapshots} frames')
+        return populations
     populations = property(get_populations, None, None, "Equilibrium populations from a MSM (read only)")
 
     def get_transitions(self) -> list[list[float]]:

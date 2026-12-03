@@ -227,7 +227,9 @@ def process_input_files(
         self.cache.update(SNAPSHOTS_FLAG, snapshots)
 
     # MSM populations have one value per frame, so make sure they match before going further
-    populations = self.populations
+    # The project populations are used since the MD getter needs the processed trajectory
+    # The MD getter checks them again, so a later change in the populations file is also caught
+    populations = self.project.populations
     if populations is not None and len(populations) != snapshots:
         raise InputError(f'Populations file has {len(populations)} values but the trajectory has {snapshots} frames')
 
