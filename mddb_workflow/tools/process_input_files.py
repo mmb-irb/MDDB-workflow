@@ -226,6 +226,11 @@ def process_input_files(
         snapshots = count_xtc_frames(skipped_trajectory_file)
         self.cache.update(SNAPSHOTS_FLAG, snapshots)
 
+    # MSM populations have one value per frame, so make sure they match before going further
+    populations = self.populations
+    if populations is not None and len(populations) != snapshots:
+        raise InputError(f'Populations file has {len(populations)} values but the trajectory has {snapshots} frames')
+
     # --- provisional reference structure ---
 
     # Now that we MUST have a structure file we can set a provisional structure instance
