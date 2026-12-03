@@ -12,7 +12,7 @@ import numpy as np
 import requests
 from PIL import Image
 
-from mddb_workflow.utils.auxiliar import retry_request
+from mddb_workflow.utils.auxiliar import retry_request, warn
 from mddb_workflow.utils.constants import WEBP_QUALITY
 
 # Directory where the images are saved, next to the references file
@@ -50,13 +50,18 @@ def download_image(url: str) -> Image.Image:
     return Image.open(BytesIO(response.content))
 
 
-def save_pdb_image(pdb_id: str, references_directory: str) -> str:
+def save_pdb_image(pdb_id: str, references_directory: str) -> str | None:
     """Save the image of the first assembly of a PDB entry coloured by chain, as shown in the PDBe web.
     Return the value for the reference 'image' field, with the path relative to the references file.
+    The image is optional: if it cannot be downloaded (e.g. no internet) a warning is shown and None is returned.
     """
     url = ('https://www.ebi.ac.uk/pdbe/static/entry/'
         f'{pdb_id.lower()}_assembly_1_chain_front_image-{PDBE_IMAGE_SIZE}x{PDBE_IMAGE_SIZE}.png')
-    image = remove_axes(download_image(url))
+    try:
+        image = remove_axes(download_image(url))
+    except (requests.exceptions.RequestException, ConnectionError, TimeoutError) as error:
+        warn(f'Could not download the image of PDB {pdb_id}, the reference will have no image: {error}')
+        return None
     images_directory = f'{references_directory}/{REFERENCE_IMAGES_DIRECTORY}'
     makedirs(images_directory, exist_ok=True)
     filename = f'pdb_{pdb_id}.webp'
