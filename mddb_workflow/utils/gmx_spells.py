@@ -930,6 +930,15 @@ def _get_xtc_frame_end (mapped_file : mmap.mmap, start : int) -> Optional[int]:
     ncoord_bytes = _XTC_INT.unpack_from(mapped_file, start + _XTC_NCOORD_BYTES_OFFSET)[0]
     return start + _XTC_NCOORD_BYTES_OFFSET + 4 + ((ncoord_bytes + 3) // 4) * 4
 
+def get_xtc_first_frame_size (xtc_path : str) -> tuple[int, int]:
+    """Get the number of atoms and the size in bytes of the first frame of an XTC file."""
+    with open(xtc_path, 'rb') as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as mapped_file:
+        frame_end = _get_xtc_frame_end(mapped_file, 0)
+        if frame_end is None or frame_end > len(mapped_file):
+            raise ToolError(f'Could not read the first frame of {xtc_path}')
+        natoms = _XTC_INT.unpack_from(mapped_file, 4)[0]
+    return natoms, frame_end
+
 def _is_incomplete_xtc_frame (mapped_file : mmap.mmap, start : int) -> bool:
     """Check if the data from a given byte to the end of a memory mapped XTC file is a frame cut before its end."""
     end = _get_xtc_frame_end(mapped_file, start)

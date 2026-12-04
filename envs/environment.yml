@@ -32,6 +32,8 @@ dependencies:
   - numba
   # VMD is used for some processing steps
   - vmd=1.9.3=hbf76b22_2
+  # Psutil measures the available memory before opening VMD in mwf view
+  - psutil
   # Parser to read blast results
   - xmltodict
   # Ligands analyses

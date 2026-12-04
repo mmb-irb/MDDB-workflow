@@ -359,7 +359,8 @@ def main():
             frames=args.frames,
             selection=args.selection,
             all_frames=args.all,
-            md=args.md
+            md=args.md,
+            memory_unsafe=args.memory_unsafe
         )
 
     # In case the chainer tool was called
@@ -467,7 +468,8 @@ def main():
                 frames=args.frames,
                 selection=args.selection,
                 all_frames=args.all,
-                md=args.md
+                md=args.md,
+                memory_unsafe=args.memory_unsafe
             )
         elif args.dataset_subcommand == 'show':
             if args.summary:
@@ -961,6 +963,7 @@ view_shared_args = [
     (["-a", "--all"], {'action': 'store_true', 'help': "Load all frames. Other frame arguments are ignored."}),
     (["-sel", "--selection"], {'default': None, 'help': "Atom selection (VMD syntax) to focus the view on. It is also shown in CPK over the default representation."}),
     (["-md", "--md"], {'default': None, 'help': "MD to be loaded, either its directory, its name or its index (0-based). By default the reference MD, or the first MD where files are found"}),
+    (["-mu", "--memory_unsafe"], {'action': 'store_true', 'help': "Skip the memory check. By default VMD is not opened if the frames to be loaded need more than half of the available memory."}),
 ]
 for flags, kwargs in view_parser_args + view_shared_args:
     view_parser.add_argument(*flags, **kwargs)

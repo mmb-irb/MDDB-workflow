@@ -3,6 +3,10 @@ import json
 from os import listdir
 from os.path import isabs, isfile, dirname, basename, normpath
 from glob import glob
+import psutil
+import MDAnalysis as mda
+from MDAnalysis.lib.formats.libmdaxdr import TRRFile
+from math import ceil
 from subprocess import call
 from tempfile import TemporaryDirectory
 from mddb_workflow.mwf import Project, MD
@@ -16,7 +20,7 @@ from mddb_workflow.utils.file import File
 from mddb_workflow.utils.structures import Structure
 from mddb_workflow.utils.gmx_spells import run_gromacs
 from mddb_workflow.utils.vmd_spells import VMD_FORMAT, vmd_supported_trajectory_formats
-from mddb_workflow.utils.get_frames_count import get_frames_count
+from mddb_workflow.utils.gmx_spells import get_xtc_frame_count, get_xtc_first_frame_size
 from mddb_workflow.tools.atom_counters import get_topology_and_trajectory_atoms, get_structure_and_trajectory_atoms
 from mddb_workflow.tools.guess_and_filter import guess_and_filter_topology, guess_and_filter_structure
 
@@ -48,6 +52,24 @@ DEFAULT_FRAMES_COUNT = 10
 
 # Trajectories smaller than this size (in bytes) are fully loaded when no frames are specified
 FULL_LOAD_SIZE_LIMIT = 500 * 1024 * 1024
+
+# Memory used by VMD for each atom in each frame, in bytes
+# VMD keeps 3 floats (12 bytes) per atom and frame, plus a small overhead per frame
+# 12.7 bytes were measured when loading 2700 frames of 8453 atoms
+VMD_BYTES_PER_ATOM_FRAME = 13
+
+# Part of the available memory VMD may use, to keep a safe margin for the rest of the computer
+SAFE_MEMORY_FRACTION = 0.5
+
+# MDAnalysis format names for trajectory formats it does not guess from the extension
+MDA_TRAJECTORY_FORMATS = {
+    'mdcrd': 'TRJ',
+    'crd': 'TRJ',
+    'nc': 'NCDF',
+    'netcdf': 'NCDF',
+    'cdf': 'NCDF',
+    'rst7': 'INPCRD',
+}
 
 # Directory where intermediate files are written while input files are processed
 INPRO_DIRECTORY = INCOMPLETE_PREFIX + 'inpro'
@@ -252,6 +274,7 @@ def view_project(
     selection: str | None = None,
     all_frames: bool = False,
     md: str | None = None,
+    memory_unsafe: bool = False,
 ):
     """Open VMD with a structure and some frames of a trajectory.
 
@@ -265,6 +288,7 @@ def view_project(
     If a selection is passed then the view is focused on it and it is also shown in CPK.
     If a MD is passed (name or 0-based index) then files are searched only in this MD.
     Otherwise they are searched in the reference MD first and then in the rest of MDs.
+    Before opening VMD the memory it needs is estimated and it fails if there is not a safe margin, unless memory is unsafe.
     """
     structure_file, trajectory_file = sort_input_files(input_filepaths)
     if structure_file and md is not None:
@@ -321,10 +345,13 @@ def view_project(
         commands.append('animate delete all')
         trajectory_vmd_format = VMD_FORMAT[trajectory_file.format]
         load_command = f'mol addfile {{{trajectory_file.path}}} type {trajectory_vmd_format}'
+        # Number of frames to be loaded, or None when the whole trajectory is loaded
+        frames_to_load = None
         if all_frames:
             commands.append(f'{load_command} waitfor all')
         elif frames:
             check_frames(structure_file, trajectory_file, frames)
+            frames_to_load = len(set(frames))
             for frame in sorted(frames):
                 commands.append(f'{load_command} first {frame} last {frame} waitfor all')
         else:
@@ -333,15 +360,19 @@ def view_project(
                 print(f'The trajectory is bigger than {FULL_LOAD_SIZE_LIMIT // (1024 * 1024)} MB. '
                     f'Only the first {DEFAULT_FRAMES_COUNT} frames are loaded. Use --all to load all frames')
                 end = DEFAULT_FRAMES_COUNT
+                frames_to_load = DEFAULT_FRAMES_COUNT
             if start is None: start = 0
             if step is None: step = 1
             if end is not None and end <= start:
                 raise InputError('End frame must be posterior to start frame')
             if not no_frame_options:
-                check_frame_range(structure_file, trajectory_file, start, end)
+                frames_count = check_frame_range(structure_file, trajectory_file, start, end)
+                frames_to_load = len(range(start, frames_count if end is None else end, step))
             # VMD includes the last frame while we do not
             last = -1 if end is None else end - 1
             commands.append(f'{load_command} first {start} last {last} step {step} waitfor all')
+        if not memory_unsafe:
+            check_memory(structure_file, trajectory_file, frames_to_load)
     # Show the PBC box, if there is any
     commands += [
         'package require pbctools',
@@ -364,25 +395,88 @@ def view_project(
     if selection_error: raise InputError(selection_error)
 
 
+def get_mda_universe(structure_file: File, trajectory_file: File) -> mda.Universe:
+    """Load the structure and the trajectory in MDAnalysis, which reads every structure format VMD is given."""
+    trajectory_format = MDA_TRAJECTORY_FORMATS.get(trajectory_file.format)
+    if trajectory_format:
+        return mda.Universe(structure_file.path, trajectory_file.path, format=trajectory_format)
+    return mda.Universe(structure_file.path, trajectory_file.path)
+
+
+def count_atoms_and_frames(structure_file: File, trajectory_file: File) -> tuple[int, int]:
+    """Count the atoms and the frames of the trajectory.
+
+    TRR files are read alone since loading them in a MDAnalysis universe writes a hidden offsets file next to them.
+    """
+    if trajectory_file.format == 'trr':
+        with TRRFile(trajectory_file.path) as trr_file:
+            return trr_file.n_atoms, len(trr_file)
+    trajectory = get_mda_universe(structure_file, trajectory_file).trajectory
+    return trajectory.n_atoms, trajectory.n_frames
+
+
+def count_frames(structure_file: File, trajectory_file: File) -> int:
+    """Count the frames of the trajectory."""
+    if trajectory_file.format == 'xtc':
+        return get_xtc_frame_count(trajectory_file.path, verbose=False)
+    return count_atoms_and_frames(structure_file, trajectory_file)[1]
+
+
 def check_frames(structure_file: File, trajectory_file: File, frames: list[int]):
     """Make sure all requested frames are in the trajectory, otherwise VMD shows nothing for them."""
-    frames_count = get_frames_count(structure_file, trajectory_file, verbose=False)
+    frames_count = count_frames(structure_file, trajectory_file)
     missing_frames = sorted(frame for frame in frames if frame >= frames_count)
     if not missing_frames: return
     raise InputError(f'Frames {", ".join(map(str, missing_frames))} are not in the trajectory.\n'
         f'  The trajectory has {frames_count} frames, from 0 to {frames_count - 1}: {trajectory_file.path}')
 
 
-def check_frame_range(structure_file: File, trajectory_file: File, start: int, end: int | None):
+def check_frame_range(structure_file: File, trajectory_file: File, start: int, end: int | None) -> int:
     """Make sure the requested range of frames is in the trajectory, otherwise VMD shows nothing or only part of it.
 
     The end frame is not included, so it may be the frames count.
+    Return the frames count.
     """
-    frames_count = get_frames_count(structure_file, trajectory_file, verbose=False)
-    if start < frames_count and (end is None or end <= frames_count): return
+    frames_count = count_frames(structure_file, trajectory_file)
+    if start < frames_count and (end is None or end <= frames_count): return frames_count
     requested_range = f'from {start}' if end is None else f'from {start} to {end}'
     raise InputError(f'Requested frames ({requested_range}) are out of the trajectory.\n'
         f'  The trajectory has {frames_count} frames, from 0 to {frames_count - 1}: {trajectory_file.path}')
+
+
+def format_memory(size: float) -> str:
+    """Write a memory size in bytes as GB, or MB or KB when it is small."""
+    if size < 1024 ** 2: return f'{size / 1024:.0f} KB'
+    if size < 1024 ** 3: return f'{size / 1024 ** 2:.0f} MB'
+    return f'{size / 1024 ** 3:.1f} GB'
+
+
+def check_memory(structure_file: File, trajectory_file: File, frames_to_load: int | None):
+    """Make sure VMD will not take more memory than it is safe.
+
+    The memory needed is the number of atoms by the number of frames to be loaded by the memory VMD uses for each atom in each frame.
+    If the whole trajectory is loaded then the number of frames of XTC files is estimated from the file size and the first frame size.
+    """
+    estimated = False
+    if trajectory_file.format == 'xtc':
+        atoms_count, first_frame_size = get_xtc_first_frame_size(trajectory_file.path)
+        if frames_to_load is None:
+            frames_to_load = ceil(trajectory_file.size / first_frame_size)
+            estimated = True
+    else:
+        atoms_count, frames_count = count_atoms_and_frames(structure_file, trajectory_file)
+        if frames_to_load is None: frames_to_load = frames_count
+    needed_memory = atoms_count * frames_to_load * VMD_BYTES_PER_ATOM_FRAME
+    available_memory = psutil.virtual_memory().available
+    frames_text = f'about {frames_to_load} frames (estimated from the file size)' if estimated else f'{frames_to_load} frames'
+    print(f'VMD needs about {format_memory(needed_memory)} to load {frames_text} of {atoms_count} atoms. '
+        f'Available memory: {format_memory(available_memory)}')
+    safe_memory = available_memory * SAFE_MEMORY_FRACTION
+    if needed_memory <= safe_memory: return
+    raise InputError(f'Not enough memory to load the trajectory safely.\n'
+        f'  VMD needs about {format_memory(needed_memory)} to load {frames_text} of {atoms_count} atoms\n'
+        f'  There are {format_memory(available_memory)} available and only half of it ({format_memory(safe_memory)}) is used to keep a safe margin\n'
+        f'  Load fewer frames (e.g. with --step, --end or --frames) or, if you are sure, use --memory_unsafe to skip this check')
 
 
 def match_trajectory_atoms(structure_file: File, trajectory_file: File, output_directory: str) -> File:
