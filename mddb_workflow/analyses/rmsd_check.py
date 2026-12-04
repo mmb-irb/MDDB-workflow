@@ -28,6 +28,9 @@ HIGHLIGHTED_BONDS = 5
 # Number of jumps of each group to be shown in the VMD script when jumps are split in two groups
 SHOWN_JUMPS_PER_GROUP = 10
 
+# Number of frames shown before and after the biggest jump in the VMD script
+SHOWN_FRAMES_AROUND_JUMP = 10
+
 # With fewer jumps than this the test is not done
 MIN_JUMPS = 3
 # With fewer jumps than this the bimodality check is not done, since two groups of jumps can not be told apart
@@ -485,9 +488,10 @@ def check_trajectory_integrity (
         else:
             # Frame after the biggest jump, starting at 0
             jump_frame = int(np.argmax(worst_report['jumps'])) + 1
-            # Show the two frames before the jump and the two frames after it, as long as they exist
+            # Show some frames before the jump and the same number of frames after it, as long as they exist
             last_frame = len(worst_report['jumps'])
-            shown_frames = list(range(max(jump_frame - 2, 0), min(jump_frame + 1, last_frame) + 1))
+            shown_frames = list(range(max(jump_frame - SHOWN_FRAMES_AROUND_JUMP, 0),
+                min(jump_frame + SHOWN_FRAMES_AROUND_JUMP - 1, last_frame) + 1))
             focus_frame = shown_frames.index(jump_frame - 1)
             notes.append(f'Frames {shown_frames[0]} to {shown_frames[-1]} are loaded as frames 0 to {len(shown_frames) - 1}')
             notes.append(f'The jump is between frames {focus_frame} and {focus_frame + 1}')
