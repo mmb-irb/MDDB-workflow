@@ -5,12 +5,20 @@ Pieces are joined through the files: a file written by a step and read by anothe
 Then we walk back from the files of every MD to the steps which produced them.
 Steps needed by all MDs go to the project metadata and the rest go to the metadata of each MD.
 """
+import getpass
+import json
+import os
+import platform
+import socket
+import uuid
+from datetime import datetime
 from glob import glob
-from os.path import exists, relpath
+from os.path import exists, getsize, relpath
 
-from mddb_workflow.utils.auxiliar import InputError, load_json
+from mddb_workflow import __version__
+from mddb_workflow.utils.auxiliar import InputError, MISSING_TOPOLOGY, load_json, save_json
 from mddb_workflow.utils.file import File
-from mddb_workflow.utils.quickhash import QUICKHASH_SAMPLE_SIZE
+from mddb_workflow.utils.quickhash import QUICKHASH_ALGO, QUICKHASH_VERSION, QUICKHASH_SAMPLE_SIZE, quickhash
 from mddb_workflow.utils.type_hints import *
 
 # Name of every RO-Crate file
@@ -42,12 +50,19 @@ def find_crate_files(provenance_directory: str) -> list[File]:
 def get_provenance(
     provenance_crate_files: list['File'],
     provenance_md_files: dict[str, dict],
+    processing_crate_files: list['File'],
 ) -> Optional[dict]:
-    """Read the provenance RO-Crates and split the steps into the common ones and the ones of every MD."""
+    """Read the provenance RO-Crates and split the steps into the common ones and the ones of every MD.
+    The input crates go up to the input files and our processing crates go on up to the output files.
+    """
     if len(provenance_crate_files) == 0:
         print(' There is no provenance')
         return None
-    steps, files = read_crates(provenance_crate_files)
+    for crate_file in processing_crate_files:
+        if crate_file.exists: continue
+        raise InputError(f'Missing provenance of the input files processing: {crate_file.path}\n'
+            ' The input files were processed by an older version of the workflow. Please process them again with "-ow inpro".')
+    steps, files = read_crates(provenance_crate_files + processing_crate_files)
     md_step_ids = find_md_steps(steps, provenance_md_files)
     # Write the steps of every part along with the files they use
     # Files of the common steps are written only in the project part
@@ -62,7 +77,7 @@ def get_provenance(
         md_part = get_part(step_ids, steps, files, skipped_files=project_files)
         # Say which files are the ones used by the MD in the workflow
         md_part['md_files'] = {
-            'topology': md_files['topology'].get_cksum(unsafe=True),
+            'topology': md_files['topology'].get_cksum(unsafe=True) if md_files['topology'] != MISSING_TOPOLOGY else None,
             'structure': md_files['structure'].get_cksum(unsafe=True),
             'trajectories': [ file.get_cksum(unsafe=True) for file in md_files['trajectories'] ],
         }
@@ -240,11 +255,12 @@ def find_md_steps(steps: dict, provenance_md_files: dict[str, dict]) -> dict[str
     # Walk back from the files of every MD to the steps which produced them
     md_step_ids = {}
     for md_key, md_files in provenance_md_files.items():
-        md_file_list = [ md_files['topology'], md_files['structure'], *md_files['trajectories'] ]
+        md_file_list = [ md_files['structure'], *md_files['trajectories'] ]
+        if md_files['topology'] != MISSING_TOPOLOGY: md_file_list.append(md_files['topology'])
         for md_file in md_file_list:
             if md_file.get_cksum(unsafe=True) in producers: continue
             raise InputError(f'File {md_file.path} of MD {md_key} was not written by any step in the provenance.\n'
-                ' Use the very same files written by the provenance steps.')
+                ' Use as input files the very same files written by the provenance steps.')
         start = [ md_file.get_cksum(unsafe=True) for md_file in md_file_list ]
         md_step_ids[md_key] = walk_back(start, steps, producers)
     # Add the steps which do not lead to any MD file to the MDs whose files they read
@@ -323,3 +339,248 @@ def as_list(value) -> list:
     if value is None: return []
     if type(value) == list: return value
     return [value]
+
+
+# --- Provenance of our own processing ----------------------------------------------------------
+
+# Prefix of the steps run by the workflow, as BioBB steps are named after their package
+WORKFLOW_TOOL_PREFIX = 'MDDB_workflow'
+WORKFLOW_URL = 'https://github.com/mmb-irb/MDDB-workflow'
+
+# Directory in every MD with the RO-Crate of its processing steps
+PROCESSING_CRATE_DIRECTORY = 'processing_provenance'
+
+# EDAM formats of the files we write or read in the processing
+EDAM_FORMATS = {
+    'pdb': 'format_1476', 'cif': 'format_1477', 'gro': 'format_2033',
+    'xtc': 'format_3875', 'trr': 'format_3910', 'dcd': 'format_3878', 'nc': 'format_3650',
+    'tpr': 'format_2333', 'top': 'format_3880', 'prmtop': 'format_3881', 'psf': 'format_3882',
+}
+EDAM_URL = 'http://edamontology.org/'
+
+# Description of the steps whose outputs were already there from a previous run
+REUSED_STEP_DESCRIPTION = 'Outputs reused from a previous run of the workflow'
+
+
+def get_current_time() -> datetime:
+    """Get the current time with the time zone, as written in the provenance."""
+    return datetime.now().astimezone()
+
+
+class ProcessingProvenance:
+    """Record the processing steps of an MD and write them as an RO-Crate.
+    This way the provenance goes on from the input files up to the output files of the workflow.
+    Files are hashed when the step is recorded, since intermediate files are removed at the end of the processing.
+    """
+
+    def __init__(self, md_name: str):
+        self.md_name = md_name
+        self.steps = []
+
+    def record(self,
+        name: str,
+        inputs: list['File'],
+        outputs: list['File'],
+        parameters: dict,
+        start: Optional[datetime],
+        end: Optional[datetime],
+    ):
+        """Record a step.
+        Outputs with the same content as some input (i.e. nothing was done) are not recorded.
+        If no output is left then the step is not recorded at all.
+        Start and end times are None when the outputs were already there from a previous run.
+        """
+        described_inputs = [ describe_file(file) for file in inputs ]
+        input_contents = set((file['size'], file['quickhash']) for file in described_inputs)
+        described_outputs = [ describe_file(file) for file in outputs ]
+        new_outputs = [ file for file in described_outputs if (file['size'], file['quickhash']) not in input_contents ]
+        if len(new_outputs) == 0: return
+        self.steps.append({
+            'name': name,
+            'inputs': described_inputs,
+            'outputs': new_outputs,
+            'parameters': parameters,
+            'start': start,
+            'end': end,
+        })
+
+    def set_output_names(self, output_files: list['File']):
+        """Name the recorded files after the output files with the same content.
+        The last intermediate files are renamed as the output files, so these are the names to be shown.
+        """
+        for output_file in output_files:
+            output = describe_file(output_file)
+            for step in self.steps:
+                for file in step['inputs'] + step['outputs']:
+                    if (file['size'], file['quickhash']) != (output['size'], output['quickhash']): continue
+                    file['name'] = output['name']
+                    file['uri'] = output['uri']
+
+    def write(self, crate_file: 'File'):
+        """Write the RO-Crate with all recorded steps.
+        It has the same structure as the crates written by the BioBB, so it is read the same way.
+        """
+        environment = get_execution_environment()
+        environment_id = '#environment-' + uuid.uuid4().hex[:12]
+        graph = [
+            {
+                '@id': 'ro-crate-metadata.json',
+                '@type': 'CreativeWork',
+                'about': { '@id': './' },
+                'conformsTo': { '@id': 'https://w3id.org/ro/crate/1.1' },
+            },
+            {
+                '@id': './',
+                '@type': 'Dataset',
+                'name': f'{WORKFLOW_TOOL_PREFIX} processing of {self.md_name}',
+                'description': 'Provenance of the processing of the input files by the MDDB workflow.',
+                'datePublished': get_current_time().isoformat(timespec='seconds'),
+                'conformsTo': { '@id': 'https://w3id.org/ro/wfrun/process/0.5' },
+            },
+            {
+                '@id': environment_id,
+                '@type': 'PropertyValue',
+                'name': 'execution environment',
+                'valueReference': [ { '@id': f'{environment_id}-{key}' } for key in environment ],
+            },
+            *[ { '@id': f'{environment_id}-{key}', '@type': 'PropertyValue', 'name': key, 'value': value }
+                for key, value in environment.items() ],
+        ]
+        # The workflow run gives the workflow name to its steps
+        workflow_instrument_id = f'#{WORKFLOW_TOOL_PREFIX}'
+        graph.append({
+            '@id': workflow_instrument_id,
+            '@type': 'SoftwareApplication',
+            'name': WORKFLOW_TOOL_PREFIX,
+            'softwareVersion': __version__,
+            'url': WORKFLOW_URL,
+        })
+        graph.append({
+            '@id': '#workflow-run',
+            '@type': 'CreateAction',
+            'name': f'Run of {WORKFLOW_TOOL_PREFIX} processing: {self.md_name}',
+            'instrument': { '@id': workflow_instrument_id },
+        })
+        # Files and quickhashes are shared by steps, so they are added once
+        entities = {}
+        action_ids = []
+        for step in self.steps:
+            action_id = f'#{uuid.uuid4()}'
+            action_ids.append(action_id)
+            tool_name = f'{WORKFLOW_TOOL_PREFIX} {step["name"]}'
+            instrument_id = f'#{WORKFLOW_TOOL_PREFIX}.{step["name"]}'
+            entities[instrument_id] = {
+                '@id': instrument_id,
+                '@type': 'SoftwareApplication',
+                'name': tool_name,
+                'softwareVersion': __version__,
+                'url': WORKFLOW_URL,
+            }
+            for file in step['inputs'] + step['outputs']:
+                add_file_entities(file, entities)
+            parameter_references = []
+            for key, value in step['parameters'].items():
+                parameter_id = f'{action_id}-{key}'
+                # Values must be simple, so lists and dicts (e.g. the translation) are written as JSON
+                if not isinstance(value, (str, int, float, bool)): value = json.dumps(value)
+                entities[parameter_id] = { '@id': parameter_id, '@type': 'PropertyValue', 'name': key, 'value': value }
+                parameter_references.append({ '@id': parameter_id })
+            action = {
+                '@id': action_id,
+                '@type': 'CreateAction',
+                'name': f'Run of {tool_name}',
+                'instrument': { '@id': instrument_id },
+                'object': [ { '@id': file['uri'] } for file in step['inputs'] ] + parameter_references,
+                'result': [ { '@id': file['uri'] } for file in step['outputs'] ],
+                'actionStatus': 'http://schema.org/CompletedActionStatus',
+            }
+            if step['start'] is None:
+                action['description'] = REUSED_STEP_DESCRIPTION
+            else:
+                action['description'] = f'Execution of the {tool_name} step.'
+                action['startTime'] = step['start'].isoformat(timespec='microseconds')
+                action['endTime'] = step['end'].isoformat(timespec='microseconds')
+                action['executionEnvironment'] = { '@id': environment_id }
+            entities[action_id] = action
+        graph += entities.values()
+        graph[1]['mentions'] = [ { '@id': action_id } for action_id in action_ids ]
+        crate = {
+            '@context': [
+                'https://w3id.org/ro/crate/1.1/context',
+                'https://w3id.org/ro/terms/workflow-run',
+                {
+                    'executionEnvironment': 'https://biobb-common.readthedocs.io/en/latest/provenance.html#executionEnvironment',
+                    'quickhash': 'https://biobb-common.readthedocs.io/en/latest/provenance.html#quickhash',
+                    'algo': 'https://biobb-common.readthedocs.io/en/latest/provenance.html#algo',
+                    'sample_size': 'https://biobb-common.readthedocs.io/en/latest/provenance.html#sample_size',
+                },
+            ],
+            '@graph': graph,
+        }
+        crate_directory = os.path.dirname(crate_file.path)
+        os.makedirs(crate_directory, exist_ok=True)
+        save_json(crate, crate_file.path, indent=1)
+
+
+def describe_file(file: 'File') -> dict:
+    """Get the name, size, format and quickhash of a file, so the file may be removed afterwards."""
+    if not file.exists: raise RuntimeError(f'Missing file to be recorded in the provenance: {file.path}')
+    return {
+        'uri': f'file://{file.absolute_path}',
+        'name': file.filename,
+        'size': getsize(file.path),
+        'format': EDAM_FORMATS.get(file.format, None),
+        'quickhash': quickhash(file.path),
+    }
+
+
+def add_file_entities(file: dict, entities: dict):
+    """Add the entities of a file to the crate: the file, its quickhash and its format."""
+    quickhash_id = f'#quickhash-{file["quickhash"]}'
+    entities[quickhash_id] = {
+        '@id': quickhash_id,
+        '@type': 'PropertyValue',
+        'name': 'quickhash',
+        'algo': QUICKHASH_ALGO,
+        'version': QUICKHASH_VERSION,
+        'sample_size': QUICKHASH_SAMPLE_SIZE,
+        'value': file['quickhash'],
+    }
+    entity = {
+        '@id': file['uri'],
+        '@type': 'File',
+        'name': file['name'],
+        'contentSize': str(file['size']),
+        'quickhash': { '@id': quickhash_id },
+    }
+    if file['format']:
+        format_id = EDAM_URL + file['format']
+        entities[format_id] = { '@id': format_id, '@type': 'WebSite', 'name': f'EDAM {file["format"]}' }
+        entity['encodingFormat'] = { '@id': format_id }
+    entities[file['uri']] = entity
+
+
+def get_execution_environment() -> dict:
+    """Get the machine where the workflow runs, with the same fields the BioBB write."""
+    environment = {
+        'hostname': socket.gethostname(),
+        'username': getpass.getuser(),
+        'operating_system': f'{platform.system()} {platform.release()}',
+        'architecture': platform.machine(),
+        'cpu_model': get_cpu_model(),
+        'cpu_count': os.cpu_count(),
+        'memory_bytes': os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES'),
+        'python_version': platform.python_version(),
+        'slurm_cluster_name': os.environ.get('SLURM_CLUSTER_NAME'),
+        'slurm_job_nodelist': os.environ.get('SLURM_JOB_NODELIST'),
+    }
+    return { key: value for key, value in environment.items() if value }
+
+
+def get_cpu_model() -> Optional[str]:
+    """Get the CPU model name from Linux, or None in other systems."""
+    if not exists('/proc/cpuinfo'): return None
+    with open('/proc/cpuinfo') as file:
+        for line in file:
+            if line.startswith('model name'): return line.split(':', 1)[1].strip()
+    return None

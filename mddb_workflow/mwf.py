@@ -56,7 +56,7 @@ from mddb_workflow.tools.get_charges import get_charges
 from mddb_workflow.tools.remove_trash import remove_trash
 from mddb_workflow.tools.get_project_screenshot import get_project_screenshot
 from mddb_workflow.tools.process_input_files import process_input_files
-from mddb_workflow.tools.provenance import get_provenance, find_crate_files
+from mddb_workflow.tools.provenance import get_provenance, find_crate_files, PROCESSING_CRATE_DIRECTORY, CRATE_FILENAME
 from mddb_workflow.tools.get_reduced_trajectory import calculate_frame_step
 from mddb_workflow.tools.fix_gromacs_masses import add_fake_gromacs_masses
 from mddb_workflow.tools.structure_corrector import get_excluded_atoms_indices
@@ -953,6 +953,11 @@ class MD:
         """Get the key of this MD in the provenance: its directory relative to the project."""
         return relpath(self.directory, self.project_directory)
     provenance_key = property(get_provenance_key, None, None, "Key of this MD in the provenance (read only)")
+
+    def get_processing_crate_file(self) -> File:
+        """Get the RO-Crate file with the steps of the input files processing."""
+        return File(self.pathify(f'{PROCESSING_CRATE_DIRECTORY}/{CRATE_FILENAME}'))
+    processing_crate_file = property(get_processing_crate_file, None, None, "RO-Crate file of the input files processing (read only)")
 
     def get_md_provenance(self) -> Optional[dict]:
         """Get the provenance steps and files of this MD, apart from the ones common to all MDs."""
@@ -2046,20 +2051,34 @@ class Project:
     provenance_crate_files = property(get_provenance_crate_files, None, None, "Provenance RO-Crate files (read only)")
 
     def get_provenance_md_files(self) -> dict[str, dict]:
-        """Get the input files of every MD, which are the last files in the provenance.
-        Input files are not even asked for when there is no provenance, since they may have to be downloaded.
+        """Get the output files of every MD, which are the last files in the provenance.
+        Files are not even asked for when there is no provenance, since the inputs may have to be downloaded and processed.
         """
         if len(self.provenance_crate_files) == 0: return {}
         md_files = {}
         for md in self.mds:
             if md is REMOVED_MD: continue
             md_files[md.provenance_key] = {
-                'topology': md.input_topology_file,
-                'structure': md.input_structure_file,
-                'trajectories': md.input_trajectory_files,
+                'topology': md.topology_file,
+                'structure': md.structure_file,
+                'trajectories': [md.trajectory_file],
             }
         return md_files
-    provenance_md_files = property(get_provenance_md_files, None, None, "Input files of every MD to be found in the provenance (read only)")
+    provenance_md_files = property(get_provenance_md_files, None, None, "Output files of every MD to be found in the provenance (read only)")
+
+    def get_processing_crate_files(self) -> list[File]:
+        """Get the RO-Crate files with the processing steps of every MD.
+        They are written when processing the input files, so the provenance goes on up to the output files.
+        """
+        if len(self.provenance_crate_files) == 0: return []
+        crate_files = []
+        for md in self.mds:
+            if md is REMOVED_MD: continue
+            # Make sure the input files are processed, since the crate is written there
+            md.trajectory_file
+            crate_files.append(md.processing_crate_file)
+        return crate_files
+    processing_crate_files = property(get_processing_crate_files, None, None, "RO-Crate files of the processing of every MD (read only)")
 
     # ---------------------------------
 

@@ -5,6 +5,8 @@ import mdtraj as mdt
 import numpy as np
 import pytest
 from mddb_workflow.tools.image_and_fit import find_automatic_translation, find_layer_axis, put_fragments_in_box, XTC_PRECISION
+from mddb_workflow.tools.image_and_fit import fit_trajectory, check_fitted_trajectory
+from mddb_workflow.utils.structures import Structure
 from mddb_workflow.utils.auxiliar import InputError
 from mddb_workflow.utils.file import File
 from mddb_workflow.utils.selections import Selection
@@ -230,3 +232,68 @@ def test_water_layer_at_boundary(tmp_path, box):
         return heights[:, lower:].mean(axis=1) - heights[:, :lower].mean(axis=1)
     assert np.allclose(leaflet_separations(water_selection, 2), separation, atol=1e-2)
     assert np.any(np.abs(leaflet_separations(None, None) - separation) > 0.1)
+
+
+def random_rotation(rng: np.random.Generator) -> np.ndarray:
+    """Get a random rotation matrix."""
+    q, r = np.linalg.qr(rng.normal(size=(3, 3)))
+    q *= np.sign(np.diag(r))
+    if np.linalg.det(q) < 0: q[:, 0] *= -1
+    return q
+
+
+def test_fit_trajectory(tmp_path):
+    """A rigid object which moves and rotates along with its box comes back to the first frame, box included.
+    The weighted center of the fitted atoms stays where it is in the first frame, even if they change their shape.
+    """
+    rng = np.random.default_rng(0)
+    reference = rng.uniform(0, 3, size=(30, 3))
+    weights = rng.uniform(1, 16, size=30)
+    fitted_atoms = list(range(20))
+    frames, boxes = [reference], [TRICLINIC_BOX]
+    for _ in range(4):
+        rotation = random_rotation(rng)
+        shift = rng.uniform(-2, 2, size=3)
+        frames.append(reference @ rotation + shift)
+        boxes.append(TRICLINIC_BOX @ rotation)
+    # A frame where atoms move a bit, so it does not fit exactly
+    frames.append(reference + rng.normal(scale=0.1, size=reference.shape))
+    boxes.append(TRICLINIC_BOX)
+    input_file = File(str(tmp_path / 'input.xtc'))
+    with mdt.formats.XTCTrajectoryFile(input_file.path, 'w') as writer:
+        writer.write(np.array(frames, dtype=np.float32), box=np.array(boxes, dtype=np.float32))
+    output_file = File(str(tmp_path / 'output.xtc'))
+    fit_trajectory(input_file, output_file, fitted_atoms, weights)
+    with mdt.formats.XTCTrajectoryFile(output_file.path) as reader:
+        fitted_frames, _, _, fitted_boxes = reader.read()
+    tolerance = 10 * XTC_PRECISION
+    for positions, box in zip(fitted_frames[:-1], fitted_boxes[:-1]):
+        assert np.abs(positions - reference).max() < tolerance
+        assert np.abs(box - TRICLINIC_BOX).max() < tolerance
+    def weighted_center(positions: np.ndarray) -> np.ndarray:
+        return weights[fitted_atoms] @ positions[fitted_atoms] / weights[fitted_atoms].sum()
+    assert np.abs(weighted_center(fitted_frames[-1]) - weighted_center(reference)).max() < tolerance
+
+
+# 10 frames evenly spread along a raw simulation of 500 ns of a kinase with a ligand (CAMK2A, PDB 2VZ6), with no water nor ions
+# It was neither imaged nor fitted, so the protein is split by the box boundaries in some frames
+# The same frames were fitted with Gromacs ('trjconv -fit rot+trans' with the TPR) to the whole system and to residues 180 to 189
+# Gromacs does not rotate the boxes, so periodic boundary conditions are broken in fitted trajectories
+@pytest.fixture(scope='module')
+def camk2a_structure(test_data_dir):
+    """Load the structure only once, since classifying its residues takes a few seconds."""
+    return Structure.from_file(f'{test_data_dir}/input/fitted_camk2a/structure.pdb')
+
+
+@pytest.mark.parametrize('trajectory, fitted, broken_pbc, group', [
+    ('raw', False, False, None),
+    ('fitted_system', True, True, '4658 atoms from residue A13(TYR) to X300(FEF)'),
+    ('fitted_region', True, True, '166 atoms from residue A180(LEU) to A189(PRO)'),
+])
+def test_fitted_camk2a(test_data_dir, camk2a_structure, capsys, trajectory, fitted, broken_pbc, group):
+    """A raw simulation is not fitted, and the same simulation fitted to the whole system or to a few residues is."""
+    trajectory_file = File(f'{test_data_dir}/input/fitted_camk2a/{trajectory}.xtc')
+    # There is no water nor ions, so no atom is under PBC
+    selection = camk2a_structure.select_all()
+    assert check_fitted_trajectory(trajectory_file, camk2a_structure, selection) == (fitted, broken_pbc)
+    if group: assert f'fitted in rotation to {group}' in capsys.readouterr().out

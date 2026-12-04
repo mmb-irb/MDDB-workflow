@@ -14,9 +14,23 @@ Added
 -----
 - PDB references have an ``image`` with the PDBe image of the first assembly (transparent background, axes removed),
   saved in ``reference_images/`` next to the references file and uploaded by the loader together with the reference
+- The provenance goes on through the processing of the input files: every MD gets its own RO-Crate
+  (``processing_provenance/ro-crate-metadata.json``) with the processing steps as ``MDDB_workflow`` tools (e.g.
+  ``MDDB_workflow ImageAndFit``), their parameters (e.g. the translation actually used in the imaging), times and
+  execution environment, so the provenance reaches the output structure, trajectory and topology. Projects processed
+  before with input provenance must be processed again (``-ow inpro``)
 
 Changed
 -------
+- The imaging and the fit no longer use Gromacs. The fit is our own (mass weighted rot+trans, as Gromacs does) and it
+  rotates the boxes along with the coordinates, so the box rotation pass after the fit is gone, and so are the PDB
+  intermediate files and the ``.index.ndx`` file written in the working directory
+- Check if a trajectory is already fitted with 10 frames instead of 3, and by looking for a group of atoms which does
+  not rotate (less than 1 degree): the atoms not under PBC (also with the ions), the protein, the nucleic acids and
+  every chain, with the usual atom picks and weights, and the group of consecutive residues whose center does not
+  move, which is now found with a nearest neighbour search instead of trying every group. This finds trajectories
+  fitted to a part of the system or with the counter ions, and raw trajectories split by the box are no longer taken
+  as fitted. The rotation gain of the whole system and the least moving region checks are removed
 - Calculate the area per lipid (``apl``) with our own periodic 2D Voronoi tessellation of every leaflet, compiled with
   numba, instead of FATSLiM. The area of a lipid is the area of the cell of its head atom, like in LiPyphilic's
   ``AreaPerLipid``, and protein backbone atoms (CA, or BB in Martini) within 10 Å of the head atoms of a leaflet are

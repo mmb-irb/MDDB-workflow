@@ -4,7 +4,7 @@ import mdtraj as mdt
 import pytest
 import numpy as np
 from scipy.spatial.transform import Rotation
-from mddb_workflow.utils.mdt_spells import iterate_xtc_frames, guess_translation_fitted, guess_rotation_fitted, find_fitted_groups
+from mddb_workflow.utils.mdt_spells import iterate_xtc_frames, guess_translation_fitted, find_unrotated_group, find_fitted_groups
 
 
 def write_xtc(filename: str, box: np.ndarray | None) -> np.ndarray:
@@ -84,10 +84,14 @@ def test_fitted_to_group(fitted_residues, use_masses):
     frames, residue_indices = get_frames(fitted_residues, weights)
     groups = find_fitted_groups(frames, [(residue_indices, weights)])
     assert len(groups) == 1
-    assert groups[0] == [ index for indices in residue_indices[fitted_residues] for index in indices ]
+    assert groups[0][0] == [ index for indices in residue_indices[fitted_residues] for index in indices ]
     atoms = [ index for indices in residue_indices for index in indices ]
     assert guess_translation_fitted(frames, atoms, groups)
-    assert guess_rotation_fitted(frames, residue_indices, groups)
+    # With the weights the fitting tool used, the group barely rotates, while the whole chain rotates
+    # Small groups still rotate a bit, since their coordinates are rounded to the xtc precision
+    group, group_weights = groups[0]
+    assert find_unrotated_group(frames, [('group', np.array(group), group_weights)]) is not None
+    if len(group) < len(atoms): assert find_unrotated_group(frames, [('chain', np.array(atoms), np.ones(200))]) is None
 
 
 def test_fitted_with_other_weights():
@@ -110,4 +114,4 @@ def test_not_fitted(drift):
     assert groups == []
     atoms = [ index for indices in residue_indices for index in indices ]
     assert not guess_translation_fitted(frames, atoms, groups)
-    assert not guess_rotation_fitted(frames, residue_indices, groups)
+    assert find_unrotated_group(frames, [('chain', np.array(atoms), weights)]) is None

@@ -1,5 +1,4 @@
-# This script is used to fit a trajectory (i.e. eliminate translation and rotation)
-# This process is carried by Gromacs
+# Image a trajectory (i.e. keep molecules whole and in the box) and fit it (i.e. remove its translation and rotation)
 
 from collections import deque
 
@@ -13,17 +12,11 @@ from tqdm import tqdm
 from mddb_workflow.utils.structures import Structure
 from mddb_workflow.utils.auxiliar import MISSING_TOPOLOGY, MISSING_BONDS, InputError, warn
 from mddb_workflow.utils.constants import AUTOMATIC_FLAG, XTC_PRECISION, CG_ATOM_ELEMENT, DUMMY_ATOM_ELEMENT
-from mddb_workflow.utils.gmx_spells import run_gromacs
-from mddb_workflow.utils.mdt_spells import rotate_boxes, iterate_xtc_frames
+from mddb_workflow.utils.mdt_spells import iterate_xtc_frames
 from mddb_workflow.utils.mdt_spells import read_xtc_sample_frames, is_box_rotated, has_box
-from mddb_workflow.utils.mdt_spells import guess_translation_fitted, guess_rotation_fitted, find_fitted_groups
+from mddb_workflow.utils.mdt_spells import guess_translation_fitted, find_unrotated_group, find_fitted_groups
 from mddb_workflow.analyses.mindist import find_frame_cross_contacts
 from mddb_workflow.utils.type_hints import *
-
-# Set some constant values to handle NDX atom index selections
-SYSTEM_SELECTION_NAME = 'system'
-CENTER_SELECTION_NAME = 'center'
-INDEX_FILEPATH = '.index.ndx'
 
 # Distance (nm) below which non-PBC atoms are considered part of the same object when finding the automatic translation
 AUTO_TRANSLATION_CUTOFF = 0.5
@@ -58,14 +51,15 @@ def image_and_fit(
     pbc_selection: 'Selection',
     topology_bonds: Optional[list[list[int]]],
     find_bonds: Callable[['File', int], list[list[int]]],
-    ) -> str:
+    ) -> list[float] | str:
     """Image and fit a trajectory.
+    Return the translation used in the imaging, which is found here when it is automatic.
 
     Args:
         input_structure_file:
             The input structure file. Tested supported formats are .pdb and .tpr.
         input_trajectory_file:
-            The input trajectory file. Tested supported formats are .xtc and .trr.
+            The input trajectory file. Only .xtc is supported.
         input_topology_file:
             The input topology file. Tested supported format is .tpr.
             This is optional if there are no PBC residues.
@@ -100,7 +94,7 @@ def image_and_fit(
     print(f' Image: {image} | Fit: {fit}')
 
     if not image and not fit:
-        return
+        return translation
 
     # Without a simulation box there are no periodic images, so imaging makes no sense
     # Fitting is still possible, but there is no box to rotate
@@ -115,34 +109,12 @@ def image_and_fit(
     if not is_tpr_available:
         warn('Since we are missing a TPR file the automatic imaging protocol is more prone to fail.')
 
-    # Gromacs can not read mmCIF so we work with PDB files, where chains do not matter
-    # At the end, the output structure is written with the input structure data and the new coordinates
-    input_structure = Structure.from_file(input_structure_file.path)
-    gromacs_input_structure_file = output_structure_file.get_prefixed_file('input.').get_reformated_file('pdb')
-    input_structure.generate_pdb_file(gromacs_input_structure_file.path, show_warnings=False, accept_limitations=True)
-    gromacs_structure_file = output_structure_file.get_reformated_file('pdb')
-
-    # Set a custom index file (.ndx) to select reference atoms for centering and fitting steps
-    # We will use as center all atoms which are not under PBC
-    system_selection = structure.select('all', syntax='vmd')
+    # We will use as center and fit reference all atoms which are not under PBC
     center_selection = structure.invert_selection(pbc_selection)
-    if not center_selection:
-        warn(f'The default selection to center and fit (non PBC) is empty. These steps will be skipped.')
-    # Convert both selections to a single ndx file which gromacs can read
-    with open(INDEX_FILEPATH, 'w') as file:
-        system_selection_ndx = system_selection.to_ndx(SYSTEM_SELECTION_NAME)
-        file.write(system_selection_ndx)
-        if center_selection:
-            center_selection_ndx = center_selection.to_ndx(CENTER_SELECTION_NAME)
-            file.write(center_selection_ndx)
+    if fit and not center_selection:
+        raise InputError('There are no atoms to fit the trajectory on, since all atoms are under periodic boundary conditions.\n'
+            ' Please do not ask for the fit (i.e. remove the "fit" input or the "-fit" argument).')
 
-    # Use the first frame of the trajectory as structure
-    # The input structure may be a different frame, but gromacs uses it as reference for the no-jump and the fit
-    reset_structure(gromacs_input_structure_file.path, input_trajectory_file.path, gromacs_structure_file.path)
-
-    # Set the latest structure and trajectory files
-    # They are the ones to be used as inputs for the following steps
-    latest_structure = gromacs_structure_file
     latest_trajectory = input_trajectory_file
 
     # Imaging --------------------------------------------------------------------------------------
@@ -180,12 +152,9 @@ def image_and_fit(
         # LORE: We were translating with '-trans -pbc res' and running an initial '-pbc res' step with the TPR
         # LORE: However '-pbc res' split PBC molecules of many residues, and the no-jump kept them split
         # DANI: The nojump step may cause artifacts, specially in already pre-imaged simulations
-        print(' Running no-jump')
         # LORE: We were using the Gromacs no-jump, but it decides every atom jump independently
         # LORE: Atoms of the same molecule could end in different periodic images when they moved around half box
-        # run_gromacs(f'trjconv -s {latest_structure.path} \
-        #     -f {latest_trajectory.path} -o {output_trajectory_file.path} \
-        #     -pbc nojump', user_input=SYSTEM_SELECTION_NAME, show_error_logs=True)
+        print(' Running no-jump')
         atom_groups = find_no_jump_groups(topology_bonds, structure)
         must_translate = translation != [0, 0, 0]
         if must_translate: print(f'  Translation: {translation[0]} {translation[1]} {translation[2]} nm')
@@ -213,62 +182,28 @@ def image_and_fit(
         boxed_trajectory_file.rename_to(output_trajectory_file)
         latest_trajectory = output_trajectory_file
 
-        # Select the first frame of the recently imaged trayectory as the new structure
-        reset_structure(latest_structure.path, latest_trajectory.path, gromacs_structure_file.path)
-        latest_structure = gromacs_structure_file
-
     # Fitting --------------------------------------------------------------------------------------
 
-    # Remove translation and rotation in the trajectory using the custom selection as reference
+    # Remove translation and rotation in the trajectory using the non-PBC atoms as reference
     # WARNING: Sometimes, simulations with membranes do not require this step and they may get worse when fitted
+    # LORE: We were using the Gromacs fit ('trjconv -fit rot+trans'), but it does not rotate the boxes
+    # LORE: Then we had to find the rotation of every frame again to rotate the boxes afterwards
     if fit:
         print(' Running fitting step')
-
-        # Here we use the structure, not the topology, even if it is a TPR
-        # Note that using the topology would make useless the last 'nojump' process
-
-        # Gromacs rotates the coordinates but it keeps the original box
-        # Then periodic images are no longer valid after the fit
-        # To fix it we write the fit in an intermediate file and then we rotate boxes in the output file
+        # Input and output trajectories may be the same file so we write an intermediate file
         fitted_trajectory_file = output_trajectory_file.get_prefixed_file('fitted.')
-        rotated_trajectory_file = output_trajectory_file.get_prefixed_file('rotated.')
+        fit_trajectory(latest_trajectory, fitted_trajectory_file, center_selection.atom_indices, get_fit_weights(structure))
+        fitted_trajectory_file.rename_to(output_trajectory_file)
+        latest_trajectory = output_trajectory_file
 
-        # Run Gromacs
-        run_gromacs(f'trjconv -s {latest_structure.path} \
-            -f {latest_trajectory.path} -o {fitted_trajectory_file.path} \
-            -fit rot+trans -n {INDEX_FILEPATH}',
-            user_input=f'{CENTER_SELECTION_NAME} {SYSTEM_SELECTION_NAME}',
-            show_error_logs=True)
+    # Write the output structure with the input structure data and the first frame coordinates
+    output_structure = Structure.from_file(input_structure_file.path)
+    first_frame_positions, _ = next(iterate_xtc_frames(latest_trajectory.path))
+    # Coordinates in the trajectory are in nm, but in the structure they are in Å
+    output_structure.set_new_coordinates(first_frame_positions.astype(np.float64) * 10)
+    output_structure.generate_file(output_structure_file.path)
+    return translation
 
-        # Rotate boxes as coordinates were rotated by the fit
-        if trajectory_has_box:
-            print(' Rotating boxes')
-            rotate_boxes(latest_trajectory, fitted_trajectory_file, rotated_trajectory_file)
-            fitted_trajectory_file.remove()
-            rotated_trajectory_file.rename_to(output_trajectory_file)
-        else:
-            print(' There is no box to rotate')
-            fitted_trajectory_file.rename_to(output_trajectory_file)
-
-        # If there is no output structure at this time (i.e. there was no imaging) then create it now
-        # If there was imaging, we reset again to it its not far from the origin
-        # Note that the input structure is not necessarily the output structure in this scenario
-        # The fit may have been done using the topology and there may be an offset, so better dump it
-        reset_structure(
-            gromacs_input_structure_file.path,
-            output_trajectory_file.path,
-            gromacs_structure_file.path)
-
-    # Write the output structure with the new coordinates
-    output_coordinates = [ atom.coords for atom in Structure.from_pdb_file(gromacs_structure_file.path).atoms ]
-    input_structure.set_new_coordinates(output_coordinates)
-    input_structure.generate_file(output_structure_file.path)
-    gromacs_input_structure_file.remove()
-    gromacs_structure_file.remove()
-
-    # Clean up the index file
-    # if exists(INDEX_FILEPATH):
-    #     remove(INDEX_FILEPATH)
 
 # Auxiliar functions to aid in the automatic imaging process
 # Mostly made by Claude
@@ -539,54 +474,199 @@ FIT_BACKBONE_OXYGEN_ATOM_NAMES = FIT_BACKBONE_ATOM_NAMES | { 'O', 'OP1', 'OP2', 
 FIT_ALPHA_ATOM_NAMES = { 'CA', 'P' }
 
 
-def get_fit_atom_choices(structure: 'Structure', residue_atom_indices: list[list[int]]) -> list[tuple[list[list[int]], np.ndarray]]:
-    """Get the ways fitting tools pick atoms from residues and weight them, to find the group a trajectory was fitted to.
+def is_coarse_grain(structure: 'Structure') -> bool:
+    """Check if there are coarse grain atoms, whose beads have no element mass."""
+    return any(atom.element == CG_ATOM_ELEMENT for atom in structure.atoms)
+
+
+def get_atom_masses(structure: 'Structure') -> np.ndarray:
+    """Get the mass of every atom from its element.
+    Dummy atoms (e.g. virtual sites) have no mass.
+    """
+    return np.array([ 0 if atom.element == DUMMY_ATOM_ELEMENT else mdt.element.get_by_symbol(atom.element).mass
+        for atom in structure.atoms ])
+
+
+def get_fit_weights(structure: 'Structure') -> np.ndarray:
+    """Get the weight of every atom in the fit: its mass, as Gromacs does by default.
+    Coarse grain beads have no element mass, so all atoms weigh the same in coarse grain structures.
+    """
+    if is_coarse_grain(structure): return np.ones(structure.atom_count)
+    return get_atom_masses(structure)
+
+
+# Number of atom positions (all atoms in all frames) read and written at once in the fit
+# This is about 50 MB in double precision, whatever the size of the system
+FIT_CHUNK_POSITIONS = 2_000_000
+
+
+def fit_trajectory(
+    input_trajectory_file: 'File',
+    output_trajectory_file: 'File',
+    atom_indices: list[int],
+    weights: np.ndarray,
+):
+    """Remove the translation and rotation of a trajectory by fitting every frame to the first frame.
+    Only the selected atoms are fitted and they are weighted (e.g. by their masses).
+    Every frame is moved so the weighted center of the selected atoms is where it is in the first frame.
+    Then it is rotated around this center so the selected atoms are as close as possible to the first frame (Kabsch).
+    Boxes are rotated along with the coordinates, so periodic images are still right.
+    Note that most tools (e.g. Gromacs, MDtraj) expect the first box vector along the x axis, so they do not support rotated boxes.
+    """
+    for trajectory_file in [input_trajectory_file, output_trajectory_file]:
+        if trajectory_file.format != 'xtc':
+            raise ValueError(f'Fitting is only supported for xtc trajectories: {trajectory_file.path}')
+    atom_indices = np.array(atom_indices, dtype=int)
+    selected_weights = weights[atom_indices].astype(np.float64)
+    if selected_weights.sum() <= 0:
+        raise ValueError('The atoms to fit the trajectory on have no weight (e.g. they are all dummy atoms)')
+    selected_weights /= selected_weights.sum()
+    chunk_frames = max(1, FIT_CHUNK_POSITIONS // len(weights))
+    with mdt.formats.XTCTrajectoryFile(input_trajectory_file.path) as reader:
+        frames_count = len(reader)
+    reference, reference_center = None, None
+    with mdt.formats.XTCTrajectoryFile(input_trajectory_file.path) as reader, \
+        mdt.formats.XTCTrajectoryFile(output_trajectory_file.path, 'w') as writer, \
+        tqdm(total=frames_count, desc='  Frame', unit='frame') as pbar:
+        while True:
+            xyz, time, step, boxes = reader.read(n_frames=chunk_frames)
+            if len(xyz) == 0: break
+            positions = xyz.astype(np.float64)
+            selected = positions[:, atom_indices]
+            centers = np.einsum('a,fai->fi', selected_weights, selected)
+            centered = selected - centers[:, None]
+            # The first frame is the reference
+            if reference is None:
+                reference, reference_center = centered[0], centers[0]
+            # Find the rotation R of every frame so centered coordinates @ R are as close as possible to the reference
+            covariances = np.einsum('fai,a,aj->fij', centered, selected_weights, reference)
+            u, _, vt = np.linalg.svd(covariances)
+            # Make sure we get a proper rotation and not a reflection
+            u[:, :, 2] *= np.sign(np.linalg.det(u @ vt))[:, None]
+            rotations = u @ vt
+            fitted = (positions - centers[:, None]) @ rotations + reference_center
+            # Box vectors are rows, just like coordinates
+            fitted_boxes = None if boxes is None else (boxes.astype(np.float64) @ rotations).astype(np.float32)
+            writer.write(fitted.astype(np.float32), time=time, step=step, box=fitted_boxes)
+            pbar.update(len(xyz))
+
+
+def get_fit_atom_picks(structure: 'Structure') -> list[tuple[str, np.ndarray]]:
+    """Get the ways fitting tools usually pick atoms, as a name and a mask of the picked atoms.
     Atoms are all atoms, heavy atoms, backbone atoms (with or without oxygens) or alpha carbons (or phosphorus).
-    Weights are the masses or ones, for the geometric center.
-    Masses are not used in coarse grain structures, since beads have no element mass.
     """
     atoms = structure.atoms
-    atom_filters = [
-        lambda atom: True,
-        lambda atom: atom.element != 'H',
-        lambda atom: atom.name in FIT_BACKBONE_ATOM_NAMES,
-        lambda atom: atom.name in FIT_BACKBONE_OXYGEN_ATOM_NAMES,
-        lambda atom: atom.name in FIT_ALPHA_ATOM_NAMES,
+    return [
+        ('all atoms', np.ones(len(atoms), dtype=bool)),
+        ('heavy atoms', np.array([ atom.element != 'H' for atom in atoms ])),
+        ('backbone', np.array([ atom.name in FIT_BACKBONE_ATOM_NAMES for atom in atoms ])),
+        ('backbone with oxygens', np.array([ atom.name in FIT_BACKBONE_OXYGEN_ATOM_NAMES for atom in atoms ])),
+        ('alpha carbons or phosphorus', np.array([ atom.name in FIT_ALPHA_ATOM_NAMES for atom in atoms ])),
     ]
-    weightings = [ np.ones(len(atoms)) ]
-    if not any(atom.element == CG_ATOM_ELEMENT for atom in atoms):
-        # Dummy atoms (e.g. virtual sites) have no mass
-        weightings.append(np.array([ 0 if atom.element == DUMMY_ATOM_ELEMENT else mdt.element.get_by_symbol(atom.element).mass
-            for atom in atoms ]))
+
+
+def get_fit_weightings(structure: 'Structure') -> list[tuple[str, np.ndarray]]:
+    """Get the ways fitting tools usually weight atoms, as a name and the weight of every atom.
+    Weights are ones (i.e. no weights) or the masses.
+    Masses are not used in coarse grain structures, since beads have no element mass.
+    """
+    weightings = [ ('no weights', np.ones(structure.atom_count)) ]
+    if not is_coarse_grain(structure): weightings.append(('masses', get_atom_masses(structure)))
+    return weightings
+
+
+def get_fit_atom_choices(
+    residue_atom_indices: list[list[int]],
+    atom_picks: list[tuple[str, np.ndarray]],
+    weightings: list[tuple[str, np.ndarray]],
+) -> list[tuple[list[list[int]], np.ndarray]]:
+    """Get every way to pick atoms from residues and weight them, to find the group a trajectory was fitted to.
+    Every choice has the atoms picked from every residue and the weight of every atom in the structure.
+    """
     choices = []
-    for atom_filter in atom_filters:
-        picked_atom_indices = [ [ index for index in indices if atom_filter(atoms[index]) ] for indices in residue_atom_indices ]
-        choices += [ (picked_atom_indices, weights) for weights in weightings ]
+    for _, mask in atom_picks:
+        picked_atom_indices = [ [ index for index in indices if mask[index] ] for indices in residue_atom_indices ]
+        choices += [ (picked_atom_indices, weights) for _, weights in weightings ]
     return choices
 
 
-def check_fitted_trajectory(trajectory_file: 'File', structure: 'Structure', selection: 'Selection') -> tuple[bool, bool]:
+def get_usual_fit_groups(
+    structure: 'Structure',
+    selection: 'Selection',
+    atom_picks: list[tuple[str, np.ndarray]],
+    weightings: list[tuple[str, np.ndarray]],
+) -> list[tuple[str, list[int], np.ndarray]]:
+    """Get the groups of atoms trajectories are usually fitted to, with every way to pick and weight their atoms.
+    Groups are the selected atoms (i.e. not under PBC), alone or with the ions (e.g. counter ions),
+    and the selected atoms in the protein, in the nucleic acids and in every chain.
+    Other atoms under PBC (e.g. water, membranes) are never included,
+    since they do not rotate along with the rest of the system and they would look fitted even if they are not.
+    Return the name of every group, its atom indices and the weights of its atoms.
+    """
+    selected = np.zeros(structure.atom_count, dtype=bool)
+    selected[selection.atom_indices] = True
+    ions = np.zeros(structure.atom_count, dtype=bool)
+    ions[structure.select_ions().atom_indices] = True
+    atom_sets = [ ('atoms not under PBC', selected), ('atoms not under PBC and ions', selected | ions) ]
+    for name, molecule_selection in [ ('protein', structure.select_protein()), ('nucleic acids', structure.select_nucleic()) ]:
+        in_molecules = np.zeros(structure.atom_count, dtype=bool)
+        in_molecules[molecule_selection.atom_indices] = True
+        atom_sets.append((name, selected & in_molecules))
+    for chain in structure.chains:
+        in_chain = np.zeros(structure.atom_count, dtype=bool)
+        in_chain[chain.atom_indices] = True
+        atom_sets.append((f'chain {chain.name}', selected & in_chain))
+    groups, found_atom_sets = [], set()
+    for set_name, in_set in atom_sets:
+        for pick_name, picked in atom_picks:
+            atom_indices = np.flatnonzero(in_set & picked)
+            # The same atoms may be in several sets (e.g. the protein is the only chain)
+            key = atom_indices.tobytes()
+            if key in found_atom_sets: continue
+            found_atom_sets.add(key)
+            for weighting_name, weights in weightings:
+                groups.append((f'{set_name} ({pick_name}, {weighting_name})', atom_indices, weights[atom_indices]))
+    return groups
+
+
+def check_fitted_trajectory(
+    trajectory_file: 'File',
+    structure: 'Structure',
+    selection: 'Selection',
+) -> tuple[bool, bool]:
     """Check if the trajectory seems to be fitted already, both in translation and rotation.
     Check also if it is fitted in rotation and periodic boundary conditions are thus broken.
     Return both values: fitted and broken PBC.
     Periodic boundary conditions are kept only if boxes were rotated along with the coordinates.
     Note that some tools (e.g. Gromacs) do not rotate boxes when fitting.
     Note that a translation (e.g. centering) does not break periodic boundary conditions.
-    Note that the trajectory may be fitted to a part of the system only (e.g. a few residues).
     Only a few frames are checked so this is just a guess.
+
+    A trajectory is fitted in rotation if some group of atoms barely rotates (see find_unrotated_group).
+    Groups are those trajectories are usually fitted to (e.g. the protein), with the usual ways to pick and weight atoms.
+    The trajectory may also be fitted to a part of the system only (e.g. a few residues).
+    This group is found because the fit fixes its center (see find_fitted_groups), so it is checked as well.
     """
     frames = read_xtc_sample_frames(trajectory_file)
+    atom_picks, weightings = get_fit_atom_picks(structure), get_fit_weightings(structure)
     selected_atom_indices = set(selection.atom_indices)
     residue_atom_indices = [ [ index for index in residue.atom_indices if index in selected_atom_indices ] for residue in structure.residues ]
     residue_atom_indices = [ atom_indices for atom_indices in residue_atom_indices if atom_indices ]
-    # Find if the trajectory was fitted to a group of atoms, which may be a part of the system only
-    fitted_groups = find_fitted_groups(frames, get_fit_atom_choices(structure, residue_atom_indices))
+    # Find if the trajectory was fitted (or centered) to a group of atoms, which may be a part of the system only
+    fitted_groups = find_fitted_groups(frames, get_fit_atom_choices(residue_atom_indices, atom_picks, weightings))
+    candidate_groups = get_usual_fit_groups(structure, selection, atom_picks, weightings)
     if fitted_groups:
-        group = fitted_groups[0]
+        group, group_weights = fitted_groups[0]
         first_residue, last_residue = structure.atoms[group[0]].residue, structure.atoms[group[-1]].residue
-        print(f' The trajectory seems to be fitted to {len(group)} atoms from residue {first_residue.label} to {last_residue.label}')
+        group_name = f'{len(group)} atoms from residue {first_residue.label} to {last_residue.label}'
+        print(f' The center of {group_name} does not move')
+        candidate_groups.insert(0, (group_name, group, group_weights))
     translation_fitted = guess_translation_fitted(frames, selection.atom_indices, fitted_groups)
-    rotation_fitted = guess_rotation_fitted(frames, residue_atom_indices, fitted_groups)
+    unrotated_group = find_unrotated_group(frames, candidate_groups)
+    rotation_fitted = unrotated_group is not None
+    if rotation_fitted:
+        group_name, rotation = unrotated_group
+        print(f' The trajectory seems to be fitted in rotation to {group_name}, which rotates {rotation:.3f} degrees')
     if translation_fitted and rotation_fitted:
         print(' The trajectory seems to be fitted in translation and rotation')
     elif translation_fitted:
@@ -655,18 +735,6 @@ def is_imaging_needed(
                 print(f' {split_count} bonds are split by the box boundaries in frame {frame}')
                 return True
     return False
-
-
-def reset_structure(
-    input_structure_filepath: str,
-    input_trajectory_filepath: str,
-    output_structure_filepath: str,
-):
-    """Get the first frame of a trajectory and use it to reset the structure."""
-    print(' Reseting structure')
-    run_gromacs(f'trjconv -s {input_structure_filepath} \
-        -f {input_trajectory_filepath} -o {output_structure_filepath} \
-        -dump 0', user_input=SYSTEM_SELECTION_NAME)
 
 
 def find_automatic_translation(trajectory_file: 'File', selection: 'Selection', ignore_periodic: bool = False) -> list[float]:

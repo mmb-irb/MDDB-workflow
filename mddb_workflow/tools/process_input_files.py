@@ -1,7 +1,8 @@
+
 from mddb_workflow.utils.auxiliar import InputError, MISSING_TOPOLOGY, warn
 from mddb_workflow.utils.constants import CONVERTED_STRUCTURE, CONVERTED_TRAJECTORY, SKIPPED_TRAJECTORY
 from mddb_workflow.utils.constants import FILTERED, FILTERED_STRUCTURE, FILTERED_TRAJECTORY
-from mddb_workflow.utils.constants import IMAGED, IMAGED_STRUCTURE, IMAGED_TRAJECTORY, AUTO_IMAGE_FLAG
+from mddb_workflow.utils.constants import IMAGED, IMAGED_STRUCTURE, IMAGED_TRAJECTORY, AUTO_IMAGE_FLAG, IMAGED_TRANSLATION_FLAG
 from mddb_workflow.utils.constants import CORRECTED_STRUCTURE, CORRECTED_TRAJECTORY
 from mddb_workflow.utils.constants import INCOMPLETE_PREFIX, CG_ATOM_ELEMENT, SNAPSHOTS_FLAG
 from mddb_workflow.utils.constants import FAITH_BYPASS, BROKEN_PBC_FLAG, AUTOMATIC_FLAG, CHAINS_CHANGED_FLAG, STABLE_BONDS_FLAG
@@ -20,6 +21,7 @@ from mddb_workflow.tools.image_and_fit import image_and_fit, check_fitted_trajec
 from mddb_workflow.tools.get_charges import get_charges
 from mddb_workflow.tools.structure_corrector import structure_corrector
 from mddb_workflow.tools.get_bonds import find_safe_bonds, mine_topology_bonds
+from mddb_workflow.tools.provenance import ProcessingProvenance, get_current_time
 
 
 def _prepare_incomplete_output(output_directory: str, output_filename: str) -> File:
@@ -106,8 +108,13 @@ def process_input_files(
         output_trajectory_file.set_symlink_to(input_trajectory_files[0], force=True)
         if output_topology_file != MISSING_TOPOLOGY:
             output_topology_file.set_symlink_to(input_topology_file, force=True)
+        # Nothing was done so the provenance has no steps
+        ProcessingProvenance(self.provenance_key).write(self.processing_crate_file)
         return
     self.register.remove_warnings(FAITH_BYPASS)
+
+    # Record every step which writes new files, so the provenance goes on up to the output files
+    provenance = ProcessingProvenance(self.provenance_key)
 
     # --- TOPOLOGY FORMAT CHECK ---------------------------------------------------------
 
@@ -141,18 +148,24 @@ def process_input_files(
 
     # Check input files match in number of atoms
     # Here we have not standarized the format so we must check differently with every format
+    check_start = get_current_time()
     exceptions = check_input_files(input_structure_file, input_trajectory_files, initial_topology_file, self.cache)
+    check_end = get_current_time()
 
     # There is a chance that the inputs checker has fixed or prefiltered the topology to match trajectory
     # If this is the case then use the fixed/prefiltered topology from now on
     fixed_topology = exceptions.get(FIXED_TOPOLOGY_EXCEPTION, None)
     if fixed_topology:
+        provenance.record('FixTopology', [initial_topology_file, *input_trajectory_files], [fixed_topology], {},
+            check_start, check_end)
         if input_structure_file == initial_topology_file:
             input_structure_file = fixed_topology
         initial_topology_file = fixed_topology
     # The same may happen with the structure when there is no topology
     fixed_structure = exceptions.get(FIXED_STRUCTURE_EXCEPTION, None)
     if fixed_structure:
+        provenance.record('FixStructure', [input_structure_file, *input_trajectory_files], [fixed_structure], {},
+            check_start, check_end)
         input_structure_file = fixed_structure
 
     # --- CONVERTING AND MERGING ------------------------------------------------------------
@@ -175,8 +188,10 @@ def process_input_files(
     incompleted_converted_trajectory_file = _prepare_incomplete_output(output_directory, CONVERTED_TRAJECTORY)
 
     # Convert input structure and trajectories to output structure and trajectory
+    convert_start, convert_end = None, None
     if not converted_structure_file.exists or not converted_trajectory_file.exists:
         print(' * Converting and merging')
+        convert_start = get_current_time()
         convert(
             input_structure_filepath=input_structure_file.path,
             output_structure_filepath=converted_structure_file.path,
@@ -184,6 +199,9 @@ def process_input_files(
             output_trajectory_filepath=incompleted_converted_trajectory_file.path,
         )
         _commit_incomplete_output(incompleted_converted_trajectory_file, converted_trajectory_file)
+        convert_end = get_current_time()
+    provenance.record('Convert', [input_structure_file, *input_trajectory_files],
+        [converted_structure_file, converted_trajectory_file], {}, convert_start, convert_end)
 
     # Topologies are never converted, but they are kept in their original format
 
@@ -196,7 +214,9 @@ def process_input_files(
     if first_frames or last_frames:
         skipped_trajectory_file = File(f'{output_directory}/{SKIPPED_TRAJECTORY}')
         incompleted_skipped_trajectory_file = _prepare_incomplete_output(output_directory, SKIPPED_TRAJECTORY)
+        skip_start, skip_end = None, None
         if not skipped_trajectory_file.exists:
+            skip_start = get_current_time()
             if first_frames: print(f' * Skipping the first {first_frames} frames')
             frames = lambda frame: frame >= first_frames
             if last_frames:
@@ -211,6 +231,9 @@ def process_input_files(
                 raise InputError(f'Cannot skip the first {first_frames} and the last {last_frames} frames: '
                     'the trajectory has not enough frames')
             _commit_incomplete_output(incompleted_skipped_trajectory_file, skipped_trajectory_file)
+            skip_end = get_current_time()
+        provenance.record('SkipFrames', [converted_trajectory_file], [skipped_trajectory_file],
+            { 'first_frames': first_frames, 'last_frames': last_frames }, skip_start, skip_end)
 
     # --- COUNTING FRAMES ------------------------------------------------------------
 
@@ -285,8 +308,10 @@ def process_input_files(
     same_filtered_parameters = previous_filtered_parameters == filter_selection
 
     # Filter atoms in structure, trajectory and topology if required and not done yet
+    filter_start, filter_end = None, None
     if must_filter and (missing_filter_output or not same_filtered_parameters):
         print(' * Filtering atoms')
+        filter_start = get_current_time()
         filter_atoms(
             input_structure_file=converted_structure_file,
             input_trajectory_file=skipped_trajectory_file,
@@ -299,6 +324,15 @@ def process_input_files(
         )
         _commit_incomplete_output(incompleted_filtered_trajectory_file, filtered_trajectory_file)
         self.cache.update(FILTERED, filter_selection)
+        filter_end = get_current_time()
+    if must_filter:
+        filter_inputs = [converted_structure_file, skipped_trajectory_file]
+        filter_outputs = [filtered_structure_file, filtered_trajectory_file]
+        if initial_topology_file != MISSING_TOPOLOGY:
+            filter_inputs.append(initial_topology_file)
+            filter_outputs.append(filtered_topology_file)
+        provenance.record('FilterAtoms', filter_inputs, filter_outputs,
+            { 'filter_selection': filter_selection }, filter_start, filter_end)
 
     # --- provisional reference structure ---
 
@@ -386,9 +420,11 @@ def process_input_files(
     # Image the trajectory if it is required
     # i.e. make the trajectory uniform avoiding atom jumps and making molecules to stay whole
     # Fit the trajectory by removing the translation and rotation if it is required
+    image_start, image_end = None, None
     if must_image and (missing_imaged_output or not same_imaged_parameters):
         print(' * Imaging and fitting')
-        image_and_fit(
+        image_start = get_current_time()
+        used_translation = image_and_fit(
             input_structure_file=filtered_structure_file,
             input_trajectory_file=filtered_trajectory_file,
             input_topology_file=filtered_topology_file,  # This is optional if there are no PBC residues
@@ -415,12 +451,26 @@ def process_input_files(
             ),
         )
         _commit_incomplete_output(incompleted_imaged_trajectory_file, imaged_trajectory_file)
+        image_end = get_current_time()
         # Update the cache
         self.cache.update(IMAGED, [image, fit, translation])
+        # Save the translation which was actually used, since the automatic one is found in the imaging
+        self.cache.update(IMAGED_TRANSLATION_FLAG, [ float(value) for value in used_translation ] if image else None)
         # Update the provisional strucutre coordinates
         imaged_structure = Structure.from_file(imaged_structure_file.path)
         imaged_structure_coords = [atom.coords for atom in imaged_structure.atoms]
         provisional_structure.set_new_coordinates(imaged_structure_coords)
+
+    if must_image:
+        image_inputs = [filtered_structure_file, filtered_trajectory_file]
+        # Bonds are mined from the topology to find the molecules
+        if filtered_topology_file != MISSING_TOPOLOGY: image_inputs.append(filtered_topology_file)
+        image_parameters = { 'image': image, 'fit': fit, 'pbc_selection': input_pbc_selection,
+            'pbc_atoms': len(provisional_pbc_selection) }
+        used_translation = self.cache.retrieve(IMAGED_TRANSLATION_FLAG)
+        if image and used_translation is not None: image_parameters['translation'] = used_translation
+        provenance.record('ImageAndFit', image_inputs, [imaged_structure_file, imaged_trajectory_file],
+            image_parameters, image_start, image_end)
 
     # --- CORRECTING STRUCTURE ------------------------------------------------------------
 
@@ -446,6 +496,7 @@ def process_input_files(
     })
 
     print(' * Correcting structure')
+    correct_start = get_current_time()
 
     # Set output filenames for the already filtered structure and trajectory
     corrected_structure_filepath = f'{output_directory}/{CORRECTED_STRUCTURE}'
@@ -482,6 +533,7 @@ def process_input_files(
         topology_bonds=topology_bonds,
         chainer=input_chainer,
     )
+    correct_end = get_current_time()
     # Save if chains were changed, since selections by chain may not select the same atoms after the correction
     self.cache.update(CHAINS_CHANGED_FLAG, chains_changed)
 
@@ -490,6 +542,10 @@ def process_input_files(
     # Corrected files are generated only when changes are made in these files
     corrected_structure_file = corrected_structure_file if corrected_structure_file.exists else imaged_structure_file
     corrected_trajectory_file = corrected_trajectory_file if corrected_trajectory_file.exists else imaged_trajectory_file
+    correct_inputs = [imaged_structure_file, imaged_trajectory_file]
+    if filtered_topology_file != MISSING_TOPOLOGY: correct_inputs.append(filtered_topology_file)
+    provenance.record('CorrectStructure', correct_inputs, [corrected_structure_file, corrected_trajectory_file],
+        { 'chainer': input_chainer } if input_chainer else {}, correct_start, correct_end)
 
     # Set for every type of file (structure, trajectory and topology) the input, the last processed step and the output files
     input_and_output_files = [
@@ -529,6 +585,12 @@ def process_input_files(
             # If the files is not a symlink then simply rename it
             else:
                 processed_file.rename_to(output_file)
+
+    # Write the provenance with the names of the output files
+    output_files = [output_structure_file, output_trajectory_file]
+    if output_topology_file != MISSING_TOPOLOGY: output_files.append(output_topology_file)
+    provenance.set_output_names(output_files)
+    provenance.write(self.processing_crate_file)
 
     # Save the internal variables
     self._structure_file = output_structure_file

@@ -3,8 +3,8 @@ from os.path import exists, getsize
 from subprocess import run, PIPE
 
 import mdtraj as mdt
+from scipy.spatial import cKDTree
 import numpy as np
-from tqdm import tqdm
 
 from mddb_workflow.utils.auxiliar import ToolError, InputError, reprint
 from mddb_workflow.utils.file import File
@@ -477,7 +477,7 @@ ROTATED_BOX_TOLERANCE = 0.001
 def is_box_rotated(box_vectors: np.ndarray) -> bool:
     """Check if a box is rotated, i.e. the first vector is not along the x axis or the second vector is not in the xy plane.
     Most tools (e.g. Gromacs, MDtraj, VMD) expect boxes not rotated.
-    Note that boxes are rotated when the trajectory is fitted (see rotate_boxes).
+    Note that boxes are rotated when the trajectory is fitted (see fit_trajectory in image_and_fit).
     """
     return bool(np.abs(box_vectors[[0, 0, 1], [1, 2, 2]]).max() > ROTATED_BOX_TOLERANCE)
 
@@ -495,31 +495,30 @@ def unrotate_box(positions: np.ndarray, box_vectors: np.ndarray) -> tuple[np.nda
 
 
 # Thresholds to guess if a trajectory is fitted
-# These thresholds were set by looking at 40 fitted trajectories in the database, a few unfitted trajectories
-# and fitted trajectories which were rotated and translated on purpose
 # Maximum translation (nm) of the center of the selected atoms
 FITTED_MAX_TRANSLATION = 0.5
-# Maximum fraction of the RMSD between centered coordinates which is removed by rotating them
-# Note that a fitted trajectory still has some gain since its conformation changes
-FITTED_MAX_ROTATION_GAIN = 0.1
-# Fraction of residues which move the least, without any alignment, to be considered the region the trajectory was fitted to
-# Some trajectories are fitted to a part of the system only, so the rest of the system may rotate a bit
-FITTED_REGION_FRACTION = 0.1
-# Minimum width (nm) of the region, since the rotation of a small region is not reliable
-FITTED_REGION_MIN_WIDTH = 1
-# Maximum rotation (degrees) of the region
-FITTED_REGION_MAX_ROTATION = 2
+# Maximum rotation (degrees) along the trajectory of the group of atoms a trajectory was fitted to
+# The fit removes the rotation of this group, so it rotates almost nothing (e.g. 0.001 degrees)
+# The same group in a trajectory which is not fitted rotates much more, unless the trajectory is too short to rotate
+# A trajectory may be fitted to a group a bit different from the ones we try (e.g. DNA without its ends), so we leave some margin
+FITTED_MAX_ROTATION = 1
 # The group of atoms a trajectory was fitted (or centered) to has its center fixed in every frame by the fit itself
 # This is useful to find trajectories fitted to a part of the system only (e.g. a few residues), since the rest moves around
 # Maximum movement (nm) of the center of this group: the xtc precision (0.001 nm) with some margin
 # Note that the center of any other group moves much more, even if the trajectory barely moves
 FITTED_GROUP_MAX_TRANSLATION = 10 * XTC_PRECISION
-# Minimum number of atoms of this group to tell if it is fitted in rotation
+# Minimum number of atoms of a group to tell if it is fitted in rotation
 FITTED_GROUP_MIN_ATOMS = 3
+# Number of closest windows of residues which are checked for every window when finding the group with a fixed center
+FITTED_GROUP_NEIGHBOURS = 64
+
+
+# Number of frames along the trajectory which are read to guess if it is fitted
+FITTED_CHECK_FRAMES = 10
 
 
 def read_xtc_sample_frames(trajectory_file: 'File') -> list[tuple[np.ndarray, Optional[np.ndarray]]]:
-    """Read the coordinates and the box of the first, middle and last frames of a xtc trajectory.
+    """Read the coordinates and the box of a few frames evenly spread along a xtc trajectory, from the first to the last.
     The box is None if the trajectory has no box.
     """
     if trajectory_file.format != 'xtc':
@@ -527,7 +526,7 @@ def read_xtc_sample_frames(trajectory_file: 'File') -> list[tuple[np.ndarray, Op
     frames = []
     with mdt.formats.XTCTrajectoryFile(trajectory_file.path) as reader:
         frames_count = len(reader)
-        for frame in sorted(set([0, frames_count // 2, frames_count - 1])):
+        for frame in np.unique(np.linspace(0, frames_count - 1, FITTED_CHECK_FRAMES).astype(int)):
             reader.seek(frame)
             xyz, _, _, box = reader.read(n_frames=1)
             frames.append((xyz[0].astype(np.float64), None if box is None else box[0].astype(np.float64)))
@@ -537,7 +536,7 @@ def read_xtc_sample_frames(trajectory_file: 'File') -> list[tuple[np.ndarray, Op
 def find_fitted_groups(
     frames: list[tuple[np.ndarray, Optional[np.ndarray]]],
     atom_choices: list[tuple[list[list[int]], np.ndarray]],
-) -> list[list[int]]:
+) -> list[tuple[list[int], np.ndarray]]:
     """Find groups of atoms whose center does not move along the frames, i.e. the groups the trajectory was fitted (or centered) to.
     Groups are made of consecutive residues, from a single residue to all of them.
     Fitting tools pick the atoms and weight them differently, so several atom choices are tried.
@@ -545,40 +544,48 @@ def find_fitted_groups(
     and the weight of every atom in the structure (e.g. masses, or ones for the geometric center).
     For every atom choice, the group whose center moves the least is returned if it does not move.
     Groups are sorted from the one which moves the least.
+    Every group is returned with the weights of its atoms, so the same weights are used to check its rotation.
+
+    The center of a group does not move if the weighted displacements of its atoms add up to zero in every frame.
+    Displacements are added along residues, so a group from residue s to residue e does not move
+    if the sum up to residue s is the same as the sum up to residue e, in every frame.
+    Thus we search pairs of residues with almost the same sums instead of trying every group.
     """
+    reference = frames[0][0]
+    # Displacements of every atom from the first frame, in all frames together
+    displacements = np.concatenate([ coordinates - reference for coordinates, _ in frames[1:] ], axis=1)
     groups = []
     for residue_atom_indices, weights in atom_choices:
-        residues_count = len(residue_atom_indices)
-        # Centers of all groups are found with cumulative sums along residues
+        # Residues with no weight (e.g. no atoms) do not change the sums, so they would give many identical sums
+        residue_atom_indices = [ indices for indices in residue_atom_indices if weights[indices].sum() > 0 ]
+        if len(residue_atom_indices) == 0: continue
         residue_weights = np.array([ weights[indices].sum() for indices in residue_atom_indices ])
+        residue_sums = np.array([ weights[indices] @ displacements[indices] for indices in residue_atom_indices ])
         cumulative_weights = np.concatenate([[0], np.cumsum(residue_weights)])
-        cumulative_sums = [ np.concatenate([ np.zeros((1, 3)),
-            np.cumsum([ weights[indices] @ coordinates[indices] for indices in residue_atom_indices ], axis=0) ])
-            for coordinates, _ in frames ]
-        best_movement, best_group = np.inf, None
-        for start in range(residues_count):
-            # Groups from this residue to every next residue
-            group_weights = cumulative_weights[start + 1:] - cumulative_weights[start]
-            # Groups with no weight (e.g. no atoms) have no center
-            weighted = group_weights > 0
-            divisors = np.where(weighted, group_weights, 1)[:, None]
-            reference_centers = (cumulative_sums[0][start + 1:] - cumulative_sums[0][start]) / divisors
-            movements = np.max([ np.linalg.norm((sums[start + 1:] - sums[start]) / divisors - reference_centers, axis=1)
-                for sums in cumulative_sums[1:] ], axis=0)
-            movements[~weighted] = np.inf
-            end = np.argmin(movements)
-            if movements[end] < best_movement:
-                best_movement, best_group = movements[end], (start, start + end + 1)
-        if best_movement > FITTED_GROUP_MAX_TRANSLATION: continue
-        start, end = best_group
-        groups.append((best_movement, [ index for indices in residue_atom_indices[start:end] for index in indices ]))
-    return [ group for _, group in sorted(groups, key=lambda movement_and_group: movement_and_group[0]) ]
+        cumulative_sums = np.concatenate([np.zeros((1, displacements.shape[1])), np.cumsum(residue_sums, axis=0)])
+        # Find the closest sums to every sum
+        neighbours_count = min(FITTED_GROUP_NEIGHBOURS, len(cumulative_sums))
+        _, neighbours = cKDTree(cumulative_sums).query(cumulative_sums, k=neighbours_count)
+        starts = np.repeat(np.arange(len(cumulative_sums)), neighbours_count)
+        ends = neighbours.reshape(-1)
+        # Every group is found twice, once from every side
+        ends_after = ends > starts
+        starts, ends = starts[ends_after], ends[ends_after]
+        if len(starts) == 0: continue
+        group_sums = (cumulative_sums[ends] - cumulative_sums[starts]).reshape(len(starts), -1, 3)
+        group_weights = cumulative_weights[ends] - cumulative_weights[starts]
+        movements = np.linalg.norm(group_sums, axis=2).max(axis=1) / group_weights
+        best = np.argmin(movements)
+        if movements[best] > FITTED_GROUP_MAX_TRANSLATION: continue
+        group = [ index for indices in residue_atom_indices[starts[best]:ends[best]] for index in indices ]
+        groups.append((movements[best], group, weights[group]))
+    return [ (group, group_weights) for _, group, group_weights in sorted(groups, key=lambda group: group[0]) ]
 
 
 def guess_translation_fitted(
     frames: list[tuple[np.ndarray, Optional[np.ndarray]]],
     atom_indices: list[int],
-    fitted_groups: list[list[int]],
+    fitted_groups: list[tuple[list[int], np.ndarray]],
 ) -> bool:
     """Guess if a trajectory is fitted (or centered) in translation, i.e. the center of the selected atoms barely moves.
     The first frame is compared with the rest of frames.
@@ -593,114 +600,58 @@ def guess_translation_fitted(
     return True
 
 
-def guess_rotation_fitted(
+def find_unrotated_group(
     frames: list[tuple[np.ndarray, Optional[np.ndarray]]],
-    residue_atom_indices: list[list[int]],
-    fitted_groups: list[list[int]],
-) -> bool:
-    """Guess if a trajectory is fitted in rotation.
-    The first frame is compared with the rest of frames, ignoring the translation.
-
-    A trajectory is fitted in rotation if rotating the selected atoms barely improves their RMSD.
-    Note that the angle of the rotation is not reliable when the conformation changes a lot (e.g. flexible molecules).
-
-    A trajectory is also fitted in rotation if a group it was fitted to (see find_fitted_groups) is not rotated either.
-    This group may be a part of the system only, so the rest of the system may rotate.
-
-    A trajectory is also fitted in rotation if the region which moves the least is wide and it barely rotates.
-    This is for trajectories which are fitted to a part of the system only (e.g. the base of a spike).
+    groups: list[tuple[str, list[int], np.ndarray]],
+) -> Optional[tuple[str, float]]:
+    """Find the group of atoms which rotates the least along the frames, if it barely rotates.
+    If so, the trajectory is fitted in rotation to this group, or to a similar one.
+    Every group has a name, its atom indices and the weights of its atoms (e.g. masses), as a fitting tool would weight them.
+    The rotation of every frame from the first frame is found with the weights, and the largest one is the rotation of the group.
+    Return the name of the group and its rotation, in degrees, or None if all groups rotate.
     """
-    if len(frames) < 3: return False
-    atom_indices = [ index for residue_indices in residue_atom_indices for index in residue_indices ]
+    if len(frames) < 3: return None
     reference = frames[0][0]
-    for group in [ atom_indices, *fitted_groups ]:
-        if len(group) < FITTED_GROUP_MIN_ATOMS: continue
-        if all(get_rotation_gain(reference[group], coordinates[group]) < FITTED_MAX_ROTATION_GAIN
-            for coordinates, _ in frames[1:]): return True
-    # Find the region which moves the least
-    if len(residue_atom_indices) < 3: return False
-    def get_residue_centers(coordinates: np.ndarray) -> np.ndarray:
-        return np.array([ coordinates[residue_indices].mean(axis=0) for residue_indices in residue_atom_indices ])
-    reference_centers = get_residue_centers(reference)
-    displacements = np.max([ np.linalg.norm(get_residue_centers(coordinates) - reference_centers, axis=1)
-        for coordinates, _ in frames[1:] ], axis=0)
-    region_residues_count = max(3, int(len(residue_atom_indices) * FITTED_REGION_FRACTION))
-    region_residues = np.argsort(displacements)[:region_residues_count]
-    region = np.concatenate([ residue_atom_indices[residue] for residue in region_residues ])
-    # The width of the region is its spread along its second principal axis, so a line has no width
-    centered_region = reference[region] - reference[region].mean(axis=0)
-    spreads = np.sqrt(np.clip(np.linalg.eigvalsh(centered_region.T @ centered_region / len(region)), 0, None))
-    if spreads[1] < FITTED_REGION_MIN_WIDTH: return False
-    for coordinates, _ in frames[1:]:
-        rotation, _ = find_rotation(reference[region], coordinates[region])
-        angle = np.degrees(np.arccos(np.clip((np.trace(rotation) - 1) / 2, -1, 1)))
-        if angle > FITTED_REGION_MAX_ROTATION: return False
-    return True
+    best_name, best_rotation = None, np.inf
+    for name, atom_indices, weights in groups:
+        if len(atom_indices) < FITTED_GROUP_MIN_ATOMS or weights.sum() <= 0: continue
+        rotation = max(get_rotation_angle(find_rotation(reference[atom_indices], coordinates[atom_indices], weights)[0])
+            for coordinates, _ in frames[1:])
+        if rotation < best_rotation: best_name, best_rotation = name, rotation
+    if best_rotation > FITTED_MAX_ROTATION: return None
+    return best_name, best_rotation
 
 
-def get_rotation_gain(reference: np.ndarray, coordinates: np.ndarray) -> float:
-    """Get the fraction of the RMSD between centered coordinates which is removed by rotating them."""
-    centered_rmsd = np.sqrt((((coordinates - coordinates.mean(axis=0)) - (reference - reference.mean(axis=0))) ** 2).sum(axis=1).mean())
-    # Identical coordinates are not rotated
-    if centered_rmsd == 0: return 0
-    _, rotated_rmsd = find_rotation(coordinates, reference)
-    return 1 - rotated_rmsd / centered_rmsd
+def get_rotation_angle(rotation: np.ndarray) -> float:
+    """Get the angle of a rotation matrix, in degrees."""
+    return float(np.degrees(np.arccos(np.clip((np.trace(rotation) - 1) / 2, -1, 1))))
 
 
-# Maximum RMSD (nm) between fitted coordinates and original coordinates once rotated
-# Since the fit is a rigid transformation this should be only the xtc precision noise
-MAX_ROTATION_RESIDUAL = 0.02
-# Number of frames to be read and written at once when rotating boxes
-ROTATION_CHUNK_SIZE = 1000
+def get_normalized_weights(weights: Optional[np.ndarray], atom_count: int) -> np.ndarray:
+    """Get the weights so they add up to one. Atoms weigh the same if there are no weights."""
+    if weights is None: return np.full(atom_count, 1 / atom_count)
+    total = weights.sum()
+    if total <= 0: raise ValueError('The atoms have no weight (e.g. they are all dummy atoms)')
+    return weights / total
 
 
-def find_rotation(original_coordinates: np.ndarray, fitted_coordinates: np.ndarray) -> tuple[np.ndarray, float]:
+def find_rotation(
+    original_coordinates: np.ndarray,
+    fitted_coordinates: np.ndarray,
+    weights: Optional[np.ndarray] = None,
+) -> tuple[np.ndarray, float]:
     """Find the rotation matrix R which turns original coordinates into fitted coordinates (Kabsch).
     Coordinates are row vectors, so centered fitted coordinates ~ centered original coordinates @ R.
     Translation is ignored since both sets of coordinates are centered.
-    Return the rotation matrix and the RMSD between fitted and rotated original coordinates.
+    Atoms may be weighted (e.g. by their masses), both in the centers and in the fit. They weigh the same otherwise.
+    Return the rotation matrix and the (weighted) RMSD between fitted and rotated original coordinates.
     """
-    original = original_coordinates - original_coordinates.mean(axis=0)
-    fitted = fitted_coordinates - fitted_coordinates.mean(axis=0)
-    u, _, vt = np.linalg.svd(original.T @ fitted)
+    weights = get_normalized_weights(weights, len(original_coordinates))
+    original = original_coordinates - weights @ original_coordinates
+    fitted = fitted_coordinates - weights @ fitted_coordinates
+    u, _, vt = np.linalg.svd((original * weights[:, None]).T @ fitted)
     # Make sure we get a proper rotation and not a reflection
     sign = np.sign(np.linalg.det(u @ vt))
     rotation = u @ np.diag([1, 1, sign]) @ vt
-    residual = np.sqrt(((original @ rotation - fitted) ** 2).sum(axis=1).mean())
+    residual = np.sqrt(weights @ ((original @ rotation - fitted) ** 2).sum(axis=1))
     return rotation, residual
-
-
-def rotate_boxes(
-    original_trajectory_file: 'File',
-    fitted_trajectory_file: 'File',
-    output_trajectory_file: 'File',
-):
-    """Write the fitted trajectory with every box rotated as its frame coordinates were rotated by the fit.
-    The rotation in every frame is found by comparing the original and the fitted coordinates.
-    Note that most tools (e.g. Gromacs, MDtraj) expect the first box vector along the x axis.
-    Thus they do not support rotated boxes and periodic images may be wrong when using them.
-    """
-    for trajectory_file in [original_trajectory_file, fitted_trajectory_file, output_trajectory_file]:
-        if trajectory_file.format != 'xtc':
-            raise ValueError(f'Rotating boxes is only supported for xtc trajectories: {trajectory_file.path}')
-    with mdt.formats.XTCTrajectoryFile(fitted_trajectory_file.path) as reader:
-        frames_count = len(reader)
-    with mdt.formats.XTCTrajectoryFile(original_trajectory_file.path) as original_reader, \
-        mdt.formats.XTCTrajectoryFile(fitted_trajectory_file.path) as fitted_reader, \
-        mdt.formats.XTCTrajectoryFile(output_trajectory_file.path, 'w') as writer, \
-        tqdm(total=frames_count, desc='  Frame', unit='frame') as pbar:
-        while True:
-            original_xyz, _, _, _ = original_reader.read(n_frames=ROTATION_CHUNK_SIZE)
-            fitted_xyz, time, step, boxes = fitted_reader.read(n_frames=ROTATION_CHUNK_SIZE)
-            if len(original_xyz) != len(fitted_xyz):
-                raise ValueError('Original and fitted trajectories have a different number of frames')
-            if len(fitted_xyz) == 0: break
-            rotated_boxes = np.empty_like(boxes)
-            for i, (original_coordinates, fitted_coordinates) in enumerate(zip(original_xyz, fitted_xyz)):
-                pbar.update(1)
-                rotation, residual = find_rotation(original_coordinates.astype(np.float64), fitted_coordinates.astype(np.float64))
-                if residual > MAX_ROTATION_RESIDUAL:
-                    raise ValueError(f'Fitted coordinates are not a rigid rotation of the original coordinates (RMSD {residual:.4f} nm)')
-                # Box vectors are rows, just like coordinates
-                rotated_boxes[i] = boxes[i].astype(np.float64) @ rotation
-            writer.write(fitted_xyz, time=time, step=step, box=rotated_boxes)

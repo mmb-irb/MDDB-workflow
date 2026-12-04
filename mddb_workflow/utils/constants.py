@@ -145,6 +145,8 @@ FILTERED_TRAJECTORY = 'filtered.xtc'
 IMAGED = 'imaged'
 # Value of the automatic image, saved in the cache
 AUTO_IMAGE_FLAG = 'auto_image'
+# Translation used in the imaging, which is found in the imaging when it is automatic
+IMAGED_TRANSLATION_FLAG = 'imaged_translation'
 IMAGED_STRUCTURE = 'imaged.cif'
 IMAGED_TRAJECTORY = 'imaged.xtc'
 

@@ -1,9 +1,10 @@
 """Tests of the provenance read from the BioBB RO-Crates."""
 import json
+from datetime import datetime
 
 import pytest
 
-from mddb_workflow.tools.provenance import find_crate_files, get_provenance
+from mddb_workflow.tools.provenance import find_crate_files, get_provenance, read_crates, ProcessingProvenance
 from mddb_workflow.utils.auxiliar import InputError
 from mddb_workflow.utils.file import File
 from mddb_workflow.utils.quickhash import QUICKHASH_SAMPLE_SIZE, quickhash
@@ -127,7 +128,7 @@ def by_id(part: dict) -> dict:
 
 def test_steps_are_split_between_project_and_mds(project):
     crate_files, md_files = project
-    provenance = get_provenance(crate_files, md_files)
+    provenance = get_provenance(crate_files, md_files, [])
     project_steps = by_id(provenance['project'])
     assert set(project_steps) == {'build', 'image', 'tpr', 'pdb', 'check'}
     assert set(by_id(provenance['mds']['rep1'])) == {'run1', 'view1'}
@@ -141,7 +142,7 @@ def test_steps_are_split_between_project_and_mds(project):
 
 def test_hidden_steps_are_marked(project):
     crate_files, md_files = project
-    provenance = get_provenance(crate_files, md_files)
+    provenance = get_provenance(crate_files, md_files, [])
     steps = {**by_id(provenance['project']), **by_id(provenance['mds']['rep1'])}
     # All outputs are identical to some input
     assert steps['image'].get('redundant') is True
@@ -154,7 +155,7 @@ def test_hidden_steps_are_marked(project):
 
 def test_step_fields(project):
     crate_files, md_files = project
-    provenance = get_provenance(crate_files, md_files)
+    provenance = get_provenance(crate_files, md_files, [])
     steps = by_id(provenance['project'])
     build = steps['build']
     # Read from the workflow crate, not the crate of the single step
@@ -173,7 +174,7 @@ def test_step_fields(project):
 
 def test_user_and_environment(project):
     crate_files, md_files = project
-    provenance = get_provenance(crate_files, md_files)
+    provenance = get_provenance(crate_files, md_files, [])
     run1 = by_id(provenance['mds']['rep1'])['run1']
     run2 = by_id(provenance['mds']['rep2'])['run2']
     # The declared person is preferred over the username in the machine
@@ -192,10 +193,48 @@ def test_md_file_missing_in_provenance(project, tmp_path):
     other.write_text('not in the provenance')
     md_files['rep2']['trajectories'] = [File(str(other))]
     with pytest.raises(InputError) as excinfo:
-        get_provenance(crate_files, md_files)
+        get_provenance(crate_files, md_files, [])
     assert 'other.xtc' in str(excinfo.value)
 
 
 def test_no_provenance(tmp_path):
     assert find_crate_files(str(tmp_path / 'provenance')) == []
-    assert get_provenance([], {}) is None
+    assert get_provenance([], {}, []) is None
+
+
+def test_processing_provenance(tmp_path):
+    """Our own processing steps are written as a crate which is read like the BioBB ones."""
+    def write(name: str, content: str) -> File:
+        path = tmp_path / name
+        path.write_text(content)
+        return File(str(path))
+    raw = write('raw.xtc', 'raw frames')
+    topology = write('topology.tpr', 'topology')
+    converted = write('converted.cif', 'structure')
+    imaged = write('imaged.xtc', 'imaged frames')
+    imaged_structure = write('imaged.cif', 'imaged structure')
+    provenance = ProcessingProvenance('rep1')
+    # The trajectory is not converted, so only the structure is a new file
+    provenance.record('Convert', [topology, raw], [converted, raw], {}, None, None)
+    # Nothing new, so it is not recorded
+    provenance.record('SkipFrames', [raw], [raw], {'first_frames': 0}, None, None)
+    provenance.record('ImageAndFit', [converted, raw, topology], [imaged_structure, imaged],
+        {'image': True, 'translation': [1.5, 0, 0]}, datetime.now().astimezone(), datetime.now().astimezone())
+    # The last intermediate file is renamed as the output file
+    output = tmp_path / 'trajectory.xtc'
+    imaged.rename_to(File(str(output)))
+    provenance.set_output_names([File(str(output))])
+    crate_file = File(str(tmp_path / 'processing_provenance' / 'ro-crate-metadata.json'))
+    provenance.write(crate_file)
+    steps, files = read_crates([crate_file])
+    by_tool = {step['tool']: step for step in steps.values()}
+    assert set(by_tool) == {'MDDB_workflow Convert', 'MDDB_workflow ImageAndFit'}
+    convert, image = by_tool['MDDB_workflow Convert'], by_tool['MDDB_workflow ImageAndFit']
+    assert convert['workflow'] == 'MDDB_workflow processing: rep1'
+    # Steps are linked by the content of their files
+    assert convert['outputs'][0] in image['inputs']
+    assert [files[file_id]['names'] for file_id in image['outputs']] == [['imaged.cif'], ['trajectory.xtc']]
+    assert image['parameters'] == {'image': True, 'translation': '[1.5, 0, 0]'}
+    # Only the steps run now have times and the machine
+    assert 'start' not in convert and 'environment' not in convert and 'user' not in convert
+    assert 'start' in image and image['user'] and image['environment']['hostname']
