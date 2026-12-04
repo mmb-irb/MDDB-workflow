@@ -16,6 +16,7 @@ from mddb_workflow.utils.file import File
 from mddb_workflow.utils.structures import Structure
 from mddb_workflow.utils.gmx_spells import run_gromacs
 from mddb_workflow.utils.vmd_spells import VMD_FORMAT, vmd_supported_trajectory_formats
+from mddb_workflow.utils.get_frames_count import get_frames_count
 from mddb_workflow.tools.atom_counters import get_topology_and_trajectory_atoms, get_structure_and_trajectory_atoms
 from mddb_workflow.tools.guess_and_filter import guess_and_filter_topology, guess_and_filter_structure
 
@@ -323,6 +324,7 @@ def view_project(
         if all_frames:
             commands.append(f'{load_command} waitfor all')
         elif frames:
+            check_frames(structure_file, trajectory_file, frames)
             for frame in sorted(frames):
                 commands.append(f'{load_command} first {frame} last {frame} waitfor all')
         else:
@@ -335,6 +337,8 @@ def view_project(
             if step is None: step = 1
             if end is not None and end <= start:
                 raise InputError('End frame must be posterior to start frame')
+            if not no_frame_options:
+                check_frame_range(structure_file, trajectory_file, start, end)
             # VMD includes the last frame while we do not
             last = -1 if end is None else end - 1
             commands.append(f'{load_command} first {start} last {last} step {step} waitfor all')
@@ -358,6 +362,29 @@ def view_project(
             selection_error = file.read().strip()
     temporary_directory.cleanup()
     if selection_error: raise InputError(selection_error)
+
+
+def check_frames(structure_file: File, trajectory_file: File, frames: list[int]):
+    """Make sure all requested frames are in the trajectory, otherwise VMD shows nothing for them."""
+    frames_count = get_frames_count(structure_file, trajectory_file, verbose=False)
+    missing_frames = sorted(frame for frame in frames if frame >= frames_count)
+    if not missing_frames: return
+    raise InputError(f'Frames {", ".join(map(str, missing_frames))} are not in the trajectory.\n'
+        f'  The trajectory has {frames_count} frames, from 0 to {frames_count - 1}: {trajectory_file.path}')
+
+
+def check_frame_range(structure_file: File, trajectory_file: File, start: int, end: int | None):
+    """Make sure the requested range of frames is in the trajectory, otherwise VMD shows nothing.
+
+    If the range only starts in the trajectory then frames until the last one are loaded.
+    """
+    frames_count = get_frames_count(structure_file, trajectory_file, verbose=False)
+    if start >= frames_count:
+        requested_range = f'from {start}' if end is None else f'from {start} to {end}'
+        raise InputError(f'Requested frames ({requested_range}) are out of the trajectory.\n'
+            f'  The trajectory has {frames_count} frames, from 0 to {frames_count - 1}: {trajectory_file.path}')
+    if end is not None and end > frames_count:
+        print(f'The trajectory has {frames_count} frames. Frames are loaded from {start} until the last one')
 
 
 def match_trajectory_atoms(structure_file: File, trajectory_file: File, output_directory: str) -> File:
