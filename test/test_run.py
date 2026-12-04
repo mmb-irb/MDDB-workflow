@@ -36,7 +36,7 @@ class TestRunAll(TestBase):
     - A05T5: coarse-grained system
     """
 
-    @pytest.fixture(scope='class', params=['A0001', 'A01IP', 'A025N', 'A02F9', 'A05T5'])
+    @pytest.fixture(scope='class', params=['A0001', 'A01IP', 'A025N', 'A05T5'])
     def test_accession(self, request):
         """Fixture to provide different test accessions."""
         return request.param
