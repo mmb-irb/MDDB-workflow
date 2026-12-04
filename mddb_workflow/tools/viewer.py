@@ -58,8 +58,12 @@ FULL_LOAD_SIZE_LIMIT = 500 * 1024 * 1024
 # 12.7 bytes were measured when loading 2700 frames of 8453 atoms
 VMD_BYTES_PER_ATOM_FRAME = 13
 
-# Part of the available memory VMD may use, to keep a safe margin for the rest of the computer
-SAFE_MEMORY_FRACTION = 0.5
+# Memory used by VMD with its window open before loading any trajectory, in bytes
+# 260 MB were measured with an empty VMD and 269 MB with a structure of 8453 atoms
+VMD_BASE_MEMORY = 260 * 1024 ** 2
+
+# Memory which must remain free once VMD has loaded the trajectory, in bytes
+MIN_FREE_MEMORY = 100 * 1024 ** 2
 
 # MDAnalysis format names for trajectory formats it does not guess from the extension
 MDA_TRAJECTORY_FORMATS = {
@@ -454,7 +458,7 @@ def format_memory(size: float) -> str:
 def check_memory(structure_file: File, trajectory_file: File, frames_to_load: int | None):
     """Make sure VMD will not take more memory than it is safe.
 
-    The memory needed is the number of atoms by the number of frames to be loaded by the memory VMD uses for each atom in each frame.
+    The memory needed is the memory VMD uses by itself plus the number of atoms by the number of frames to be loaded by the memory VMD uses for each atom in each frame.
     If the whole trajectory is loaded then the number of frames of XTC files is estimated from the file size and the first frame size.
     """
     estimated = False
@@ -466,16 +470,15 @@ def check_memory(structure_file: File, trajectory_file: File, frames_to_load: in
     else:
         atoms_count, frames_count = count_atoms_and_frames(structure_file, trajectory_file)
         if frames_to_load is None: frames_to_load = frames_count
-    needed_memory = atoms_count * frames_to_load * VMD_BYTES_PER_ATOM_FRAME
+    needed_memory = VMD_BASE_MEMORY + atoms_count * frames_to_load * VMD_BYTES_PER_ATOM_FRAME
     available_memory = psutil.virtual_memory().available
     frames_text = f'about {frames_to_load} frames (estimated from the file size)' if estimated else f'{frames_to_load} frames'
     print(f'VMD needs about {format_memory(needed_memory)} to load {frames_text} of {atoms_count} atoms. '
         f'Available memory: {format_memory(available_memory)}')
-    safe_memory = available_memory * SAFE_MEMORY_FRACTION
-    if needed_memory <= safe_memory: return
+    if needed_memory + MIN_FREE_MEMORY <= available_memory: return
     raise InputError(f'Not enough memory to load the trajectory safely.\n'
         f'  VMD needs about {format_memory(needed_memory)} to load {frames_text} of {atoms_count} atoms\n'
-        f'  There are {format_memory(available_memory)} available and only half of it ({format_memory(safe_memory)}) is used to keep a safe margin\n'
+        f'  There are {format_memory(available_memory)} available and at least {format_memory(MIN_FREE_MEMORY)} must remain free\n'
         f'  Load fewer frames (e.g. with --step, --end or --frames) or, if you are sure, use --memory_unsafe to skip this check')
 
 
