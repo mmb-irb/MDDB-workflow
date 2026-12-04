@@ -374,17 +374,15 @@ def check_frames(structure_file: File, trajectory_file: File, frames: list[int])
 
 
 def check_frame_range(structure_file: File, trajectory_file: File, start: int, end: int | None):
-    """Make sure the requested range of frames is in the trajectory, otherwise VMD shows nothing.
+    """Make sure the requested range of frames is in the trajectory, otherwise VMD shows nothing or only part of it.
 
-    If the range only starts in the trajectory then frames until the last one are loaded.
+    The end frame is not included, so it may be the frames count.
     """
     frames_count = get_frames_count(structure_file, trajectory_file, verbose=False)
-    if start >= frames_count:
-        requested_range = f'from {start}' if end is None else f'from {start} to {end}'
-        raise InputError(f'Requested frames ({requested_range}) are out of the trajectory.\n'
-            f'  The trajectory has {frames_count} frames, from 0 to {frames_count - 1}: {trajectory_file.path}')
-    if end is not None and end > frames_count:
-        print(f'The trajectory has {frames_count} frames. Frames are loaded from {start} until the last one')
+    if start < frames_count and (end is None or end <= frames_count): return
+    requested_range = f'from {start}' if end is None else f'from {start} to {end}'
+    raise InputError(f'Requested frames ({requested_range}) are out of the trajectory.\n'
+        f'  The trajectory has {frames_count} frames, from 0 to {frames_count - 1}: {trajectory_file.path}')
 
 
 def match_trajectory_atoms(structure_file: File, trajectory_file: File, output_directory: str) -> File:
