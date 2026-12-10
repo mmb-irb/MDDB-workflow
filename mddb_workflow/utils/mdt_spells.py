@@ -78,8 +78,8 @@ def merge_and_convert_trajectories_alternative(
     if not output_trajectory_filename:
         raise InputError('Missing output trajectory filename')
 
-    # Load the topology, which is used further
-    topology = mdt.load_topology(input_structure_filename)
+    # Load the topology, so a structure mdtraj can not read fails here
+    mdt.load_topology(input_structure_filename)
 
     # If the output trajectory filename matches any input file then we must rename the input filename to not overwrite it
     if output_trajectory_filename in input_trajectory_filenames:

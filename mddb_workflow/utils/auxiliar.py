@@ -835,7 +835,7 @@ def request_pdb_data(pdb_id: str, query: str) -> dict | None:
     # Send the request
     try:
         response = requests.post(request_url, json=post_data)
-    except requests.exceptions.ConnectionError as error:
+    except requests.exceptions.ConnectionError:
         raise ConnectionError('No internet connection :(') from None
     if response.status_code == 429:
         raise RateLimitError(f'Too many requests to the PDB API for {pdb_id}',
