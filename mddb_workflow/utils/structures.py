@@ -2657,7 +2657,7 @@ class Structure:
         print(f' New chains: {", ".join(new_names) or "none"}')
 
     def raw_protein_chainer(self):
-        """This is an alternative system to find protein chains (anything else is chained as 'X').
+        """Find protein chains with an alternative system (anything else is chained as 'X').
         This system does not depend on VMD.
         It totally overrides previous chains since it is expected to be used only when chains are missing.
         """
