@@ -56,17 +56,17 @@ class NucleicAcid:
 
     @property
     def size(self):
-        """Get sequence length."""
+        """Sequence length."""
         return len(self.sequence)
 
     @property
     def bases(self):
-        """Get nucleic acid sequence bases."""
+        """Nucleic acid sequence bases."""
         return set(self.sequence)
 
     @property
     def baselen(self):
-        """Get length of subunit base."""
+        """Length of subunit base."""
         if self.unit_len % 2 == 0:
             baselen = 2
         else:
@@ -75,12 +75,12 @@ class NucleicAcid:
 
     @property
     def flanksize(self):
-        """Get size of subunit flanks."""
+        """Size of subunit flanks."""
         return (self.unit_len - self.baselen) // 2
 
     @property
     def ic_sequence(self):
-        """Get inverse complement sequence."""
+        """Inverse complement sequence."""
         if self._ic_sequence is None:
             self._ic_sequence = self.inverse_complement(self.sequence)
         return self._ic_sequence

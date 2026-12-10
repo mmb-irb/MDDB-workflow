@@ -2761,7 +2761,7 @@ class TaskResolver:
 
     @property
     def tasks(self) -> list[str]:
-        """Get the resolved list of tasks to run."""
+        """The resolved list of tasks to run."""
         if self._tasks is not None:
             return self._tasks
 
@@ -2789,7 +2789,7 @@ class TaskResolver:
 
     @property
     def overwritables(self) -> set[str]:
-        """Get the set of tasks that should overwrite existing outputs."""
+        """The set of tasks that should overwrite existing outputs."""
         if self._overwritables is not None:
             return self._overwritables
 
@@ -2815,12 +2815,12 @@ class TaskResolver:
 
     @property
     def project_tasks(self) -> list[str]:
-        """Get tasks that apply to the project level."""
+        """Tasks that apply to the project level."""
         return [t for t in self.tasks if t in self.project_requestables]
 
     @property
     def md_tasks(self) -> list[str]:
-        """Get tasks that apply to individual MDs."""
+        """Tasks that apply to individual MDs."""
         return [t for t in self.tasks if t in self.md_requestables]
 
     def get_project_overwritables(self) -> set[str]:

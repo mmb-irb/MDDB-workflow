@@ -179,7 +179,7 @@ class ProjectInputs:
 
     @property
     def file_inputs(self) -> dict[str, Any]:
-        """Return the validated values loaded from the input document."""
+        """The validated values loaded from the input document."""
         # If inputs are already loaded then return them
         if self._file_inputs is not None:
             return self._file_inputs
@@ -493,7 +493,7 @@ class ProjectInputs:
 
     @property
     def effective_inputs(self) -> dict[str, Any]:
-        """Return explicit file values with forced values applied.
+        """Explicit file values with forced values applied.
 
         Defaults are deliberately not materialized here.  They are resolved
         by :meth:`get`, so merely inspecting effective inputs does not turn

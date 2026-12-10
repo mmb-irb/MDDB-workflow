@@ -1427,12 +1427,12 @@ class Dataset:
 
     @property
     def projects_table(self) -> list[tuple]:
-        """Retrieve all project status from the SQLite database as a list of tuples."""
+        """All project status from the SQLite database as a list of tuples."""
         return self.query_table('projects')
 
     @property
     def mds_table(self) -> list[tuple]:
-        """Retrieve all MD status from the SQLite database as a list of tuples."""
+        """All MD status from the SQLite database as a list of tuples."""
         return self.query_table('mds')
 
     def list_projects(self,
@@ -1654,7 +1654,7 @@ class Dataset:
 
     @property
     def dataframe(self) -> 'pd.DataFrame':
-        """Retrieve the joined DataFrame view of projects and MDs with log file links."""
+        """The joined DataFrame view of projects and MDs with log file links."""
         return self.get_dataframe()
 
     def summary(self) -> pd.DataFrame:
