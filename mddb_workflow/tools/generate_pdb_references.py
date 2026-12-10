@@ -41,6 +41,7 @@ def prepare_pdb_references(
         # References made with an older version of the workflow are made again
         pdb_reference = previous_pdb_references.get(pdb_id, None)
         if pdb_reference and pdb_reference.get('version') == PDB_REFERENCE_VERSION \
+            and pdb_reference.get('image') \
             and exists(f'{pdb_references_file.basepath}/{pdb_reference["image"][5:]}'):
             pdb_references.append(pdb_reference)
             continue
@@ -58,7 +59,7 @@ def get_pdb_reference(
     cache: 'Cache',
     references_directory: str,
     database: Optional['Database'] = None,
-) -> dict:
+) -> dict | None:
     """Download PDB data from the PDB API.
     The PDB image is saved in the references directory, to be uploaded with the reference.
     """
@@ -132,7 +133,10 @@ def get_pdb_reference(
         if type(value) == dict:
             pdb_data[key] = dict(sorted(value.items()))
     # Save the PDB image to be uploaded together with the reference
-    pdb_data['image'] = save_pdb_image(final_pdb_id, references_directory)
+    # The image is optional, references made without it (e.g. no internet) are made again next time
+    image = save_pdb_image(final_pdb_id, references_directory)
+    if image:
+        pdb_data['image'] = image
     # Set a version number so new references can replace old references
     pdb_data['version'] = PDB_REFERENCE_VERSION
     return pdb_data
@@ -144,7 +148,7 @@ pdb_data_services = {
 }
 
 
-def DEPRECATED_download_pdb_data(pdb_id: str, service='IRB') -> dict:
+def DEPRECATED_download_pdb_data(pdb_id: str, service='IRB') -> dict | None:
     """Download PDB data from a remote service.
     DEPRECATED: our custom PDB API may return UniProt ids not matching the ones in the PDB.
     e.g. 1AK4 and 4Z80.

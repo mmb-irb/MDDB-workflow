@@ -206,7 +206,8 @@ def check_cross_periodic_contacts(
         fragments = [ chain.get_selection() & non_pbc_selection for chain in structure.chains ]
         fragments = [ fragment for fragment in fragments if fragment ]
     else:
-        fragments = list(structure.find_fragments(non_pbc_selection))
+        # Use every covalent bond: coherent fragments would split glycans from their protein
+        fragments = list(structure.find_fragments(non_pbc_selection, coherent=False))
     fragments_atom_indices = [ np.array(fragment.atom_indices) for fragment in fragments ]
     # Frames where every fragment escaped, and the distances in the first escaped frame
     escape_frames = [ [] for _ in fragments ]
