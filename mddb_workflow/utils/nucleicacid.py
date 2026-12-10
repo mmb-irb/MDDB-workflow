@@ -56,17 +56,17 @@ class NucleicAcid:
 
     @property
     def size(self):
-        """get sequence length"""
+        """Get sequence length"""
         return len(self.sequence)
 
     @property
     def bases(self):
-        """get nucleic acid sequence bases"""
+        """Get nucleic acid sequence bases"""
         return set(self.sequence)
 
     @property
     def baselen(self):
-        """get length of subunit base"""
+        """Get length of subunit base"""
         if self.unit_len % 2 == 0:
             baselen = 2
         else:
@@ -75,18 +75,18 @@ class NucleicAcid:
 
     @property
     def flanksize(self):
-        """get size of subunit flanks"""
+        """Get size of subunit flanks"""
         return (self.unit_len - self.baselen) // 2
 
     @property
     def ic_sequence(self):
-        """get inverse complement sequence"""
+        """Get inverse complement sequence"""
         if self._ic_sequence is None:
             self._ic_sequence = self.inverse_complement(self.sequence)
         return self._ic_sequence
 
     def _adenine_complement(self, Ac):
-        """get complement base for Adenine (A)"""
+        """Get complement base for Adenine (A)"""
         Ac = Ac.upper()
         if Ac != "T" and Ac != "U":
             # try to look for Adenine complement in sequence
@@ -103,7 +103,7 @@ class NucleicAcid:
         return Ac
 
     def inverse_complement(self, sequence):
-        """compute inverse complement subunit."""
+        """Compute inverse complement subunit."""
         complement = {
             "A": self.Ac,
             self.Ac: "A",
