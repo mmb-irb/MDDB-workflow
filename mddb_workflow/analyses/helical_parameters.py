@@ -111,7 +111,6 @@ hp_backbone = [
     "zetaw"
 ]
 
-helical_parameters = hp_basepairs + hp_singlebases + hp_backbone
 baselen = 0
 hp_unit = ""
 
