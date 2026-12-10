@@ -93,7 +93,7 @@ def check_input_files(
             print(f' Found {corrupted_frames_count} corrupted frames.                          ')
             if corrupted_frames_count > 0:
                 print(f' First corrupted frame: {corrupted_frames[0]}')
-                print(f' However some tools may still be able to read a part or the total of it.')
+                print(' However some tools may still be able to read a part or the total of it.')
                 raise InputError(f'Corrupted input trajectory file {trajectory_file.path}.')
 
     # Make sure the topology file is well formated

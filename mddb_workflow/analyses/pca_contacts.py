@@ -142,7 +142,7 @@ def pca_contacts(
 
         # residues that are part of both interaction groups used for the analysis
         interaction_residues = {
-            f"interaction_residues": residue_lists}
+            "interaction_residues": residue_lists}
 
         output_analysis.append(transformed_dists)
         output_analysis.append(components_values)

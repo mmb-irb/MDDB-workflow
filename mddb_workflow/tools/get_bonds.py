@@ -73,7 +73,7 @@ def do_bonds_match(
             if it_is_atom_labels:
                 print(f'    It is bonded to atoms {it_is_atom_labels}')
             else:
-                print(f'    It is not bonded to any atom')
+                print('    It is not bonded to any atom')
             it_should_be_atom_labels = ', '.join(atoms[index].label for index in expected_bonds)
             print(f'    It should be bonded to atoms {it_should_be_atom_labels}')
         else:
@@ -254,7 +254,7 @@ def find_bonds_reference_frame(
         f' which fails in {worst_atom_failures} frames')
     # Print the most frequent clashes table
     # Each count is the number of frames with this atom and bond-set mismatch.
-    print(f' Top 10 atom mismatches:')
+    print(' Top 10 atom mismatches:')
     headers = ['Frames', 'Atom', 'Label', 'Is bonding with', 'Should bond with']
     count = clash_counts.most_common(10)
     # Calculate column widths

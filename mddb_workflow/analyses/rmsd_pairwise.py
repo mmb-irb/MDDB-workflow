@@ -51,7 +51,7 @@ def rmsd_pairwise(
     # Remove PBC residues from the selection
     parsed_overall_selection -= pbc_selection
     if not parsed_overall_selection:
-        print(f' Empty selection after substracting PBC atoms')
+        print(' Empty selection after substracting PBC atoms')
         return
 
     # Save each analysis to a dict which will be parsed to json

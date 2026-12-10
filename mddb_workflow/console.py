@@ -1143,7 +1143,7 @@ upref_parser.add_argument("-nd", "--nodes", required=True, nargs='*',
 upref_parser.add_argument("-rt", "--types", required=True, nargs='*',
     help=f"Select the type(s) of references to update among these: {', '.join(AVAILABLE_REFERENCE_TYPES)}")
 upref_parser.add_argument("-ld", "--loader", type=str,
-    help=f"Set the path to the directory where the loader is installed, so the workflow can use it. "
+    help="Set the path to the directory where the loader is installed, so the workflow can use it. "
         "If the loader is available then the new references will be automatically uploaded in batches. "
         "Note that using the loader makes the process more memory efficient and faster. "
         "Without it, chain references are only made, in the 'chain_references' directory, so several processes "
@@ -1178,7 +1178,7 @@ uproj_parser.add_argument("-q", "--query", type=str, default=None,
           "This is the 'search' parameter of the /projects endpoint in the database API. "
           "It can not be combined with specific projects (-proj)."))
 uproj_parser.add_argument("-ld", "--loader", type=str,
-    help=f"Set the path to the directory where the loader is installed, so the workflow can use it. "
+    help="Set the path to the directory where the loader is installed, so the workflow can use it. "
         "If the loader is available then the outdated data will be automatically uploaded after every project update. "
         "Note that, once uploaded, the local project directory is removed.")
 uproj_parser.add_argument("-i", "--include", nargs='*', choices=UPDATABLE_TASKS,
