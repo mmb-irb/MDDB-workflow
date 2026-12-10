@@ -1,5 +1,4 @@
 from sys import argv
-from os.path import exists
 from time import time
 from datetime import datetime
 

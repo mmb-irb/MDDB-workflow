@@ -1,4 +1,6 @@
 # Import classes used for type hints
+# They are imported here to be re-exported with 'from mddb_workflow.utils.type_hints import *'
+# ruff: noqa: F401
 # DANI: Hay que importarlas siempre
 # DANI: Sinó todos los scripts que usan e.g. Optional dan error porque no está importado
 # DANI: Al cargar todos los módulos se producen errores de imports imposibles

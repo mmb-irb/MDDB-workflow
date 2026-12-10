@@ -7,7 +7,6 @@ import matplotlib as mpl
 import matplotlib.pyplot as plt
 from matplotlib.tri import Triangulation
 from matplotlib.colors import ListedColormap
-from mddb_workflow.utils.nucleicacid import NucleicAcid
 
 
 def get_axes(subunit_len, base):

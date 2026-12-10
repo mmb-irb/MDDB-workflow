@@ -1,7 +1,6 @@
 #!/usr/bin/env python
 
 import os
-import sys
 import requests
 import stat      # For file mode constants
 from fuse import FUSE, Operations  # FUSE bindings with fusepy

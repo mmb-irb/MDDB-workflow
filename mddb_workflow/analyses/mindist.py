@@ -5,7 +5,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 from tqdm import tqdm
 
-from mddb_workflow.utils.auxiliar import TestFailure, InputsUpdated, warn, ranger, parse_automatic_selection
+from mddb_workflow.utils.auxiliar import TestFailure, InputsUpdated, ranger, parse_automatic_selection
 from mddb_workflow.utils.constants import CROSS_PBC_FLAG, AUTOMATIC_FLAG
 from mddb_workflow.utils.file import File
 from mddb_workflow.utils.mdt_spells import iterate_xtc_frames

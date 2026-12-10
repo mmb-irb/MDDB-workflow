@@ -14,7 +14,7 @@ from mddb_workflow.utils.auxiliar import delete_previous_log, reprint, TestFailu
 from mddb_workflow.utils.auxiliar import round_to_hundredths
 from mddb_workflow.utils.constants import TRAJECTORY_INTEGRITY_FLAG, BIMODALITY_BIC_CUTOFF, BIMODALITY_SEPARATION_CUTOFF
 from mddb_workflow.utils.constants import META_BIMODALITY_SEPARATION_CUTOFF, XTC_PRECISION
-from mddb_workflow.utils.constants import RED_HEADER, COLOR_END
+from mddb_workflow.utils.constants import COLOR_END
 from mddb_workflow.utils.pyt_spells import get_pytraj_trajectory
 from mddb_workflow.utils.mdt_spells import iterate_xtc_frames, unrotate_box
 from mddb_workflow.utils.selections import Selection

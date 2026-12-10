@@ -13,7 +13,7 @@ import socket
 import uuid
 from datetime import datetime
 from glob import glob
-from os.path import exists, getsize, relpath
+from os.path import exists, getsize
 
 from mddb_workflow import __version__
 from mddb_workflow.utils.auxiliar import InputError, MISSING_TOPOLOGY, load_json, save_json

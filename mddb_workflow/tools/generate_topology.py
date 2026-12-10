@@ -1,4 +1,4 @@
-from mddb_workflow.utils.auxiliar import warn, save_json, list_values_match, MISSING_CHARGES
+from mddb_workflow.utils.auxiliar import save_json, list_values_match, MISSING_CHARGES
 from mddb_workflow.utils.auxiliar import MISSING_BONDS, JSON_SERIALIZABLE_MISSING_BONDS
 from mddb_workflow.utils.auxiliar import round_to_hundredths, store_binary_data, get_bson_size
 from mddb_workflow.utils.constants import STANDARD_TOPOLOGY_FILENAME, TOPOLOGY_VERSION

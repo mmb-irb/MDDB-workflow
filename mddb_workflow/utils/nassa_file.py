@@ -1,9 +1,6 @@
 import os
-from os import chdir, getcwd
-import glob
+from os import getcwd
 import json
-from pathlib import Path
-from typing import List
 from mddb_workflow.utils.constants import NASSA_ANALYSES_CANALS
 
 

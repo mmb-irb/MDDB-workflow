@@ -13,7 +13,7 @@ from mddb_workflow.utils.selections import Selection
 from mddb_workflow.utils.vmd_spells import get_vmd_selection_atom_indices, get_covalent_bonds, VMD_MMCIF_ELEMENTS
 from mddb_workflow.utils.mdt_spells import sort_trajectory_atoms
 from mddb_workflow.utils.gmx_spells import make_index, read_ndx
-from mddb_workflow.utils.auxiliar import InputError, ToolError, RemoteServiceError, MISSING_BONDS
+from mddb_workflow.utils.auxiliar import InputError, ToolError, MISSING_BONDS
 from mddb_workflow.utils.auxiliar import is_imported, residue_name_to_letter, otherwise, warn, protein_residue_name_to_letter
 from mddb_workflow.utils.auxiliar import get_auxiliar_filepath, download_mmcif
 from mddb_workflow.utils.constants import SUPPORTED_ION_ELEMENTS, SUPPORTED_ELEMENTS

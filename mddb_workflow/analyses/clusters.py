@@ -11,7 +11,6 @@ from mddb_workflow.utils.auxiliar import reprint
 from mddb_workflow.utils.constants import OUTPUT_CLUSTERS_FILENAME, OUTPUT_CLUSTER_SCREENSHOT_FILENAMES, CLUSTERS_ANALYSIS_VERSION
 from mddb_workflow.utils.file import File
 from mddb_workflow.tools.get_screenshot import get_screenshot
-from mddb_workflow.tools.get_reduced_trajectory import get_reduced_trajectory
 from mddb_workflow.utils.type_hints import *
 
 
