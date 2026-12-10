@@ -78,22 +78,22 @@ class Base(ABC):
         self.logger.debug(
             f"analyzing units of length {self.unit_len}...")
 
-    @ abstractmethod
+    @abstractmethod
     def extract():
         """Extract data to be analyzed"""
         pass
 
-    @ abstractmethod
+    @abstractmethod
     def transform():
         """Perform data transformations, cleaning and analyses"""
         pass
 
-    @ abstractmethod
+    @abstractmethod
     def make_tables(data, **kwargs):
         """Save data in tables"""
         pass
 
-    @ abstractmethod
+    @abstractmethod
     def make_plots(data, **kwargs):
         """Save data visualizations"""
         pass
@@ -124,7 +124,7 @@ class Base(ABC):
 
         return data
 
-    @ property
+    @property
     def save_path(self):
         """Parse ``save_path`` directory. If it doesn't exist, directory is created along with parent directories.
         If not provided, current directory is used.
@@ -146,7 +146,7 @@ class Base(ABC):
             else:
                 return None
 
-    @ staticmethod
+    @staticmethod
     def create_logger(verbose):
         """Create logger.
 

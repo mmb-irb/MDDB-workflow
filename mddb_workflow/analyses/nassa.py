@@ -881,7 +881,7 @@ class StiffnessDistributions(Base):
 
 
 
-    @ staticmethod
+    @staticmethod
     def circ_avg(xarr, degrees=True):
         n = len(xarr)
         if degrees:
