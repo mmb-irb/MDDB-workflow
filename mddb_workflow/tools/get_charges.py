@@ -16,7 +16,7 @@ def get_charges(topology_file: Union['File', Exception],
     """Extract charges from a source file.
 
     Returns:
-    list[float]: A list of atomic charges if extraction is successful, 
+    list[float]: A list of atomic charges if extraction is successful,
                  otherwise None if the file does not exist.
 
     """

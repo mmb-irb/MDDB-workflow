@@ -49,7 +49,7 @@ class BiBiTransformer(TransformerMixin):
 
     def transform(self, X, y=None):
         """Get parameters describing the distribution fitted to model with lowest BIC value.
-            The information returned is: 
+            The information returned is:
             bimodality
             binormality/uninormality/insuficient evidence
             BIC values
