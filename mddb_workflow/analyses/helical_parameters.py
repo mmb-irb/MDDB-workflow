@@ -221,11 +221,9 @@ def hydrogen_bonds(
 
     # if not os.path.exists(cpptraj_out_file):
 
-
     #     # Exec cpptraj
     #     cpptraj_command = f"cpptraj {cpptraj_in_file}"
     #     res = subprocess.run(cpptraj_command, shell=True)
-
 
     ################
     # 2. From the dry.inpcrd file we will generate the .dat file
@@ -501,7 +499,6 @@ def send_files(sequence: str, frames_limit: int, output_directory: str):
         # }
         # save_json(meta_data, name_meta_file)
 
-
         #  THIS PART OF THE CODE IS TO ANALYZE THE FILES AND COMPUTE THE AVERAGES, STANDARD DEVIATIONS AND TIME SERIES
         # BUT IT SHOULD BE REMOVED
         words = file.split('.')
@@ -520,8 +517,6 @@ def send_files(sequence: str, frames_limit: int, output_directory: str):
                         'zetac', 'zetaw', 'chic', 'chiw', 'phasec', 'phasew']:
 
             files_allbackbones.append(file)
-
-
 
     information_dictionary = {'avg_res': {'backbone': {}, 'grooves': {}, 'axisbp': {}, 'intrabp': {}, 'interbp': {}, 'stiffness': {}}}
 

@@ -879,8 +879,6 @@ class StiffnessDistributions(Base):
         cte.index = coordinates + ["avg"]
         return stiff_diag, cte, cov_df
 
-
-
     @staticmethod
     def circ_avg(xarr, degrees=True):
         n = len(xarr)

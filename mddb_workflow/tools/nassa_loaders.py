@@ -79,7 +79,6 @@ def write_sequence(nucleic_acid, filename):
     pathlib.Path(filename).write_text(output)
 
 
-
 def load_serfile(ser_file, tail=True, n_lines=None):
     """Load single file containing a coordinate's series.
 

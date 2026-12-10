@@ -411,7 +411,6 @@ def get_covalent_bonds(structure_filename: str, selection: Optional['Selection']
     ], stdout=PIPE, stderr=PIPE)
     output_logs = vmd_process.stdout.decode()
 
-
     # If the output file is missing at this point then it means something went wrong
     if not exists(output_bonds_file):
         print(output_logs)

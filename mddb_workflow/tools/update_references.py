@@ -93,7 +93,6 @@ def get_all_reference_types() -> list[str]:
 LOADER_BATCH = 100
 
 
-
 def update_references(
     node_url_or_alias: str,
     reference_type: str,
