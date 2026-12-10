@@ -80,22 +80,22 @@ class Base(ABC):
 
     @abstractmethod
     def extract():
-        """Extract data to be analyzed"""
+        """Extract data to be analyzed."""
         pass
 
     @abstractmethod
     def transform():
-        """Perform data transformations, cleaning and analyses"""
+        """Perform data transformations, cleaning and analyses."""
         pass
 
     @abstractmethod
     def make_tables(data, **kwargs):
-        """Save data in tables"""
+        """Save data in tables."""
         pass
 
     @abstractmethod
     def make_plots(data, **kwargs):
-        """Save data visualizations"""
+        """Save data visualizations."""
         pass
 
     def load(self, data, **kwargs):
@@ -107,7 +107,7 @@ class Base(ABC):
         self.make_plots(data, **kwargs)
 
     def run(self, **kwargs):
-        """Run complete data analysis"""
+        """Run complete data analysis."""
         start = time.time()
 
         data = self.extract(**kwargs)

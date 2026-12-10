@@ -194,7 +194,7 @@ def read_environment(action: dict, graph: dict) -> dict:
 
 def get_status(action_status: str) -> str:
     """Get a short status from the schema.org action status.
-    e.g. http://schema.org/CompletedActionStatus -> completed
+    e.g. http://schema.org/CompletedActionStatus -> completed.
     """
     return action_status.split('/')[-1].removesuffix('ActionStatus').lower()
 

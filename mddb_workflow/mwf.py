@@ -1372,7 +1372,7 @@ class MD:
         return self._trajectory_integrity
 
     def are_there_cross_periodic_contacts(self) -> Optional[bool]:
-        """Check if there are contacts between non-PBC regions across periodic boundaries"""
+        """Check if there are contacts between non-PBC regions across periodic boundaries."""
         # If we already have a stored value then return it
         if self._cross_periodic_contacts is not MISSING_VALUE:
             return self._cross_periodic_contacts

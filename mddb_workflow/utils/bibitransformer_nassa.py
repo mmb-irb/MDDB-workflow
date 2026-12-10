@@ -55,7 +55,7 @@ class BiBiTransformer(TransformerMixin):
             BIC values
             mean(s)
             variance(s)
-            weight(s)
+            weight(s).
 
         :param X: array of shape (n_samples, n_features)
 

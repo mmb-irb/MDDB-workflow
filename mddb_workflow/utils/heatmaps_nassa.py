@@ -10,7 +10,7 @@ from matplotlib.colors import ListedColormap
 
 
 def get_axes(subunit_len, base):
-    """Create the correct labels according to the lenght of the subunit"""
+    """Create the correct labels according to the lenght of the subunit."""
     yaxis = [
         f"{base}{base}",
         f"{base}C",

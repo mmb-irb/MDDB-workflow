@@ -67,13 +67,13 @@ def get_topology_atoms(topology_file: 'File') -> Optional[int]:
 
 
 def get_topology_atoms_pytraj(topology_file: 'File') -> int:
-    """Get the atoms count from a topology alone using PyTraj"""
+    """Get the atoms count from a topology alone using PyTraj."""
     topology = pyt.load_topology(topology_file.path)
     return topology.n_atoms
 
 
 def get_trajectory_atoms(trajectory_file: 'File') -> int:
-    """Get the atoms count from a trajectory alone"""
+    """Get the atoms count from a trajectory alone."""
     # We will used different tools depending on the trajectory format
     # Use Gromacs for Gromacs trajectories
     if trajectory_file.format in GROMACS_SUPPORTED_TRAJECTORY_FORMATS:

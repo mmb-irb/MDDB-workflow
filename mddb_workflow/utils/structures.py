@@ -30,15 +30,15 @@ from mddb_workflow.utils.type_hints import *
 
 
 def get_auxiliar_pdb_filepath() -> str:
-    """Get the path of the auxiliar structure file to be used by this class when it needs to write to disk
-    Note that this must be requested from a function, or the globals may be not updated
+    """Get the path of the auxiliar structure file to be used by this class when it needs to write to disk.
+    Note that this must be requested from a function, or the globals may be not updated.
     """
     return get_auxiliar_filepath('.auxiliar_structure.pdb')
 
 
 def get_auxiliar_vmd_filepath(vmd_format: str) -> str:
-    """Get the path of the auxiliar structure file to be read by VMD
-    Note that this must be requested from a function, or the globals may be not updated
+    """Get the path of the auxiliar structure file to be read by VMD.
+    Note that this must be requested from a function, or the globals may be not updated.
     """
     return get_auxiliar_filepath(f'.auxiliar_structure.{vmd_format}')
 

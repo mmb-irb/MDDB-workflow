@@ -92,7 +92,7 @@ def get_analysis_database_names(flag: str) -> list[str]:
     """Get the possible names of an analysis in the database, given its task flag.
     If several names are returned then the first name available in the database is to be used.
     Note that analyses split by interaction (or cluster) have their version in the numbered analyses (e.g. energies-00)
-    The overview analysis (e.g. energies) has no version, but it is the only one available in some legacy projects
+    The overview analysis (e.g. energies) has no version, but it is the only one available in some legacy projects.
     """
     filename_name = ANALYSIS_FILENAME_EXCEPTIONS.get(flag, flag)
     # The loader replaces every '_' by '-' in the analysis name

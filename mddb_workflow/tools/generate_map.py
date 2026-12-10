@@ -204,7 +204,7 @@ class ProteinMapper:
 
     def _import_local_references(self):
         """Import local references, in case the references json file already exists.
-        DANI: This may not be run anymore
+        DANI: This may not be run anymore.
         """
         if not self.protein_references_file.exists:
             return

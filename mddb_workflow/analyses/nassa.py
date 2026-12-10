@@ -178,7 +178,7 @@ class BasePairCorrelation(Base):
 
 
 class BConformations(Base):
-    """Execution plan and methods for BI/BII conformations analysis pipeline"""
+    """Execution plan and methods for BI/BII conformations analysis pipeline."""
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -323,7 +323,7 @@ class BConformations(Base):
 
 # COORDINATE CORRELATION ANALYSIS
 class CoordinateCorrelation(Base):
-    """Execution plan and methods for correlation analyses"""
+    """Execution plan and methods for correlation analyses."""
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)

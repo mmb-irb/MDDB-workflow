@@ -747,7 +747,7 @@ def reverse_sequence(sequence,DNA=True):
 
 # Function to read a given .ser file and transform it into pandas dataframe
 def read_series(input_serfile, usecols=None):
-    """Read .ser file"""
+    """Read a .ser file."""
     extra_kwargs = dict(
         header=None,
         sep='\\s+',

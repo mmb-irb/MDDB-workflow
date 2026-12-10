@@ -1043,7 +1043,7 @@ def list_values_match(list_a: list, list_b: list) -> bool:
 
 
 def get_first_list_values_missmatch(list_a: list, list_b: list) -> bool:
-    """Given two lists, find the first value which does not match between them. Return None if there is no missmatch"""
+    """Given two lists, find the first value which does not match between them. Return None if there is no missmatch."""
     for index, (value_a, value_b) in enumerate(zip(list_a, list_b)):
         if value_a != value_b: return index, value_a, value_b
     return None

@@ -609,7 +609,7 @@ def filter_tpr(
 ):
     """Filter topology atoms.
     DANI: Note that a TPR file is not a structure but a topology
-    DANI: However it is important that the argument is called 'structure' for the format finder
+    DANI: However it is important that the argument is called 'structure' for the format finder.
     """
     # Generate a ndx file with the desired selection
     filter_selection_name = 'filter'
@@ -736,7 +736,7 @@ def pdb_filter(
     """Filter atoms in a pdb file.
     This method conserves maximum resolution and chains.
     DEPRECATED: Gromacs assigns elements when missing and the guessing logic is limited
-    The structure further may fix these elements but then we see a lot of warnings which are nonsense
+    The structure further may fix these elements but then we see a lot of warnings which are nonsense.
     """
     # Filter the PDB
     run_gromacs(f'editconf -f {input_pdb_filepath} -o {output_pdb_filepath} \
@@ -792,7 +792,7 @@ def make_index(input_structure_file: 'File', output_index_file: 'File', mask: st
 
 
 def read_ndx(input_index_file: 'File') -> dict:
-    """Read a .ndx file"""
+    """Read a .ndx file."""
     # Make sure the file exists
     if not input_index_file.exists:
         raise RuntimeError(f'Index file {input_index_file.path} does not exist')

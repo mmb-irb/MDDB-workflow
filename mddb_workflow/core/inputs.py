@@ -124,7 +124,7 @@ class ProjectInputs:
 
     def _merge_forced_skip_frames(self) -> None:
         """Add the frames to skip of the inputs file for the MDs which are not in the forced value.
-        e.g. -skip 0 9 with "skip_frames: {0: 5, 1: 7}" in the inputs file gives {0: [9], 1: 7}
+        e.g. -skip 0 9 with "skip_frames: {0: 5, 1: 7}" in the inputs file gives {0: [9], 1: 7}.
         """
         forced_skip_frames = self.forced_inputs.get('skip_frames')
         if not isinstance(forced_skip_frames, dict) or not self.is_file_available: return
