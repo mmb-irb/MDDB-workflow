@@ -89,7 +89,7 @@ def load_serfile(ser_file, tail=True, n_lines=None):
     """
     if tail:
         # with open(ser_file, "r") as f:
-            # read last line of file, get index number for that line
+        # read last line of file, get index number for that line
         #    total_lines = int(deque(f, 1)[0].split()[0])
         # extra_kwargs = dict(skiprows=total_lines - n_lines)
         with open(ser_file, "r") as f:

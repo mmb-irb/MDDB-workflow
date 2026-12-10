@@ -114,10 +114,10 @@ def _per_frame_contacts(task) -> list[tuple[int, int, list[int]]]:
 
 
 def _accumulate_results(frame_iter, accumulate_fn):
-        """Sequentially accumulate results from a frame iterator (either map or imap)."""
-        for frame_results in frame_iter:
-            for i, residx, atom_indices in frame_results:
-                accumulate_fn(i, residx, frozenset(atom_indices))
+    """Sequentially accumulate results from a frame iterator (either map or imap)."""
+    for frame_results in frame_iter:
+        for i, residx, atom_indices in frame_results:
+            accumulate_fn(i, residx, frozenset(atom_indices))
 
 
 def _iterate_protein_residues(universe, snapshots, frames_limit, lipid_group, accumulate_fn, n_jobs=1):

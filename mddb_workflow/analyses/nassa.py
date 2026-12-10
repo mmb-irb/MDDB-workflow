@@ -63,7 +63,7 @@ class BasePairCorrelation(Base):
         return extracted
 
     def extraer_tetramero_central(hexamero):
-                return hexamero[1:5]
+        return hexamero[1:5]
 
     def transform(self, data):
         sequences = data.pop("sequences")
@@ -548,11 +548,11 @@ class CoordinateDistributions(Base):
             coordinate_df.append(trajectory_df)
         else:
             for seq, dataseries in zip(sequences, coord_dataset):
-                    trajectory_df = self.trajectory_iteration(
-                        dataseries,
-                        seq,
-                        coordinate)
-                    coordinate_df.append(trajectory_df)
+                trajectory_df = self.trajectory_iteration(
+                    dataseries,
+                    seq,
+                    coordinate)
+                coordinate_df.append(trajectory_df)
         # concatenate all dataframes
         coordinate_df = pd.concat(
             coordinate_df,
