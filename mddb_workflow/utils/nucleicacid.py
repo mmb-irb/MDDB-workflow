@@ -135,7 +135,7 @@ class NucleicAcid:
         return [self.inverse_complement(unit) for unit in self.all_subunits]
 
     def search_subunit(self, subunit):
-        """Returns index of the first base of subunit, excluding flanks (compatible with get_subunit method).
+        """Return the index of the first base of subunit, excluding flanks (compatible with get_subunit method).
         For example, if you search for TCTG in sequence AGTCTGA, it will return index 3.
         """
         try:

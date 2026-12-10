@@ -133,7 +133,7 @@ class BiBiTransformer(TransformerMixin):
         return uninormal, binormal, insuf_ev, p
 
     def is_unimodal(self, means, vars):
-        """Implements P.Dans version of Helguero's theorem in order to detect unimodality.
+        """Implement P.Dans version of Helguero's theorem in order to detect unimodality.
 
         :param means: array with values of means for both fitted models.
         :param vars: array with values of variances for both fitted models.

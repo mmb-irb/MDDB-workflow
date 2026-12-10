@@ -771,7 +771,7 @@ def _get_error_retry_after(error: Exception) -> Optional[float]:
 
 def retry_request(func=None, *, retry_not_found: bool = False,
     max_retries: int = MAX_RETRIES, retry_delay: float = RETRY_DELAY):
-    """Decorator to retry HTTP requests with exponential backoff.
+    """Make a decorator which retries HTTP requests with exponential backoff.
 
     Network errors, server errors (5xx) and too many requests errors (429) are retried.
     Other HTTP errors (e.g. 404) are raised directly since retrying would give the same result.

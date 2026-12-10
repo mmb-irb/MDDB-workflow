@@ -175,7 +175,7 @@ class Atom:
                              "The atom residue index according to parent structure residues")
 
     def get_residue(self) -> Optional['Residue']:
-        """The atom residue.
+        """Get the atom residue.
         If residue is set then make changes in all the structure to make this change coherent.
         """
         # If there is not strucutre yet it means the atom is beeing set before the structure
@@ -220,7 +220,7 @@ class Atom:
                            "The atom chain index according to parent structure chains")
 
     def get_chain(self) -> Optional['Chain']:
-        """The atom chain (read only).
+        """Get the atom chain (read only).
         In order to change the chain it must be changed in the atom residue.
         """
         # If there is not strucutre yet it means the atom is beeing set before the structure

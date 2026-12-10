@@ -380,7 +380,7 @@ def terminal_execution(
         strand_indexes: 'list',
         sequence: 'str',
         output_directory: 'str'):
-    """Function to execute Curves+ and Canals software to generate the output needed."""
+    """Execute the Curves+ and Canals software to generate the output needed."""
     # Purge residual files from previous runs
     possible_residual_filenames = glob.glob(output_directory+'/*.cda') \
         + glob.glob(output_directory+'/*.lis') \
