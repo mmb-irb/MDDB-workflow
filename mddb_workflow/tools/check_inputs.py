@@ -31,7 +31,7 @@ def check_input_files(
     input_structure_file: 'File',
     input_trajectory_files: list['File'],
     input_topology_file: Union['File', Exception],
-    cache : 'Cache') -> dict:
+    cache: 'Cache') -> dict:
     """Check input files coherence and integrity.
     If there is any problem then raises an input error.
     Some exceptional problems may be fixed from here.
@@ -197,6 +197,7 @@ def check_input_files(
     # If we made it this far it means all checkings are good
     print(f'Input files match in number of atoms: {trajectory_atom_count}')
     return exceptions
+
 
 def check_and_fix_psf(input_topology_file: 'File', output_topology_file: 'File') -> bool:
     """Check if a PSF topology is properly formatted in the headers.

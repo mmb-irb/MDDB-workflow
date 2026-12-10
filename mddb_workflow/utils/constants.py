@@ -259,10 +259,10 @@ OUTPUT_CHEMICAL_SHIFTS_FILENAME = 'mda.chemshifts.json'
 # We leave 1Kb of margin for the fields added by the loader (e.g. name, project, md, _id)
 # Note that if a document is anywhere near this size then we should probably rethink its format
 # Otherwise, even if it fits in the database, the service will be slow when serving it
-DATABASE_DOCUMENT_SIZE_LIMIT = 16 * 1024 * 1024 - 1024 # Bytes
+DATABASE_DOCUMENT_SIZE_LIMIT = 16 * 1024 * 1024 - 1024  # Bytes
 # Set the patterns of output JSON filenames which are loaded in the database as a single document
 # Note that metadata.json is not checked although it is merged in the project document
-DATABASE_DOCUMENT_PATTERNS = [ r'^topology\.json$', r'^mda\..*\.json$' ]
+DATABASE_DOCUMENT_PATTERNS = [r'^topology\.json$', r'^mda\..*\.json$']
 # Set the patterns of output JSON filenames which are loaded in the database as a list of documents
 # i.e. every element in the list becomes a separated document
 DATABASE_DOCUMENT_LIST_PATTERNS = [
@@ -759,6 +759,7 @@ NASSA_ANALYSES_CANALS = {
     'stiff': ['stretch', 'shear', 'buckle', 'stagger', 'propel', 'opening', 'chiW', 'chiC']
 }
 
+
 # Versions
 def _add_versions(version1: str, version2: str) -> int:
     """Combine two version strings into a single integer version."""
@@ -768,6 +769,7 @@ def _add_versions(version1: str, version2: str) -> int:
     v3_parts = [str(p1+p2) for p1, p2 in zip(v1_parts, v2_parts)]
     v3 = '.'.join(v3_parts)
     return v3
+
 
 # Reference versions
 PROTEIN_REFERENCE_VERSION = '0.0.1'

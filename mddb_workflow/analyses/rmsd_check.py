@@ -58,6 +58,7 @@ META_FRAGMENT_EXPLANATION = ('Note that "Inter-fragment distances" is not a real
 # Check if the output is going to a terminal or not
 is_terminal = sys.stdout.isatty()
 
+
 # LORE
 # This test was originaly intended to use a RMSD jump cutoff based on number of atoms and timestep
 # However, after a deep study, it was observed that simulations with similar features may show very different RMSD jumps
@@ -67,27 +68,27 @@ is_terminal = sys.stdout.isatty()
 # Look for sudden raises of RMSd values from one frame to another
 # To do so, we check the RMSD of every frame using its previous frame as reference
 # This was allowed thanks to people from MDtraj https://github.com/mdtraj/mdtraj/issues/1966
-def check_trajectory_integrity (
-    input_structure_filename : str,
-    input_trajectory_filename : str,
-    view_script_filename : str,
-    structure : 'Structure',
-    pbc_selection : 'Selection',
-    mercy : list[str],
+def check_trajectory_integrity(
+    input_structure_filename: str,
+    input_trajectory_filename: str,
+    view_script_filename: str,
+    structure: 'Structure',
+    pbc_selection: 'Selection',
+    mercy: list[str],
     trust: list[str],
-    register : 'Register',
+    register: 'Register',
     #time_length : float,
-    check_selection : str,
+    check_selection: str,
     # DANI: He visto saltos 'correctos' pasar de 6
     # DANI: He visto saltos 'incorrectos' no bajar de 10
-    standard_deviations_cutoff : float,
+    standard_deviations_cutoff: float,
     # Set the image as true in the inputs file if it was automatic and the trajectory was not imaged
-    update_image : Callable,
-    snapshots : int,
+    update_image: Callable,
+    snapshots: int,
     # Used only to suggest how to skip non-equilibrated frames
-    md_index : int,
-    skipped_frames : int,
-    skipped_last_frames : int = 0) -> bool:
+    md_index: int,
+    skipped_frames: int,
+    skipped_last_frames: int = 0) -> bool:
 
     # Skip the test if we trust
     if TRAJECTORY_INTEGRITY_FLAG in trust:
@@ -184,9 +185,9 @@ def check_trajectory_integrity (
 
     # Meta-fragment: one representative atom (first) per real non-PBC fragment
     # Catches whole-fragment jumps that intra-fragment bond distances cannot see
-    non_pbc_fragments = [ fragment for fragment in all_fragments.values() if not fragment.intersection(pbc_selection) ]
+    non_pbc_fragments = [fragment for fragment in all_fragments.values() if not fragment.intersection(pbc_selection)]
     if len(non_pbc_fragments) >= 2:
-        header_atoms_indices = [ fragment.atom_indices[0] for fragment in non_pbc_fragments ]
+        header_atoms_indices = [fragment.atom_indices[0] for fragment in non_pbc_fragments]
         meta_fragment = structure.select_atom_indices(header_atoms_indices)
         unbonded_fragments[META_FRAGMENT_NAME] = meta_fragment
         all_fragments[META_FRAGMENT_NAME] = meta_fragment
@@ -210,7 +211,7 @@ def check_trajectory_integrity (
         # If it has one atom only then skip it
         if len(fragment) == 1:
             fragment_bond_pairs[fragment_name] = None
-            continue 
+            continue
         atom_set = set(fragment.atom_indices)
         # Now get bonded atom pairs inside the fragment
         pairs = []
@@ -246,11 +247,11 @@ def check_trajectory_integrity (
 
     # Join the pairs of all fragments so distances are computed with a single call per frame
     # Then every fragment takes its own slice of distances
-    paired_fragment_names = [ name for name, pairs in fragment_bond_pairs.items() if pairs is not None ]
-    single_atom_fragment_names = [ name for name, pairs in fragment_bond_pairs.items() if pairs is None ]
-    pairs_per_fragment = [ len(fragment_bond_pairs[name]) for name in paired_fragment_names ]
+    paired_fragment_names = [name for name, pairs in fragment_bond_pairs.items() if pairs is not None]
+    single_atom_fragment_names = [name for name, pairs in fragment_bond_pairs.items() if pairs is None]
+    pairs_per_fragment = [len(fragment_bond_pairs[name]) for name in paired_fragment_names]
     fragment_starts = np.cumsum([0] + pairs_per_fragment[:-1])
-    all_pairs = np.concatenate([ fragment_bond_pairs[name] for name in paired_fragment_names ])
+    all_pairs = np.concatenate([fragment_bond_pairs[name] for name in paired_fragment_names])
 
     # Every pair changes its distance by a different amount (e.g. rigid and flexible bonds)
     # If changes are summed as they are then jumps of the whole fragment have no simple shape
@@ -264,7 +265,7 @@ def check_trajectory_integrity (
     # Jumps of fragments with pairs are saved as one array per frame, with one value per fragment
     paired_rmsd_jumps = []
     paired_scaled_jumps = []
-    single_atom_rmsd_jumps = { fragment_name: [] for fragment_name in single_atom_fragment_names }
+    single_atom_rmsd_jumps = {fragment_name: [] for fragment_name in single_atom_fragment_names}
 
     # Initialize progress bar first
     pbar = tqdm(frames, total=snapshots, desc=' Frame', unit='frame', initial=1)
@@ -293,12 +294,12 @@ def check_trajectory_integrity (
 
     # Gather the RMSD jumps of every fragment
     paired_rmsd_jumps = np.array(paired_rmsd_jumps)
-    fragment_rmsd_jumps = { name: paired_rmsd_jumps[:, i] for i, name in enumerate(paired_fragment_names) }
+    fragment_rmsd_jumps = {name: paired_rmsd_jumps[:, i] for i, name in enumerate(paired_fragment_names)}
     fragment_rmsd_jumps.update(single_atom_rmsd_jumps)
     paired_scaled_jumps = np.array(paired_scaled_jumps)
-    fragment_scaled_jumps = { name: paired_scaled_jumps[:, i] for i, name in enumerate(paired_fragment_names) }
+    fragment_scaled_jumps = {name: paired_scaled_jumps[:, i] for i, name in enumerate(paired_fragment_names)}
     # Single atoms have no pairs so their jumps are used as they are
-    fragment_scaled_jumps.update({ name: np.array(jumps) for name, jumps in single_atom_rmsd_jumps.items() })
+    fragment_scaled_jumps.update({name: np.array(jumps) for name, jumps in single_atom_rmsd_jumps.items()})
 
     # Check all fragments and store their test result here before issuing the final report
     fragment_reports = []
@@ -337,7 +338,7 @@ def check_trajectory_integrity (
         bypassed_frames = 0
 
         for i, rmsd_jump in enumerate(rmsd_jumps, 1):
-            z_score = abs( (rmsd_jump - mean_rmsd_jump) / stdv_rmsd_jump )
+            z_score = abs((rmsd_jump - mean_rmsd_jump) / stdv_rmsd_jump)
             # Keep track of the maximum z score
             if z_score > max_z_score:
                 max_z_score = z_score
@@ -399,7 +400,7 @@ def check_trajectory_integrity (
             'separation': separation,
             'separation_cutoff': separation_cutoff,
             'bimodal_frames': bimodal_frames,
-            'jumps' : rmsd_jumps,
+            'jumps': rmsd_jumps,
             'scaled_jumps': scaled_jumps,
             'bigger_probabilities': bigger_probabilities,
             'group_means': group_means,
@@ -454,7 +455,7 @@ def check_trajectory_integrity (
 
         # Find the worst fragment
         # Show the most bimodal fragment if any, since its jumps may not stand out in the z score
-        bimodal_reports = [ report for report in fragment_reports if report['bimodal_frames'] > 0 ]
+        bimodal_reports = [report for report in fragment_reports if report['bimodal_frames'] > 0]
         if bimodal_reports:
             worst_report = max(bimodal_reports, key=lambda report: report['bimodality'])
         elif any_outliers:
@@ -473,7 +474,7 @@ def check_trajectory_integrity (
         # Every jump is shown with two frames: the frame before the jump and the frame after it
         if worst_report['bimodal_frames'] > 0:
             smaller_jump_frames, bigger_jump_frames = pick_typical_jumps(worst_report)
-            shown_frames = [ frame for jump_frame in smaller_jump_frames + bigger_jump_frames for frame in (jump_frame - 1, jump_frame) ]
+            shown_frames = [frame for jump_frame in smaller_jump_frames + bigger_jump_frames for frame in (jump_frame - 1, jump_frame)]
             # Highlight the bonds which change the most in the most typical jump of the bigger group
             jump_frame = bigger_jump_frames[0]
             focus_frame = 2 * len(smaller_jump_frames)
@@ -571,9 +572,9 @@ def check_trajectory_integrity (
 
 
 def compute_periodic_distances(
-    positions : np.ndarray,
-    box_vectors : np.ndarray,
-    pairs : np.ndarray,
+    positions: np.ndarray,
+    box_vectors: np.ndarray,
+    pairs: np.ndarray,
 ) -> np.ndarray:
     """Get the distance between the atoms of every pair, using the closest periodic image.
     Boxes may be rotated (e.g. in fitted trajectories), which MDtraj does not support.
@@ -588,9 +589,9 @@ def compute_periodic_distances(
 
 
 def get_pair_scales(
-    trajectory_filename : str,
-    pairs : np.ndarray,
-    snapshots : int,
+    trajectory_filename: str,
+    pairs: np.ndarray,
+    snapshots: int,
 ) -> np.ndarray:
     """Find how much the distance of every pair usually changes from one frame to the next.
     It is the median change in some jumps spread along the trajectory, so a few strange jumps do not affect it.
@@ -614,7 +615,7 @@ def get_pair_scales(
     return scales
 
 
-def fit_gamma_shape(log_ratio : float) -> float:
+def fit_gamma_shape(log_ratio: float) -> float:
     """Find the shape of the gamma distribution which fits best some values.
     The log ratio is the log of the mean of the values minus the mean of the logs of the values.
     It starts from an approximation which is then refined a few times.
@@ -625,12 +626,12 @@ def fit_gamma_shape(log_ratio : float) -> float:
     return shape
 
 
-def gamma_log_densities(values : np.ndarray, log_values : np.ndarray, shape : float, scale : float) -> np.ndarray:
+def gamma_log_densities(values: np.ndarray, log_values: np.ndarray, shape: float, scale: float) -> np.ndarray:
     """Get the log of the gamma distribution density for every value."""
     return (shape - 1) * log_values - values / scale - shape * math.log(scale) - special.gammaln(shape)
 
 
-def check_bimodality(jumps : np.ndarray) -> tuple[float, np.ndarray, tuple[float, float]]:
+def check_bimodality(jumps: np.ndarray) -> tuple[float, np.ndarray, tuple[float, float]]:
     """Check if jumps are split in two groups: normal jumps and bigger jumps.
     When nothing is wrong squared jumps follow a gamma distribution: many small values and a tail of bigger values.
     So we fit one gamma and two gammas and check how much better two gammas fit, as a BIC difference.
@@ -682,25 +683,25 @@ def check_bimodality(jumps : np.ndarray) -> tuple[float, np.ndarray, tuple[float
     return one_gamma_bic - two_gammas_bic, bigger_probabilities, (smaller_mean, bigger_mean)
 
 
-def pick_typical_jumps(report : dict) -> tuple[list[int], list[int]]:
+def pick_typical_jumps(report: dict) -> tuple[list[int], list[int]]:
     """Pick the most typical jumps of every group, i.e. the ones closest to the average of their group.
     Return the frame after every jump, starting at 0, with the most typical jump first.
     """
     values = report['scaled_jumps'] ** 2
     is_bigger = report['bigger_probabilities'] > 0.5
     picked_frames = []
-    for in_group, group_mean in zip([ ~is_bigger, is_bigger ], report['group_means']):
+    for in_group, group_mean in zip([~is_bigger, is_bigger], report['group_means']):
         group_indices = np.where(in_group)[0]
         typical_indices = group_indices[np.argsort(np.abs(values[group_indices] - group_mean))]
-        picked_frames.append([ int(index) + 1 for index in typical_indices[:SHOWN_JUMPS_PER_GROUP] ])
+        picked_frames.append([int(index) + 1 for index in typical_indices[:SHOWN_JUMPS_PER_GROUP]])
     return tuple(picked_frames)
 
 
 def find_jumping_atoms(
-    trajectory_filename : str,
-    fragment : 'Selection',
-    pairs : Optional[np.ndarray],
-    jump_frame : int,
+    trajectory_filename: str,
+    fragment: 'Selection',
+    pairs: Optional[np.ndarray],
+    jump_frame: int,
 ) -> 'Selection':
     """Find the atoms of the bonds which change the most in a jump, from the previous frame to the jump frame.
     Fragments with a single atom have no bonds, so the atom itself is returned.
@@ -718,23 +719,23 @@ def find_jumping_atoms(
     # Keep only bonds which change at least half as much as the bond which changes the most
     # Otherwise a single broken bond would be shown along with bonds which barely change
     biggest_changes = biggest_changes[changes[biggest_changes] >= changes[biggest_changes[0]] / 2]
-    return Selection([ int(index) for index in np.unique(pairs[biggest_changes]) ])
+    return Selection([int(index) for index in np.unique(pairs[biggest_changes])])
 
 
-def get_view_frames_filename(script_filename : str) -> str:
+def get_view_frames_filename(script_filename: str) -> str:
     """Get the filename of the trajectory with the frames to be shown in the VMD script."""
     return script_filename.replace('.tcl', '.xtc')
 
 
 def write_view_script(
-    script_filename : str,
-    structure_filename : str,
-    trajectory_filename : str,
-    shown_frames : list[int],
-    focus_frame : int,
-    fragment : 'Selection',
-    jumping_atoms : 'Selection',
-    notes : list[str],
+    script_filename: str,
+    structure_filename: str,
+    trajectory_filename: str,
+    shown_frames: list[int],
+    focus_frame: int,
+    fragment: 'Selection',
+    jumping_atoms: 'Selection',
+    notes: list[str],
 ):
     """Write a VMD script to see some jumps.
 
@@ -779,12 +780,12 @@ def write_view_script(
         f'set zoom [expr {{[get_size [atomselect $main all]] / max([get_size $fragment], {MIN_FOCUS_SIZE})}}]',
         'if {$zoom > 1} { scale by $zoom }',
     ]
-    commands += [ f'puts {{{note}}}' for note in notes ]
+    commands += [f'puts {{{note}}}' for note in notes]
     with open(script_filename, 'w') as script_file:
         script_file.write('\n'.join(commands) + '\n')
 
 
-def display_rmsd_jumps_graph (data : list, title : str):
+def display_rmsd_jumps_graph(data: list, title: str):
     """Display a graph to show the distribution of sudden jumps along the trajectory in the terminal itself."""
     if not is_terminal: return
     # Display a graph to show the distribution of sudden jumps along the trajectory
@@ -795,26 +796,27 @@ def display_rmsd_jumps_graph (data : list, title : str):
     n_ticks = 5
     n_jumps = len(data)
     tickstep = math.ceil(n_jumps / n_ticks)
-    xticks = [ t+1 for t in range(0, n_jumps, tickstep) ]
-    xlabels = [ str(t) for t in xticks ]
+    xticks = [t+1 for t in range(0, n_jumps, tickstep)]
+    xlabels = [str(t) for t in xticks]
     plt.xticks(xticks, xlabels)
     plt.show()
 
+
 # Compute every residue RMSD to check if there are sudden jumps along the trajectory
 # HARDCODE: This function is not fully implemented but enabled manually for specific cases
-def check_trajectory_integrity_per_residue (
-    input_structure_filename : str,
-    input_trajectory_filename : str,
-    structure : 'Structure',
-    pbc_selection : 'Selection',
-    mercy : list[str],
+def check_trajectory_integrity_per_residue(
+    input_structure_filename: str,
+    input_trajectory_filename: str,
+    structure: 'Structure',
+    pbc_selection: 'Selection',
+    mercy: list[str],
     trust: list[str],
-    register : 'Register',
+    register: 'Register',
     #time_length : float,
-    check_selection : str,
+    check_selection: str,
     # DANI: He visto saltos 'correctos' pasar de 11
     # DANI: He visto saltos 'incorrectos' no bajar de 14
-    standard_deviations_cutoff : float):
+    standard_deviations_cutoff: float):
 
     # HARDCODE: The default value does not work for a single residue
     standard_deviations_cutoff = 12
@@ -867,7 +869,7 @@ def check_trajectory_integrity_per_residue (
 
     # Parse the trajectory into pytraj and apply the mask
     # NEVER FORGET: The pytraj iterload does not accept a mask, but we apply the mask later in the analysis
-    pt_trajectory = get_pytraj_trajectory(input_structure_filename, input_trajectory_filename, atom_selection = parsed_selection)
+    pt_trajectory = get_pytraj_trajectory(input_structure_filename, input_trajectory_filename, atom_selection=parsed_selection)
 
     # Make sure the expected output number of residues to match with the pytraj results
     # These numbers may not match when ions are included so we better check
@@ -957,7 +959,7 @@ def check_trajectory_integrity_per_residue (
     for residue_number in range(n_residues):
         reprint(f' Residue {residue_number+1}')
         # Get the rmsd jumps for each frame for this specific residue
-        rmsd_jumps = [ frame[residue_number] for frame in rmsd_per_residue_per_frame ]
+        rmsd_jumps = [frame[residue_number] for frame in rmsd_per_residue_per_frame]
 
         # Get the maximum RMSD value and check it is a reasonable deviation from the average values
         # Otherwise, if it is an outlier, the test fails
@@ -976,7 +978,7 @@ def check_trajectory_integrity_per_residue (
         max_z_score = 0
         max_z_score_frame = 0
         for i, rmsd_jump in enumerate(rmsd_jumps, 1):
-            z_score = abs( (rmsd_jump - mean_rmsd_jump) / stdv_rmsd_jump )
+            z_score = abs((rmsd_jump - mean_rmsd_jump) / stdv_rmsd_jump)
             # Keep track of the maixmum z score
             if z_score > max_z_score:
                 max_z_score = z_score

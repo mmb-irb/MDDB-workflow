@@ -6,19 +6,20 @@ from mddb_workflow.utils.constants import OUTPUT_MARKOV_FILENAME, PROTEIN_AND_NU
 from mddb_workflow.utils.file import File
 from mddb_workflow.utils.type_hints import *
 
-def markov (
-    structure_file : 'File',
-    trajectory_file : 'File',
-    output_directory : str,
-    structure : 'Structure',
-    populations : list[float],
-    cg_selection : 'Selection',
-    rmsd_selection : str = PROTEIN_AND_NUCLEIC,
-    nodes_number : int = 20,
+
+def markov(
+    structure_file: 'File',
+    trajectory_file: 'File',
+    output_directory: str,
+    structure: 'Structure',
+    populations: list[float],
+    cg_selection: 'Selection',
+    rmsd_selection: str = PROTEIN_AND_NUCLEIC,
+    nodes_number: int = 20,
 ):
     """Set the data needed to represent a Markov State Model graph in the client.
-    This is finding the most populated frames and calculating an RMSD matrix between these frames."""
-
+    This is finding the most populated frames and calculating an RMSD matrix between these frames.
+    """
     # If there is no populations then we stop here
     if not populations or len(populations) == 0:
         print(' There are no populations')
@@ -34,7 +35,7 @@ def markov (
         raise RuntimeError('There are not atoms to be analyzed for the RMSD matrix')
 
     # Get the numbers of frames with highest populations
-    population_per_frames = [ (population, frame) for frame, population in enumerate(populations) ]
+    population_per_frames = [(population, frame) for frame, population in enumerate(populations)]
     highest_populations = []
     highest_population_frames = []
     for population, frame in sorted(population_per_frames, reverse=True)[0:nodes_number]:
@@ -89,7 +90,7 @@ def markov (
         # Update the current frame log
         print(f'  Screenshot {i}/{frame_count}', end='\r')
         # Get the actual coordinates
-        coordinates = frame.xyz[0] * 10 # We multiply by to restor Ångstroms
+        coordinates = frame.xyz[0] * 10  # We multiply by to restor Ångstroms
         # Update the reference structure coordinates
         reference_structure.set_new_coordinates(coordinates)
         # Set the screenshot filename

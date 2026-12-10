@@ -12,24 +12,25 @@ from inspect import getfullargspec
 # These functions must have 'input_structure_file' and 'output_structure_file' keywords
 # These functions must have the 'format_sets' property
 # These functions may have the 'input_trajectory_file' keyword
-structure_filtering_functions = [ filter_structure, filter_tpr, filter_topology ]
+structure_filtering_functions = [filter_structure, filter_tpr, filter_topology]
 
 # Set functions to performe trajectory conversions
 # These functions must have 'input_trajectory_file' and 'output_trajectory_file' keywords
 # These functions must have the 'format_sets' property
-trajectory_filtering_functions = [ filter_trajectory ]
+trajectory_filtering_functions = [filter_trajectory]
 
 # Auxiliar PDB file used to instatiate the reference structure sometimes
 AUXILIAR_PDB_FILE = File('.auxiliar.pdb')
 
+
 # Handle filterings of different structure and trajectory formats
-def filter_atoms (
-    input_structure_file :  Optional['File'] = None,
-    output_structure_file : Optional['File'] = None,
-    input_trajectory_file :  Optional['File'] = None,
-    output_trajectory_file : Optional['File'] = None,
-    selection_string : Optional[str] = None,
-    selection_syntax : str = 'vmd'
+def filter_atoms(
+    input_structure_file:  Optional['File'] = None,
+    output_structure_file: Optional['File'] = None,
+    input_trajectory_file:  Optional['File'] = None,
+    output_trajectory_file: Optional['File'] = None,
+    selection_string: Optional[str] = None,
+    selection_syntax: str = 'vmd'
 ):
 
     # If we have no output at all then there is nothing to do
@@ -42,7 +43,7 @@ def filter_atoms (
         raise InputError('Missing input trajectory when output trajectory is requested')
 
     # Check input files to exist
-    for input_file in [ input_structure_file, input_trajectory_file ]:
+    for input_file in [input_structure_file, input_trajectory_file]:
         if input_file and not input_file.exists:
             raise InputError('Could not find input file ' + input_file.path)
 
@@ -116,11 +117,11 @@ def filter_atoms (
         input_trajectory_format = input_trajectory_file.format if input_trajectory_file else None
         request_format_set = {
             'inputs': {
-                'input_structure_file': { input_structure_file.format },
-                'input_trajectory_file': { input_trajectory_format }
+                'input_structure_file': {input_structure_file.format},
+                'input_trajectory_file': {input_trajectory_format}
             },
             'outputs': {
-                'output_structure_file': { output_structure_file.format }
+                'output_structure_file': {output_structure_file.format}
             }
         }
         suitable = next(get_format_set_suitable_function(
@@ -170,11 +171,11 @@ def filter_atoms (
         # Choose the right conversion function according to input and output formats
         request_format_set = {
             'inputs': {
-                'input_structure_file': { trajectory_structure_file.format },
-                'input_trajectory_file': { input_trajectory_file.format }
+                'input_structure_file': {trajectory_structure_file.format},
+                'input_trajectory_file': {input_trajectory_file.format}
             },
             'outputs': {
-                'output_trajectory_file': { output_trajectory_file.format }
+                'output_trajectory_file': {output_trajectory_file.format}
             }
         }
         suitable = next(get_format_set_suitable_function(

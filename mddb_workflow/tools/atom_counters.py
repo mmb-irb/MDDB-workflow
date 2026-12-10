@@ -24,6 +24,7 @@ PYTRAJ_XTC_ATOM_MISMATCH_ERROR = r'Error: # atoms in XTC file \(([0-9]*)\) does 
 GROMACS_ATOM_MISMATCH_ERROR = r'is larger than the number of atoms in the\ntrajectory file \(([0-9]*)\). There is a mismatch in the contents'
 GROMACS_ATOM_COUNT_CHECK = r'# Atoms  ([0-9]*)'
 
+
 def get_topology_atoms(topology_file: 'File') -> Optional[int]:
     """Get the atoms count from a topology alone."""
     # To do so rely on different tools depending on the topology format
@@ -64,10 +65,12 @@ def get_topology_atoms(topology_file: 'File') -> Optional[int]:
         # If we do not know the error then raise it as is
         raise error
 
+
 def get_topology_atoms_pytraj(topology_file: 'File') -> int:
     """Get the atoms count from a topology alone using PyTraj"""
     topology = pyt.load_topology(topology_file.path)
     return topology.n_atoms
+
 
 def get_trajectory_atoms(trajectory_file: 'File') -> int:
     """Get the atoms count from a trajectory alone"""
@@ -79,6 +82,7 @@ def get_trajectory_atoms(trajectory_file: 'File') -> int:
     # Note that MDAnalysis could also handle Gromacs trajectories actually
     universe = mda.Universe(trajectory_file.path)
     return universe.trajectory.n_atoms
+
 
 def get_topology_and_trajectory_atoms_pytraj(topology_file: 'File', trajectory_file: 'File') -> tuple[int, int]:
     """Get the atoms count from topology and trajectory together using pytraj.

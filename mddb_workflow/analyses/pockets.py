@@ -46,18 +46,18 @@ KNOWN_MDPOCKET_ERRORS = set([
     'Error in creating clustering tree, return NULL pointer...breaking up'
 ])
 
-def pockets (
-    structure : 'Structure',
-    trajectory_file : 'File',
-    output_directory : str,
-    pbc_selection : 'Selection',
-    snapshots : int,
-    frames_limit : int = 100,
+
+def pockets(
+    structure: 'Structure',
+    trajectory_file: 'File',
+    output_directory: str,
+    pbc_selection: 'Selection',
+    snapshots: int,
+    frames_limit: int = 100,
     # Get only the 10 first pockets since the analysis is quite slow by now
     # DANI: Cuando hagamos threading y no haya limite de tamaño para cargar en mongo podremos hacer más pockets
-    maximum_pockets_number : int = 10):
+    maximum_pockets_number: int = 10):
     """Perform the pockets analysis."""
-
     # DANI: De momento, no se hacen pockets para simulaciones con residuos en PBC (e.g. membrana)
     # DANI: Esto es debido a que los átomos donde NO queremos que encuentre pockets no se pueden descartar
     # DANI: Descartarlos significa quitarlos, pero si los quitamos entonces podemos encontrar pockets donde están estos átomos
@@ -159,10 +159,10 @@ def pockets (
         for line in file:
             search = re.search(dimensions_pattern, line)
             if search != None:
-                dimensions = (int(search.group(1)),int(search.group(2)),int(search.group(3)))
+                dimensions = (int(search.group(1)), int(search.group(2)), int(search.group(3)))
             search = re.search(origin_pattern, line)
             if search != None:
-                origin = (float(search.group(1)),float(search.group(2)),float(search.group(3)))
+                origin = (float(search.group(1)), float(search.group(2)), float(search.group(3)))
             if origin and dimensions:
                 break
         if not dimensions:
@@ -207,55 +207,55 @@ def pockets (
     # Set a function to get the value of a given 'x, y, z' grid point
     # Grid points are disposed first in 'z' order, then 'y', and finally 'x'
     xl, yl, zl = dimensions
-    def get_index (x : int, y : int, z : int) -> int:
+    def get_index(x: int, y: int, z: int) -> int:
         index = x*yl*zl + y*zl + z
         return index
 
     # Get the coordinates of the colliding points
     # Set the x, y and z index limit (i.e. the limit - 1)
     xil, yil, zil = (xl-1, yl-1, zl-1)
-    def get_colliding_points (point : tuple) -> list:
+    def get_colliding_points(point: tuple) -> list:
         x, y, z = point[0], point[1], point[2]
         colliding_points = [
             (x-1, y-1, z-1),
-            (x-1, y-1, z  ),
+            (x-1, y-1, z),
             (x-1, y-1, z+1),
-            (x-1, y  , z-1),
-            (x-1, y  , z  ),
-            (x-1, y  , z+1),
+            (x-1, y, z-1),
+            (x-1, y, z),
+            (x-1, y, z+1),
             (x-1, y+1, z-1),
-            (x-1, y+1, z  ),
+            (x-1, y+1, z),
             (x-1, y+1, z+1),
-            (x  , y-1, z-1),
-            (x  , y-1, z  ),
-            (x  , y-1, z+1),
-            (x  , y  , z-1),
-            (x  , y  , z+1),
-            (x  , y+1, z-1),
-            (x  , y+1, z  ),
-            (x  , y+1, z+1),
+            (x, y-1, z-1),
+            (x, y-1, z),
+            (x, y-1, z+1),
+            (x, y, z-1),
+            (x, y, z+1),
+            (x, y+1, z-1),
+            (x, y+1, z),
+            (x, y+1, z+1),
             (x+1, y-1, z-1),
-            (x+1, y-1, z  ),
+            (x+1, y-1, z),
             (x+1, y-1, z+1),
-            (x+1, y  , z-1),
-            (x+1, y  , z  ),
-            (x+1, y  , z+1),
+            (x+1, y, z-1),
+            (x+1, y, z),
+            (x+1, y, z+1),
             (x+1, y+1, z-1),
-            (x+1, y+1, z  ),
+            (x+1, y+1, z),
             (x+1, y+1, z+1),
         ]
         if x <= 0:
-            colliding_points = [ point for point in colliding_points if point[0] != x-1 ]
+            colliding_points = [point for point in colliding_points if point[0] != x-1]
         if x >= xil:
-            colliding_points = [ point for point in colliding_points if point[0] != x+1 ]
+            colliding_points = [point for point in colliding_points if point[0] != x+1]
         if y <= 0:
-            colliding_points = [ point for point in colliding_points if point[1] != y-1 ]
+            colliding_points = [point for point in colliding_points if point[1] != y-1]
         if y >= yil:
-            colliding_points = [ point for point in colliding_points if point[1] != y+1 ]
+            colliding_points = [point for point in colliding_points if point[1] != y+1]
         if z <= 0:
-            colliding_points = [ point for point in colliding_points if point[2] != z-1 ]
+            colliding_points = [point for point in colliding_points if point[2] != z-1]
         if z >= zil:
-            colliding_points = [ point for point in colliding_points if point[2] != z+1 ]
+            colliding_points = [point for point in colliding_points if point[2] != z+1]
         return colliding_points
 
     # Set a cuttoff value to consider a point valid
@@ -275,12 +275,12 @@ def pockets (
     # Grid points are 1 Ångstrom wide and a water molecule has a diameter of 2.75 Ångstroms aprox
     # So, pocket points must be connected by a net of points at least 3 points wide in all dimensions (x,y,z)
     # Tag all points with the same pocket number
-    def set_pocket (start_point : tuple, pocket_number : int):
+    def set_pocket(start_point: tuple, pocket_number: int):
         # Tag the start point itself, since only colliding points are tagged below
-        pocket_indices = { get_index(*start_point) }
+        pocket_indices = {get_index(*start_point)}
         points = [start_point]
         # Keep also a set of the points for fast membership checks
-        visited_points = { start_point }
+        visited_points = {start_point}
         for point in points:
             # Get current point colliders
             colliding_points = get_colliding_points(point)
@@ -301,7 +301,7 @@ def pockets (
             if len(pocket_points) < 26:
                 continue
             # Filter points which are not in the pockets list already
-            new_points = [ point for point in pocket_points if point not in visited_points ]
+            new_points = [point for point in pocket_points if point not in visited_points]
             # Update the points list
             points += new_points
             visited_points.update(new_points)
@@ -309,7 +309,7 @@ def pockets (
         expanded_points.update(visited_points)
 
     # Find out if a point is surrounded by all pocket points so it could be considered a pocket alone
-    def is_pocket_base (start_point : tuple) -> bool:
+    def is_pocket_base(start_point: tuple) -> bool:
         # Get current point colliders
         colliding_points = get_colliding_points(start_point)
         # Points in the grid border have less colliding points and they can not be a pocket base
@@ -329,13 +329,13 @@ def pockets (
     for x in range(xl):
         for y in range(yl):
             for z in range(zl):
-                index = get_index(x,y,z)
+                index = get_index(x, y, z)
                 # If it is not a pocket then pass
                 value = grid_values[index]
                 if value < cuttoff:
                     continue
                 # If it is a pocket but it has been already expanded by another pocket then pass
-                point = (x,y,z)
+                point = (x, y, z)
                 if point in expanded_points:
                     continue
                 # If it is not wide enought to start a pocket then pass
@@ -361,7 +361,7 @@ def pockets (
 
     # First of all, get all header lines from the original grid file
     # We need them to write grid files further
-    with open(grid_filename,'r') as file:
+    with open(grid_filename, 'r') as file:
         header_lines = []
         header_pattern = "^[a-z]"
         for line in file:
@@ -399,9 +399,9 @@ def pockets (
             print(f' Analyzing pocket {p}/{pockets_number}', end='\r')
 
             # Create the new grid for this pocket, where all values from other pockets are set to 0
-            new_grid_values = [str(value).ljust(5,'0') if v in pocket_indices else '0.000' for v, value in enumerate(grid_values)]
+            new_grid_values = [str(value).ljust(5, '0') if v in pocket_indices else '0.000' for v, value in enumerate(grid_values)]
             new_grid_filename = output_directory_name + '/' + pocket_name + '.dx'
-            with open(new_grid_filename,'w') as file:
+            with open(new_grid_filename, 'w') as file:
                 # Write the header lines
                 for line in header_lines:
                     file.write(line)
@@ -421,19 +421,19 @@ def pockets (
                         count = 0
 
             # Set a function to get the 'x, y, z' coordinates of a given grid point index
-            def get_coordinates (index : int) -> tuple:
+            def get_coordinates(index: int) -> tuple:
                 x, rem = divmod(index, yl*zl)
                 y, z = divmod(rem, zl)
-                return (x,y,z)
+                return (x, y, z)
 
             # Convert the grid coordinates to pdb
             new_pdb_lines = []
             lines_count = 0
             new_pdb_filename = f'{output_pocket_structure_prefix}{str(p).zfill(2)}.pdb'
             for j in sorted(pocket_indices):
-                x,y,z = get_coordinates(j)
+                x, y, z = get_coordinates(j)
                 lines_count += 1
-                atom_num = str(lines_count).rjust(6,' ')
+                atom_num = str(lines_count).rjust(6, ' ')
                 x_coordinates = str(round((origin[0] + x) * 1000) / 1000).rjust(8, ' ')
                 y_coordinates = str(round((origin[1] + y) * 1000) / 1000).rjust(8, ' ')
                 z_coordinates = str(round((origin[2] + z) * 1000) / 1000).rjust(8, ' ')
@@ -441,7 +441,7 @@ def pockets (
                 new_pdb_lines.append(line)
 
             # Write the pdb file
-            with open(new_pdb_filename,'w') as file:
+            with open(new_pdb_filename, 'w') as file:
                 for line in new_pdb_lines:
                     file.write(line)
 
@@ -475,7 +475,7 @@ def pockets (
         # Mine data from the mdpocket 'descriptors' output file
         descriptors_data = {}
         mdpocket_descriptors_filename = pocket_output + '_descriptors.txt'
-        with open(mdpocket_descriptors_filename,'r') as file:
+        with open(mdpocket_descriptors_filename, 'r') as file:
             # The '[:-1]' is to remove the break line at the end of each line
             entries = re.split("[ ]+", next(file)[:-1])
             for entry in entries:
@@ -515,7 +515,7 @@ def pockets (
         # For this reason, we mine only atoms in the first frame
         atoms = []
         atoms_filename = pocket_output + '_mdpocket_atoms.pdb'
-        with open(atoms_filename,'r') as file:
+        with open(atoms_filename, 'r') as file:
             for line in file:
                 line_data = re.split("[ ]+", line[:-1])
                 if line_data[0] == 'MODEL':
@@ -550,4 +550,4 @@ def pockets (
     start = 0
 
     # Export the analysis in json format
-    save_json({ 'data': output_analysis, 'start': start, 'step': step, 'version': POCKETS_ANALYSIS_VERSION }, output_analysis_filepath)
+    save_json({'data': output_analysis, 'start': start, 'step': step, 'version': POCKETS_ANALYSIS_VERSION}, output_analysis_filepath)

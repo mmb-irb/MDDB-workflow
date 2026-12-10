@@ -141,6 +141,7 @@ def get_pdb_reference(
     pdb_data['version'] = PDB_REFERENCE_VERSION
     return pdb_data
 
+
 # Set service URLs to be requested
 pdb_data_services = {
     'IRB': 'https://mmb.irbbarcelona.org',
@@ -196,6 +197,7 @@ def DEPRECATED_download_pdb_data(pdb_id: str, service='IRB') -> dict | None:
     # Return the response
     print(f'Successfully requested {request_url}')
     return parsed_response
+
 
 # Set a residual output filepath
 RESIDUAL_AREA_FILENAME = '.residual_area.xvg'

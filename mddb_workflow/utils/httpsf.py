@@ -24,9 +24,10 @@ not_implememnted_fuse_functions = ['fgetattr', 'readlink', 'opendir', 'readdir',
     'getxattr', 'listxattr', 'removexattr', 'ioctl', 'poll', 'create', 'openat', 'write_buf', 'read_buf',
     'flock', 'fallocate', 'copy_file_range', 'lseek']
 
+
 # FUSE implementation for a single file
 class FileHandler(Operations):
-    def __init__ (self, url : str):
+    def __init__(self, url: str):
         print("Initializing API Virtual File System...")
         self.url = url
         self._response = None
@@ -34,8 +35,8 @@ class FileHandler(Operations):
         # Most commands will return a clueless 'function not implemented' error when trying to access any of these functions
         # This prevents the error and intead tells the user which function is being called and not yet implemented
         # This double function is to avoid overwritting the same function every time
-        def create_whistleblower (name : str):
-            def whistleblower (*args):
+        def create_whistleblower(name: str):
+            def whistleblower(*args):
                 raise RuntimeError('FUSE function not implemented: ' + name)
             return whistleblower
         for function_name in not_implememnted_fuse_functions:
@@ -43,7 +44,7 @@ class FileHandler(Operations):
                 continue
             setattr(self, function_name, create_whistleblower(function_name))
 
-    def __call__ (self, function_name : str, *args, **kwargs):
+    def __call__(self, function_name: str, *args, **kwargs):
         function = getattr(self, function_name)
         return function(*args)
 
@@ -65,7 +66,7 @@ class FileHandler(Operations):
 
     # This must be implemented, although there is a default function
     # FUSE relies in this function a lot and not implementing it properly leads to silent errors
-    def getattr (self, path, fh=None):
+    def getattr(self, path, fh=None):
         # Get the stat of current directory to get time and id values
         dot_st = os.lstat('.')
         # Example regular file:
@@ -95,7 +96,7 @@ class FileHandler(Operations):
     # ============
 
     # Open the URL request
-    def open (self, path : str, flags) -> int:
+    def open(self, path: str, flags) -> int:
         # Lazy load content if not already fetched
         if self._response is None:
             self._fetch_file_content()
@@ -108,13 +109,13 @@ class FileHandler(Operations):
     # Also length has a maximum value: 131072, experimentally observed
     # When the maximum value is not enought to cover the length the read function is called several times
     # Each time with different offset value
-    def read (self, path : str, length : int, offset : int, fh : int) -> str:
+    def read(self, path: str, length: int, offset: int, fh: int) -> str:
         if self._response is None:
             self._fetch_file_content()
         return self._response.content[offset:offset + length]
 
     # Close the URL request
-    def destroy (self, path : str):
+    def destroy(self, path: str):
         if self._response:
             self._response.close()
 
@@ -126,8 +127,9 @@ class FileHandler(Operations):
     # Note the FUSE will complain for several functions to be not implemented when trying to write in the file
     # User should never try to write this file so these cases are not handled
 
+
 # Mount a fake file which returns an url content when read
-def mount (url : str, mountpoint : str):
+def mount(url: str, mountpoint: str):
     # Create a fake file to be opened in case it does not exists yet
     handler = FileHandler(url)
     # Create the mount point in case it does not exist yet
@@ -135,6 +137,7 @@ def mount (url : str, mountpoint : str):
         open(mountpoint, 'w').close()
     # Mount the handler in the mount point
     FUSE(handler, mountpoint, nothreads=True, foreground=True)
+
 
 if __name__ == '__main__':
     # Example usage

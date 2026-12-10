@@ -21,7 +21,7 @@ PROTEIN_HEAVY_ATOMS = {
     'A': 5, 'R': 11, 'N': 8, 'D': 8, 'C': 6, 'Q': 9, 'E': 9, 'G': 4, 'H': 10, 'I': 8,
     'L': 8, 'K': 9, 'M': 8, 'F': 11, 'P': 7, 'S': 6, 'T': 7, 'W': 14, 'Y': 12, 'V': 7,
 }
-NUCLEIC_HEAVY_ATOMS = { 'A': 21, 'C': 19, 'G': 22, 'T': 20, 'U': 20 }
+NUCLEIC_HEAVY_ATOMS = {'A': 21, 'C': 19, 'G': 22, 'T': 20, 'U': 20}
 
 # Atom names which every atomistic residue has
 PROTEIN_MAIN_ATOM_NAMES = [{'N', 'CA', 'C'}]
@@ -112,10 +112,10 @@ def vote_by_topology_bonds(residues: list['Residue'], coordinates: np.ndarray, t
     """Measure the length of the topology bonds along frames."""
     if not topology_bonds: return None
     atom_indices = set(atom_index for residue in residues for atom_index in residue.atom_indices)
-    bonds = [ (atom_index, bonded_index) for atom_index in atom_indices
+    bonds = [(atom_index, bonded_index) for atom_index in atom_indices
         if topology_bonds[atom_index] != MISSING_BONDS
         for bonded_index in topology_bonds[atom_index]
-        if atom_index < bonded_index and bonded_index in atom_indices ]
+        if atom_index < bonded_index and bonded_index in atom_indices]
     if not bonds: return None
     bonds = np.array(bonds)
     lengths = np.linalg.norm(coordinates[:, bonds[:, 0]] - coordinates[:, bonds[:, 1]], axis=2)
@@ -127,10 +127,10 @@ def vote_by_closest_atoms(residues: list['Residue'], coordinates: np.ndarray) ->
     Single atom residues are skipped unless they are part of a chain (e.g. one bead per nucleotide).
     Otherwise the closest atom of an ion would be another ion far away.
     """
-    if not is_polymer(residues): residues = [ residue for residue in residues if residue.atom_count > 1 ]
-    atom_indices = [ atom_index for residue in residues for atom_index in residue.atom_indices ]
+    if not is_polymer(residues): residues = [residue for residue in residues if residue.atom_count > 1]
+    atom_indices = [atom_index for residue in residues for atom_index in residue.atom_indices]
     if len(atom_indices) < 2: return None
-    distances = [ cKDTree(frame[atom_indices]).query(frame[atom_indices], k=2)[0][:, 1] for frame in coordinates ]
+    distances = [cKDTree(frame[atom_indices]).query(frame[atom_indices], k=2)[0][:, 1] for frame in coordinates]
     return CG if np.median(np.median(distances, axis=0)) > CG_BOND_LENGTH else AA
 
 
@@ -177,7 +177,7 @@ def guess_cg_selection(
             vote_by_atom_count(residues),
             vote_by_atom_names(residues),
         ]
-        valid_votes = [ vote for vote in votes if vote ]
+        valid_votes = [vote for vote in votes if vote]
         if not valid_votes:
             undecided_groups[group_name] = residues
             continue
@@ -208,9 +208,9 @@ def guess_cg_selection(
                 reason = 'single atom residue in a hybrid system'
             if verbose: print(f'  {group_name}: {decisions[group_name]} ({reason})')
     # Join all coarse grain atoms in a single selection
-    atom_indices = [ atom_index
+    atom_indices = [atom_index
         for group_name, residues in groups.items() if decisions[group_name] == CG
-        for residue in residues for atom_index in residue.atom_indices ]
+        for residue in residues for atom_index in residue.atom_indices]
     return Selection(sorted(atom_indices))
 
 
@@ -227,18 +227,18 @@ def vote_ua_by_hydrogens(atoms: list['Atom'], coordinates: np.ndarray) -> Option
     Carbons bonded to 1 or 2 heavy atoms should always have hydrogens in atomistic force fields.
     Note that other carbons may have no hydrogens (e.g. C=O carbons) so they are not checked.
     """
-    elements = [ atom.element or atom.guess_element() for atom in atoms ]
-    carbon_indices = [ atom.index for atom, element in zip(atoms, elements) if element == 'C' ]
+    elements = [atom.element or atom.guess_element() for atom in atoms]
+    carbon_indices = [atom.index for atom, element in zip(atoms, elements) if element == 'C']
     if not carbon_indices: return None
-    heavy_indices = [ atom.index for atom, element in zip(atoms, elements) if element != 'H' ]
-    hydrogen_indices = [ atom.index for atom, element in zip(atoms, elements) if element == 'H' ]
+    heavy_indices = [atom.index for atom, element in zip(atoms, elements) if element != 'H']
+    hydrogen_indices = [atom.index for atom, element in zip(atoms, elements) if element == 'H']
     # Count the bonded heavy atoms of every carbon along frames (the carbon itself is also counted so we subtract it)
-    heavy_counts = [ [ len(neighbours) - 1 for neighbours in cKDTree(frame[heavy_indices]).query_ball_point(frame[carbon_indices], r=UA_BOND_LENGTH) ]
-        for frame in coordinates ]
+    heavy_counts = [[len(neighbours) - 1 for neighbours in cKDTree(frame[heavy_indices]).query_ball_point(frame[carbon_indices], r=UA_BOND_LENGTH)]
+        for frame in coordinates]
     must_have_hydrogens = np.median(heavy_counts, axis=0) <= 2
     if not np.any(must_have_hydrogens): return None
     if not hydrogen_indices: return True
-    hydrogen_distances = [ cKDTree(frame[hydrogen_indices]).query(frame[carbon_indices])[0] for frame in coordinates ]
+    hydrogen_distances = [cKDTree(frame[hydrogen_indices]).query(frame[carbon_indices])[0] for frame in coordinates]
     have_hydrogens = np.median(hydrogen_distances, axis=0) < UA_HYDROGEN_BOND_LENGTH
     return np.mean(have_hydrogens[must_have_hydrogens]) < UA_HYDROGENS_RATIO
 
@@ -259,11 +259,11 @@ def guess_ua_selection(
     cg_atom_indices = set(cg_selection.atom_indices)
     atom_indices = []
     for group_name, residues in get_residue_groups(structure).items():
-        atoms = [ atom for residue in residues for atom in residue.atoms ]
+        atoms = [atom for residue in residues for atom in residue.atoms]
         if any(atom.index in cg_atom_indices for atom in atoms): continue
         is_united_atom = vote_ua_by_hydrogens(atoms, coordinates)
         if is_united_atom is None: continue
         # Do not log protein and nucleic groups, since there is one per chain and they are too many
         if verbose and not is_polymer(residues): print(f'  {group_name}: {"UA" if is_united_atom else "AA"}')
-        if is_united_atom: atom_indices += [ atom.index for atom in atoms ]
+        if is_united_atom: atom_indices += [atom.index for atom in atoms]
     return Selection(sorted(atom_indices))

@@ -30,10 +30,10 @@ ESCAPE_MARGIN = 1.0
 
 
 def find_frame_escaped_fragments(
-    reference_center : np.ndarray,
-    fragment_centers : np.ndarray,
-    box_vectors : np.ndarray,
-    margin : float,
+    reference_center: np.ndarray,
+    fragment_centers: np.ndarray,
+    box_vectors: np.ndarray,
+    margin: float,
 ) -> list[tuple[int, float, float]]:
     """Find fragments whose center is considerably closer to a periodic image of the reference than to the reference itself.
 
@@ -48,13 +48,13 @@ def find_frame_escaped_fragments(
     # The distance to a reference image shifted by s is the norm of delta - s
     image_distances = np.linalg.norm(deltas[:, np.newaxis, :] - shifts[np.newaxis, :, :], axis=2).min(axis=1)
     escaped_indices = np.where(own_distances - image_distances > margin)[0]
-    return [ (int(index), own_distances[index], image_distances[index]) for index in escaped_indices ]
+    return [(int(index), own_distances[index], image_distances[index]) for index in escaped_indices]
 
 
 def find_frame_cross_contacts(
-    positions : np.ndarray,
-    box_vectors : np.ndarray,
-    cutoff : float,
+    positions: np.ndarray,
+    box_vectors: np.ndarray,
+    cutoff: float,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Find contacts across periodic boundaries in a frame, for any (orthogonal or triclinic) box.
 
@@ -121,6 +121,7 @@ def find_frame_cross_contacts(
     first_index = np.sort(first_index)
     return pairs[first_index], pbc_distances[first_index], cell_shifts[first_index]
 
+
 # This function has been validated agains different simulations
 # Any project using -smp -> no box
 # A01GX -> boxed but not centered
@@ -128,22 +129,22 @@ def find_frame_cross_contacts(
 # A01GY -> boxed and centered, non orthogonal, has no contacts
 # MCV1900439 -> boxed and centered, has contacts
 def check_cross_periodic_contacts(
-    input_structure_filename : str,
-    input_trajectory_filename : str,
-    view_script_filename : str,
-    structure : 'Structure',
-    pbc_selection : 'Selection',
-    input_pbc_selection : Optional[str],
-    update_pbc_selection : Callable,
-    chains_changed : bool,
-    mercy : list[str],
+    input_structure_filename: str,
+    input_trajectory_filename: str,
+    view_script_filename: str,
+    structure: 'Structure',
+    pbc_selection: 'Selection',
+    input_pbc_selection: Optional[str],
+    update_pbc_selection: Callable,
+    chains_changed: bool,
+    mercy: list[str],
     trust: list[str],
-    register : 'Register',
-    check_selection : str,
-    distance_cutoff : float,
-    snapshots : int,
-    simulation_box : Optional[tuple | str] = None,
-    ignore_box : bool = False,
+    register: 'Register',
+    check_selection: str,
+    distance_cutoff: float,
+    snapshots: int,
+    simulation_box: Optional[tuple | str] = None,
+    ignore_box: bool = False,
 ) -> Optional[bool]:
     """Check if non-PBC atoms contact each other across periodic boundaries.
 
@@ -158,7 +159,6 @@ def check_cross_periodic_contacts(
     No dynamic scaling is needed: the comparison d_PBC < cutoff ≤ d_direct
     adapts naturally to the box geometry.
     """
-
     # If it is to be skipped
     if CROSS_PBC_FLAG in trust:
         return True
@@ -203,15 +203,15 @@ def check_cross_periodic_contacts(
     # The geometric center of every fragment is compared against the geometric center of all non-PBC atoms
     # If bonds are missing then we can not find fragments so we use chains instead
     if structure.is_missing_any_bonds():
-        fragments = [ chain.get_selection() & non_pbc_selection for chain in structure.chains ]
-        fragments = [ fragment for fragment in fragments if fragment ]
+        fragments = [chain.get_selection() & non_pbc_selection for chain in structure.chains]
+        fragments = [fragment for fragment in fragments if fragment]
     else:
         # Use every covalent bond: coherent fragments would split glycans from their protein
         fragments = list(structure.find_fragments(non_pbc_selection, coherent=False))
-    fragments_atom_indices = [ np.array(fragment.atom_indices) for fragment in fragments ]
+    fragments_atom_indices = [np.array(fragment.atom_indices) for fragment in fragments]
     # Frames where every fragment escaped, and the distances in the first escaped frame
-    escape_frames = [ [] for _ in fragments ]
-    first_escape_distances = [ None for _ in fragments ]
+    escape_frames = [[] for _ in fragments]
+    first_escape_distances = [None for _ in fragments]
 
     violation_frames = []
     # Frame with the largest number of atoms in cross-PBC contact, to be reported as example
@@ -236,7 +236,7 @@ def check_cross_periodic_contacts(
         all_positions = frame_positions.astype(np.float64)
         positions = all_positions[non_pbc_indices]  # (n_nonpbc, 3) nm
         # Check if any fragment is closer to a periodic image of the non-PBC center than to the center itself
-        fragment_centers = np.array([ all_positions[atom_indices].mean(axis=0) for atom_indices in fragments_atom_indices ])
+        fragment_centers = np.array([all_positions[atom_indices].mean(axis=0) for atom_indices in fragments_atom_indices])
         escaped = find_frame_escaped_fragments(positions.mean(axis=0), fragment_centers, box_vectors, ESCAPE_MARGIN)
         for fragment_index, own_distance, image_distance in escaped:
             escape_frames[fragment_index].append(frame_idx)
@@ -255,7 +255,7 @@ def check_cross_periodic_contacts(
             example_box_vectors = box_vectors
 
     # Report any problem
-    escaped_fragment_indices = [ index for index, frames in enumerate(escape_frames) if frames ]
+    escaped_fragment_indices = [index for index, frames in enumerate(escape_frames) if frames]
     if not violation_frames and not escaped_fragment_indices:
         print(' Test passed: no cross-PBC contacts detected')
         register.update_test(CROSS_PBC_FLAG, True)
@@ -278,7 +278,7 @@ def check_cross_periodic_contacts(
         # If the PBC selection is automatic then add the escaped fragments to the PBC selection of this MD
         is_automatic, additional_selection_string = parse_automatic_selection(input_pbc_selection)
         if is_automatic:
-            escaped_fragments = [ fragments[fragment_index] for fragment_index in escaped_fragment_indices ]
+            escaped_fragments = [fragments[fragment_index] for fragment_index in escaped_fragment_indices]
             escaped_selection_string = get_fragments_selection_string(structure, escaped_fragments, chains_changed)
             if additional_selection_string:
                 new_pbc_selection = f'{AUTOMATIC_FLAG} + ({additional_selection_string}) or {escaped_selection_string}'
@@ -316,7 +316,7 @@ def check_cross_periodic_contacts(
         descriptions.append(description)
         # Atoms in contact in the example frame
         structure_pairs = non_pbc_indices[example_pairs]
-        contact_selection = Selection([ int(index) for index in np.unique(structure_pairs) ])
+        contact_selection = Selection([int(index) for index in np.unique(structure_pairs)])
         # A pair in contact through a cell shift is also in contact through the opposite shift with its atoms swapped
         # Flip shifts so their first non-zero value is positive and opposite shifts are the same
         flipped = example_cell_shifts[np.arange(len(example_cell_shifts)), np.argmax(example_cell_shifts != 0, axis=1)] < 0
@@ -327,8 +327,8 @@ def check_cross_periodic_contacts(
         # Pairs are sorted by distance, so the closest pair is the first one
         cell_shift = cell_shifts[0]
         shift_pairs = structure_pairs[np.all(cell_shifts == cell_shift, axis=1)]
-        selection_a = Selection([ int(index) for index in np.unique(shift_pairs[:, 0]) ])
-        selection_b = Selection([ int(index) for index in np.unique(shift_pairs[:, 1]) ])
+        selection_a = Selection([int(index) for index in np.unique(shift_pairs[:, 0])])
+        selection_b = Selection([int(index) for index in np.unique(shift_pairs[:, 1])])
         # Atoms in selection b moved by the shift (in box vectors) are in contact with atoms in selection a
         data['frame'] = example_frame
         data['selection_a'] = format_selection(structure, selection_a)
@@ -337,7 +337,7 @@ def check_cross_periodic_contacts(
         # Write a VMD script for the user to see the contacts
         # This is not part of the warning since it is only useful for the workflow user
         write_view_script(view_script_filename, input_structure_filename, input_trajectory_filename,
-            example_frame, example_box_vectors, contact_selection, [ (cell_shift, selection_b) ])
+            example_frame, example_box_vectors, contact_selection, [(cell_shift, selection_b)])
     message = '. '.join(titles)
     description = '\n'.join(descriptions)
     view_hint = f'To see the atoms in contact run:\n  cd {dirname(abspath(view_script_filename))} && vmd -e {basename(view_script_filename)}' if violation_frames else ''
@@ -350,13 +350,13 @@ def check_cross_periodic_contacts(
 
 
 def write_view_script(
-    script_filename : str,
-    structure_filename : str,
-    trajectory_filename : str,
-    frame : int,
-    box_vectors : np.ndarray,
-    contact_selection : 'Selection',
-    images : list[tuple[np.ndarray, 'Selection']],
+    script_filename: str,
+    structure_filename: str,
+    trajectory_filename: str,
+    frame: int,
+    box_vectors: np.ndarray,
+    contact_selection: 'Selection',
+    images: list[tuple[np.ndarray, 'Selection']],
 ):
     """Write a VMD script to see the atoms in cross-PBC contact in a frame.
 
@@ -371,7 +371,7 @@ def write_view_script(
         'animate delete all',
         f'mol addfile {{{relpath(trajectory_filename, dirname(abspath(script_filename)))}}} type xtc first {frame} last {frame} waitfor all',
     ]
-    commands = [ f'# Cross-PBC contacts in frame {frame}', *load_commands, 'set main [molinfo top]' ]
+    commands = [f'# Cross-PBC contacts in frame {frame}', *load_commands, 'set main [molinfo top]']
     # Box vectors in Angstroms
     box_vectors = box_vectors * 10
     commands.append('draw color blue')
@@ -422,21 +422,21 @@ def write_view_script(
         script_file.write('\n'.join(commands) + '\n')
 
 
-def to_tcl_vector(vector : np.ndarray) -> str:
+def to_tcl_vector(vector: np.ndarray) -> str:
     """Format a vector as a Tcl list, rounded to thousandths."""
     return '{' + ' '.join(f'{value:.3f}' for value in vector) + '}'
 
 
-def remove_view_script(script_filename : str):
+def remove_view_script(script_filename: str):
     """Remove the VMD script from a previous run, if any."""
     script_file = File(script_filename)
     if script_file.exists: script_file.remove()
 
 
 def get_fragments_selection_string(
-    structure : 'Structure',
-    fragments : list['Selection'],
-    chains_changed : bool,
+    structure: 'Structure',
+    fragments: list['Selection'],
+    chains_changed: bool,
 ) -> str:
     """Write a VMD selection string for some fragments, as readable as possible.
 
@@ -478,7 +478,7 @@ def get_fragments_selection_string(
     return selection_string
 
 
-def name_fragment(structure : 'Structure', fragment : 'Selection') -> str:
+def name_fragment(structure: 'Structure', fragment: 'Selection') -> str:
     """Name a fragment by its residue if it has only one, or by its chains otherwise."""
     residue_indices = structure.get_selection_residue_indices(fragment)
     if len(residue_indices) == 1: return structure.residues[residue_indices[0]].label

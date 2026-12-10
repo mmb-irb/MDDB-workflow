@@ -13,68 +13,68 @@ from mddb_workflow.utils.type_hints import *
 DYNAMIC_TEMPERATURE_FLAG = 'dyn'
 
 # Input fields + interaction type
-METADATA_INTERACTION_FIELDS = { "name", "agent_1", "agent_2", "selection_1", "selection_2", "type" }
+METADATA_INTERACTION_FIELDS = {"name", "agent_1", "agent_2", "selection_1", "selection_2", "type"}
 
 
-def prepare_project_metadata (
-    output_file : 'File',
-    structure : 'Structure',
-    cg_selection : 'Selection',
-    ua_selection : 'Selection',
-    residue_map : dict,
-    membrane_map : dict,
-    inchikey_map : dict,
-    lipid_references : dict,
-    protein_map : list[dict],
-    chain_contacts : dict,
-    protein_references_file : 'File',
-    pdb_references : list[dict],
-    input_protein_references : list[str] | dict,
-    input_forced_ligands : list[dict],
-    interactions : list[dict],
-    warnings : dict,
-    simulation_box : tuple[tuple],
+def prepare_project_metadata(
+    output_file: 'File',
+    structure: 'Structure',
+    cg_selection: 'Selection',
+    ua_selection: 'Selection',
+    residue_map: dict,
+    membrane_map: dict,
+    inchikey_map: dict,
+    lipid_references: dict,
+    protein_map: list[dict],
+    chain_contacts: dict,
+    protein_references_file: 'File',
+    pdb_references: list[dict],
+    input_protein_references: list[str] | dict,
+    input_forced_ligands: list[dict],
+    interactions: list[dict],
+    warnings: dict,
+    simulation_box: tuple[tuple],
     simulation_box_size: tuple,
     simulation_box_shape: str,
     # Set all inputs to be loaded as they are
-    input_force_fields : list[str],
-    input_collections : list[str],
-    input_chain_names : list[str],
-    input_type : str,
-    input_framestep : float,
-    input_name : str,
-    input_description : str,
-    input_authors : list[str],
-    input_groups : list[str],
-    input_contact : str,
-    input_program : str,
-    input_version : str,
-    input_method : str,
-    input_license : str,
-    input_linkcense : str,
-    input_citation : str,
-    input_thanks : str,
-    input_links : list[dict],
-    input_timestep : float,
-    input_temperature : float,
-    input_min_temperature : float,
-    input_max_temperature : float,
-    input_ensemble : str,
-    input_water : str,
-    input_pbc_selection : str,
-    input_cg_selection : str,
-    input_ua_selection : str,
-    input_qm_selection : str,
+    input_force_fields: list[str],
+    input_collections: list[str],
+    input_chain_names: list[str],
+    input_type: str,
+    input_framestep: float,
+    input_name: str,
+    input_description: str,
+    input_authors: list[str],
+    input_groups: list[str],
+    input_contact: str,
+    input_program: str,
+    input_version: str,
+    input_method: str,
+    input_license: str,
+    input_linkcense: str,
+    input_citation: str,
+    input_thanks: str,
+    input_links: list[dict],
+    input_timestep: float,
+    input_temperature: float,
+    input_min_temperature: float,
+    input_max_temperature: float,
+    input_ensemble: str,
+    input_water: str,
+    input_pbc_selection: str,
+    input_cg_selection: str,
+    input_ua_selection: str,
+    input_qm_selection: str,
     input_forced_class_selections: dict[str, str],
-    input_customs : list[dict],
-    input_orientation : list[float],
-    input_metadditions : dict,
+    input_customs: list[dict],
+    input_orientation: list[float],
+    input_metadditions: dict,
     # Additional topic-specific inputs
-    input_cv19_unit : str,
-    input_cv19_startconf : str,
-    input_cv19_abs : bool,
-    input_cv19_nanobs : bool,
-    provenance : Optional[dict],
+    input_cv19_unit: str,
+    input_cv19_startconf: str,
+    input_cv19_abs: bool,
+    input_cv19_nanobs: bool,
+    provenance: Optional[dict],
     ):
     """Prepare a JSON file with all project metadata."""
     # Get the box data
@@ -110,7 +110,7 @@ def prepare_project_metadata (
 
     # Get ligand names if any
     forced_ligand_names = {
-        lig['name']: lig['forced_name'] for lig in mapped_ligand_references if lig.get('forced_name', False) }
+        lig['name']: lig['forced_name'] for lig in mapped_ligand_references if lig.get('forced_name', False)}
     if len(forced_ligand_names) == 0:
         forced_ligand_names = None
 
@@ -138,10 +138,10 @@ def prepare_project_metadata (
     # DANI: Esto es temporal y de momento solo busca ser un parámetro de facil query
     # DANI: Cuando esté más maduro también almacenaremos residuo afectado, como mínimo
     ptms = structure.find_ptms()
-    ptm_names = list(set([ ptm['name'] for ptm in ptms ]))
+    ptm_names = list(set([ptm['name'] for ptm in ptms]))
 
     # Check chainnames to actually exist in the structure
-    structure_chains = set([ chain.name for chain in structure.chains ])
+    structure_chains = set([chain.name for chain in structure.chains])
     chainnames = input_chain_names
     if chainnames:
         for chain in chainnames.keys():
@@ -151,10 +151,10 @@ def prepare_project_metadata (
     # Get a summary of atom/residue/chain names which are potential query targets
     # Sort values alphabetically so later the lists are identical or the loader will complain
     # LORE: These fields were topology queries but they were innefficient
-    unique_atom_names = sorted(list(set([ atom.name for atom in structure.atoms ])))
-    unique_atom_elements = sorted(list(set([ atom.element for atom in structure.atoms ])))
-    unique_residue_names = sorted(list(set([ residue.name for residue in structure.residues ])))
-    unique_chain_names = sorted(list(set([ chain.name for chain in structure.chains ])))
+    unique_atom_names = sorted(list(set([atom.name for atom in structure.atoms])))
+    unique_atom_elements = sorted(list(set([atom.element for atom in structure.atoms])))
+    unique_residue_names = sorted(list(set([residue.name for residue in structure.residues])))
+    unique_chain_names = sorted(list(set([chain.name for chain in structure.chains])))
 
     # Get the MD type
     md_type = input_type
@@ -164,20 +164,20 @@ def prepare_project_metadata (
     metadata_interactions = []
     if interactions is not None:
         for interaction in interactions:
-            metadata_interaction = { k: v for k, v in interaction.items() if k in METADATA_INTERACTION_FIELDS }
+            metadata_interaction = {k: v for k, v in interaction.items() if k in METADATA_INTERACTION_FIELDS}
             metadata_interactions.append(metadata_interaction)
 
     # Make sure the version is a string
     # Note that in some cases it may be a numeric value (e.g. 5.1)
     program_version = input_version
-    if type(program_version) in { float, int }:
+    if type(program_version) in {float, int}:
         program_version = str(program_version)
 
     # Get the reference PDB ids
     # Note that may differ from the input PDB ids since obsolete entries are replaced automatically
     final_pdb_ids = []
     if pdb_references:
-        final_pdb_ids = [ pdb_references['id'] for pdb_references in pdb_references ]
+        final_pdb_ids = [pdb_references['id'] for pdb_references in pdb_references]
 
     # Write the metadata file
     # Metadata keys must be in CAPS, as they are in the client
@@ -310,9 +310,10 @@ def prepare_project_metadata (
     # Write metadata to a file
     save_json(metadata, output_file.path)
 
+
 # Set which metadata fields may be specified for a specific MD thus overwritting project metadata
 # Note than not all fields are allawed since some fields make no sense if as long as replicas have the same system (e.g. uniprots)
-METADATA_FIELDS = set([ 'NAME', 'DESCRIPTION', 'AUTHORS', 'GROUPS', 'CONTACT', 'PROGRAM', 'VERSION',
+METADATA_FIELDS = set(['NAME', 'DESCRIPTION', 'AUTHORS', 'GROUPS', 'CONTACT', 'PROGRAM', 'VERSION',
     'TYPE', 'METHOD', 'LICENSE', 'LINKCENSE', 'CITATION', 'THANKS', 'LINKS', 'DOMAINS', 'FRAMESTEP', 'TIMESTEP',
     'TEMP', 'MINTEMP', 'MAXTEMP', 'ENSEMBLE', 'FF', 'WAT', 'BOXTYPE', 'BOXSIZEX', 'BOXSIZEY', 'BOXSIZEZ', 'INTERACTIONS', 'PBC_SELECTION',
     'CHAINNAMES', 'CUSTOMS', 'ORIENTATION', 'PTM', 'METADDITIONS', 'WARNINGS',
@@ -320,19 +321,19 @@ METADATA_FIELDS = set([ 'NAME', 'DESCRIPTION', 'AUTHORS', 'GROUPS', 'CONTACT', '
 ])
 
 
-def generate_md_metadata (
-    md_inputs : dict,
-    structure : 'Structure',
-    snapshots : int,
-    reference_frame : int,
-    global_rmsd : Optional[tuple[float, float, float]],
-    simulation_box : tuple[tuple],
-    simulation_box_size : tuple,
-    simulation_box_shape : str,
-    reference_simulation_box_data : tuple,
-    warnings : dict,
-    md_provenance : Optional[dict],
-    output_file : 'File'
+def generate_md_metadata(
+    md_inputs: dict,
+    structure: 'Structure',
+    snapshots: int,
+    reference_frame: int,
+    global_rmsd: Optional[tuple[float, float, float]],
+    simulation_box: tuple[tuple],
+    simulation_box_size: tuple,
+    simulation_box_shape: str,
+    reference_simulation_box_data: tuple,
+    warnings: dict,
+    md_provenance: Optional[dict],
+    output_file: 'File'
     ):
     """Produce the MD metadata file to be uploaded to the database."""
     # Mine name and directory from MD inputs
@@ -343,7 +344,7 @@ def generate_md_metadata (
     md_metadata = {
         'name': name,
         'frames': snapshots,
-        'atoms': len(structure.atoms), # Should be always the same but we better have explicit confirmation
+        'atoms': len(structure.atoms),  # Should be always the same but we better have explicit confirmation
         'refframe': reference_frame,
         'warnings': warnings,
     }
@@ -357,7 +358,7 @@ def generate_md_metadata (
         md_metadata['rmsd_max'] = rmsd_max
 
     # Get other MD inputs than the name and the directory
-    other_md_inputs = { k: v for k, v in md_inputs.items() }
+    other_md_inputs = {k: v for k, v in md_inputs.items()}
     # Remove name from MD inputs to not further overwrite project metadata
     if name:
         del other_md_inputs['name']
@@ -368,7 +369,7 @@ def generate_md_metadata (
     # The project metadata has the box of the reference replica
     # If this replica has a different box then write it here to replace the project box
     # Values read from the cache are lists while new values are tuples, so compare them as JSON
-    def is_different (value, reference_value) -> bool:
+    def is_different(value, reference_value) -> bool:
         return json.dumps(value) != json.dumps(reference_value)
     metadata = {}
     reference_box, reference_box_size, _, _, reference_box_shape = reference_simulation_box_data

@@ -22,11 +22,12 @@ mdtraj_supported_structure_formats = {
 }
 mdtraj_supported_trajectory_formats = {'dcd', 'xtc', 'trr', 'nc', 'h5', 'binpos', 'mdcrd', 'xyz', 'pdb'}
 
+
 # Use mdtraj 'mdconvert' command-line script (there is no python version for this tool apparently)
 # Multiple files may be selected with bash syntax
-def merge_and_convert_trajectories (
-    input_trajectory_filenames : list[str],
-    output_trajectory_filename : str
+def merge_and_convert_trajectories(
+    input_trajectory_filenames: list[str],
+    output_trajectory_filename: str
     ):
 
     # Run MDtraj
@@ -45,6 +46,7 @@ def merge_and_convert_trajectories (
         print(error_logs)
         raise ToolError('Something went wrong with MDTraj')
 
+
 # NEVER FORGET: mdconvert does not handle mdcrd format
 mdconvert_supported_formats = {'dcd', 'xtc', 'trr', 'nc', 'h5', 'binpos'}
 merge_and_convert_trajectories.format_sets = [
@@ -58,13 +60,14 @@ merge_and_convert_trajectories.format_sets = [
     },
 ]
 
+
 # Merge and convert trajectories without the mdconvert command
 # WARNING: This process is slow since we must iterate and merge each frame
 # WARNING: This process is restricted to trr/xtc output files given the merger
-def merge_and_convert_trajectories_alternative (
-    input_structure_filename : str,
-    input_trajectory_filenames : list[str],
-    output_trajectory_filename : str
+def merge_and_convert_trajectories_alternative(
+    input_structure_filename: str,
+    input_trajectory_filenames: list[str],
+    output_trajectory_filename: str
     ):
 
     # Assert we have input values
@@ -107,6 +110,8 @@ def merge_and_convert_trajectories_alternative (
     # WARNING: It may not exist if the trajectory has 1 frame
     if exists(frame_filename):
         os.remove(frame_filename)
+
+
 merge_and_convert_trajectories_alternative.format_sets = [
     {
         'inputs': {
@@ -119,15 +124,16 @@ merge_and_convert_trajectories_alternative.format_sets = [
     },
 ]
 
+
 # Merge and convert trajectories without the mdconvert command
 # WARNING: Note that this process is not memory efficient so beware the size of trajectories to be converted
 # DEPRECATED: This function was meant to convert trajectories to mdcrd, which is not supported by mdconvert
 # DEPRECATED: However the export to mdcrd in mdtraj does not allow to remove the periodic box, which may be a problem
 # DEPRECTAED: Use VMD instead
-def merge_and_convert_trajectories_unefficient (
-    input_structure_filename : str,
-    input_trajectory_filenames : list[str],
-    output_trajectory_filename : str,
+def merge_and_convert_trajectories_unefficient(
+    input_structure_filename: str,
+    input_trajectory_filenames: list[str],
+    output_trajectory_filename: str,
 ):
     print('WARNING: You are using a not memory efficient tool. If the trajectory is too big your system may not hold it.')
     # Load all trajectories together
@@ -146,6 +152,7 @@ def merge_and_convert_trajectories_unefficient (
     # Write the whole trajectory
     trajectory.save(output_trajectory_filename)
 
+
 merge_and_convert_trajectories_unefficient.format_sets = [
     {
         'inputs': {
@@ -158,17 +165,18 @@ merge_and_convert_trajectories_unefficient.format_sets = [
     },
 ]
 
+
 # Get specific frames from a trajectory
 # WARNING: This function is time unefficient
-def get_trajectory_subset (
-    input_structure_filename : str,
-    input_trajectory_filename : str,
-    output_trajectory_filename : str,
-    start : int = 0,
-    end : int = None,
-    step : int = 1,
-    frames : list[int] = [],
-    skip : list[int] = [],
+def get_trajectory_subset(
+    input_structure_filename: str,
+    input_trajectory_filename: str,
+    output_trajectory_filename: str,
+    start: int = 0,
+    end: int = None,
+    step: int = 1,
+    frames: list[int] = [],
+    skip: list[int] = [],
 ):
 
     # Load the trajectory frame by frame and get only the desired frames
@@ -205,7 +213,7 @@ def get_trajectory_subset (
     # Start / End / Step + Skip scenario
     else:
         # Get the first chunk
-        frame_count = 0 # This count works only in case the start frame is out of range, for the logs
+        frame_count = 0  # This count works only in case the start frame is out of range, for the logs
         for i, chunk in enumerate(trajectory):
             frame_count = i
             if i == start:
@@ -216,7 +224,7 @@ def get_trajectory_subset (
             frame_count += 1
             raise InputError(f'The trajectory has {frame_count} frames so we can not start at frame {start}')
         # Get further chunks
-        for i, chunk in enumerate(trajectory, 1): # Start the count at 1
+        for i, chunk in enumerate(trajectory, 1):  # Start the count at 1
             frame = start + i
             if frame in skip:
                 continue
@@ -244,6 +252,8 @@ def get_trajectory_subset (
 
     # Write reduced trajectory to output file
     reduced_trajectory.save(output_trajectory_filename)
+
+
 get_trajectory_subset.format_sets = [
     {
         'inputs': {
@@ -265,13 +275,16 @@ get_trajectory_subset.format_sets = [
     }
 ]
 
+
 # Get first frame from a trajectory
-def get_first_frame (
-    input_structure_filename : str,
-    input_trajectory_filename : str,
-    output_frame_filename : str,
+def get_first_frame(
+    input_structure_filename: str,
+    input_trajectory_filename: str,
+    output_frame_filename: str,
 ):
     get_trajectory_subset(input_structure_filename, input_trajectory_filename, output_frame_filename, 0)
+
+
 # Set function supported formats
 single_frame_getter_format_sets = [
     {
@@ -289,20 +302,21 @@ single_frame_getter_format_sets = [
             'input_trajectory_filename': mdtraj_supported_trajectory_formats
         },
         'outputs': {
-            'output_frame_filename': { *mdtraj_supported_structure_formats, *mdtraj_supported_trajectory_formats }
+            'output_frame_filename': {*mdtraj_supported_structure_formats, *mdtraj_supported_trajectory_formats}
         }
     },
 ]
 get_first_frame.format_sets = single_frame_getter_format_sets
 
+
 # Split a trajectory which is actually a merge of independent trajectories back to the original pieces
 # Run an RMSD analysis to guess where the pieces are
 # The cutoff sets the minimum RMSD change to consider it is a different trajectory
-def split_merged_trajectories (
-    input_structure_filename : str,
-    input_trajectory_filename : str,
-    sudden_jump_cutoff : float = 0.2,
-    output_trajectory_prefix : str = 'split'):
+def split_merged_trajectories(
+    input_structure_filename: str,
+    input_trajectory_filename: str,
+    sudden_jump_cutoff: float = 0.2,
+    output_trajectory_prefix: str = 'split'):
     # Get the input trajectory format
     input_trajectory_file = File(input_trajectory_filename)
     input_trajectory_format = input_trajectory_file.format
@@ -327,7 +341,7 @@ def split_merged_trajectories (
         print('Apparently there is a single trajectory')
         return
     # Generate a trajectory subset for each cut
-    cut_points = [ 0, *sudden_jumps, len(rmsd_data) ]
+    cut_points = [0, *sudden_jumps, len(rmsd_data)]
     for i in range(len(cut_points) -1):
         start = cut_points[i]
         end = cut_points[i+1]
@@ -336,13 +350,14 @@ def split_merged_trajectories (
         print('Writting from frame ' + str(start) + ' to frame ' + str(end) + ' to "' + split_filename + '"')
         trajectory_split.save(split_filename)
 
+
 # Sort atoms in a trajectory file by sorting its coordinates
 # A new atom indices list is expected in order to do the sorting
-def sort_trajectory_atoms (
-    input_structure_file : 'File',
-    input_trajectory_file : 'File',
-    output_trajectory_file : 'File',
-    new_atom_indices : list[int]
+def sort_trajectory_atoms(
+    input_structure_file: 'File',
+    input_trajectory_file: 'File',
+    output_trajectory_file: 'File',
+    new_atom_indices: list[int]
 ):
 
     # Load the topology, which is used further
@@ -350,7 +365,7 @@ def sort_trajectory_atoms (
 
     # Check the new atom indices to match the number of atoms in the topology
     if len(new_atom_indices) != topology.n_atoms:
-        raise ValueError('The number of atom indices (' + str(len(new_atom_indices)) + ') does not match the number of atoms in topology(' + str(topology.n_atoms) + ')' )
+        raise ValueError('The number of atom indices (' + str(len(new_atom_indices)) + ') does not match the number of atoms in topology(' + str(topology.n_atoms) + ')')
 
     # If the input and the output trajectory filenames are equal then we must rename the input filename to not overwrite it
     if input_trajectory_file.path == output_trajectory_file.path:
@@ -386,9 +401,10 @@ def sort_trajectory_atoms (
             # Sort coordinates according to new atom indices
             writer.write(xyz[:, new_atom_indices], time=time, step=step, box=box)
 
+
 # Get a frame in MDtraj
 # Most specifically, get a trajectry with a single frame
-def get_frame (structure_file : 'File', trajectory_file : 'File', frame : int) -> 'mdt.Trajectory':
+def get_frame(structure_file: 'File', trajectory_file: 'File', frame: int) -> 'mdt.Trajectory':
     # Read the trajectory until we get the desired frame
     trajectory = mdt.iterload(trajectory_file.path, top=structure_file.path, chunk=1)
     # Iterate frames until we get the one we want
@@ -396,11 +412,12 @@ def get_frame (structure_file : 'File', trajectory_file : 'File', frame : int) -
         if f != frame: continue
         return mdt_frame
 
+
 # Get the simulation box size from any trajectory format
 # WARNING: There is a function for XTC format only which is way faster
 def get_simulation_box(
-    input_trajectory_filename : str,
-    input_structure_filename : str,
+    input_trajectory_filename: str,
+    input_structure_filename: str,
     verbose: bool = True,
 ) -> tuple[Optional[tuple[float, float, float]], bool]:
     """Read the simulation box across all trajectory frames.
@@ -450,7 +467,7 @@ def get_simulation_box(
     return box, is_constant
 
 
-def iterate_xtc_frames(xtc_filename : str):
+def iterate_xtc_frames(xtc_filename: str):
     """Iterate the frames in a xtc file as (positions, box vectors), both in nm.
     Boxes are read as they are in the file, since MDtraj rebuilds box vectors with the first vector along the x axis.
     This would be wrong for fitted trajectories, where boxes are rotated (see image_and_fit).
@@ -553,14 +570,14 @@ def find_fitted_groups(
     """
     reference = frames[0][0]
     # Displacements of every atom from the first frame, in all frames together
-    displacements = np.concatenate([ coordinates - reference for coordinates, _ in frames[1:] ], axis=1)
+    displacements = np.concatenate([coordinates - reference for coordinates, _ in frames[1:]], axis=1)
     groups = []
     for residue_atom_indices, weights in atom_choices:
         # Residues with no weight (e.g. no atoms) do not change the sums, so they would give many identical sums
-        residue_atom_indices = [ indices for indices in residue_atom_indices if weights[indices].sum() > 0 ]
+        residue_atom_indices = [indices for indices in residue_atom_indices if weights[indices].sum() > 0]
         if len(residue_atom_indices) == 0: continue
-        residue_weights = np.array([ weights[indices].sum() for indices in residue_atom_indices ])
-        residue_sums = np.array([ weights[indices] @ displacements[indices] for indices in residue_atom_indices ])
+        residue_weights = np.array([weights[indices].sum() for indices in residue_atom_indices])
+        residue_sums = np.array([weights[indices] @ displacements[indices] for indices in residue_atom_indices])
         cumulative_weights = np.concatenate([[0], np.cumsum(residue_weights)])
         cumulative_sums = np.concatenate([np.zeros((1, displacements.shape[1])), np.cumsum(residue_sums, axis=0)])
         # Find the closest sums to every sum
@@ -577,9 +594,9 @@ def find_fitted_groups(
         movements = np.linalg.norm(group_sums, axis=2).max(axis=1) / group_weights
         best = np.argmin(movements)
         if movements[best] > FITTED_GROUP_MAX_TRANSLATION: continue
-        group = [ index for indices in residue_atom_indices[starts[best]:ends[best]] for index in indices ]
+        group = [index for indices in residue_atom_indices[starts[best]:ends[best]] for index in indices]
         groups.append((movements[best], group, weights[group]))
-    return [ (group, group_weights) for _, group, group_weights in sorted(groups, key=lambda group: group[0]) ]
+    return [(group, group_weights) for _, group, group_weights in sorted(groups, key=lambda group: group[0])]
 
 
 def guess_translation_fitted(

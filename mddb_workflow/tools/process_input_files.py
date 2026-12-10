@@ -233,7 +233,7 @@ def process_input_files(
             _commit_incomplete_output(incompleted_skipped_trajectory_file, skipped_trajectory_file)
             skip_end = get_current_time()
         provenance.record('SkipFrames', [converted_trajectory_file], [skipped_trajectory_file],
-            { 'first_frames': first_frames, 'last_frames': last_frames }, skip_start, skip_end)
+            {'first_frames': first_frames, 'last_frames': last_frames}, skip_start, skip_end)
 
     # --- COUNTING FRAMES ------------------------------------------------------------
 
@@ -332,7 +332,7 @@ def process_input_files(
             filter_inputs.append(initial_topology_file)
             filter_outputs.append(filtered_topology_file)
         provenance.record('FilterAtoms', filter_inputs, filter_outputs,
-            { 'filter_selection': filter_selection }, filter_start, filter_end)
+            {'filter_selection': filter_selection}, filter_start, filter_end)
 
     # --- provisional reference structure ---
 
@@ -455,7 +455,7 @@ def process_input_files(
         # Update the cache
         self.cache.update(IMAGED, [image, fit, translation])
         # Save the translation which was actually used, since the automatic one is found in the imaging
-        self.cache.update(IMAGED_TRANSLATION_FLAG, [ float(value) for value in used_translation ] if image else None)
+        self.cache.update(IMAGED_TRANSLATION_FLAG, [float(value) for value in used_translation] if image else None)
         # Update the provisional strucutre coordinates
         imaged_structure = Structure.from_file(imaged_structure_file.path)
         imaged_structure_coords = [atom.coords for atom in imaged_structure.atoms]
@@ -465,8 +465,8 @@ def process_input_files(
         image_inputs = [filtered_structure_file, filtered_trajectory_file]
         # Bonds are mined from the topology to find the molecules
         if filtered_topology_file != MISSING_TOPOLOGY: image_inputs.append(filtered_topology_file)
-        image_parameters = { 'image': image, 'fit': fit, 'pbc_selection': input_pbc_selection,
-            'pbc_atoms': len(provisional_pbc_selection) }
+        image_parameters = {'image': image, 'fit': fit, 'pbc_selection': input_pbc_selection,
+            'pbc_atoms': len(provisional_pbc_selection)}
         used_translation = self.cache.retrieve(IMAGED_TRANSLATION_FLAG)
         if image and used_translation is not None: image_parameters['translation'] = used_translation
         provenance.record('ImageAndFit', image_inputs, [imaged_structure_file, imaged_trajectory_file],
@@ -545,7 +545,7 @@ def process_input_files(
     correct_inputs = [imaged_structure_file, imaged_trajectory_file]
     if filtered_topology_file != MISSING_TOPOLOGY: correct_inputs.append(filtered_topology_file)
     provenance.record('CorrectStructure', correct_inputs, [corrected_structure_file, corrected_trajectory_file],
-        { 'chainer': input_chainer } if input_chainer else {}, correct_start, correct_end)
+        {'chainer': input_chainer} if input_chainer else {}, correct_start, correct_end)
 
     # Set for every type of file (structure, trajectory and topology) the input, the last processed step and the output files
     input_and_output_files = [

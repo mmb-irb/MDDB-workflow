@@ -1,5 +1,5 @@
 # Count different type of atoms and residues in the structure
-def get_atom_counts (structure : 'Structure', lipids_selection : 'Selection') -> tuple:
+def get_atom_counts(structure: 'Structure', lipids_selection: 'Selection') -> tuple:
 
     # Number of system atoms and residues
     system_atoms = len(structure.atoms)

@@ -31,13 +31,15 @@ from mddb_workflow.utils.type_hints import *
 
 def get_auxiliar_pdb_filepath() -> str:
     """Get the path of the auxiliar structure file to be used by this class when it needs to write to disk
-    Note that this must be requested from a function, or the globals may be not updated"""
+    Note that this must be requested from a function, or the globals may be not updated
+    """
     return get_auxiliar_filepath('.auxiliar_structure.pdb')
 
 
 def get_auxiliar_vmd_filepath(vmd_format: str) -> str:
     """Get the path of the auxiliar structure file to be read by VMD
-    Note that this must be requested from a function, or the globals may be not updated"""
+    Note that this must be requested from a function, or the globals may be not updated
+    """
     return get_auxiliar_filepath(f'.auxiliar_structure.{vmd_format}')
 
 
@@ -98,14 +100,15 @@ MMCIF_MISSING_VALUE = '?'
 # Set the flag mmCIF uses to state values which do not apply
 MMCIF_INAPPLICABLE_VALUE = '.'
 # Set the mmCIF atom site fields we write, in order
-MMCIF_ATOM_FIELDS = [ 'group_PDB', 'id', 'type_symbol', 'label_atom_id', 'label_alt_id', 'label_comp_id',
+MMCIF_ATOM_FIELDS = ['group_PDB', 'id', 'type_symbol', 'label_atom_id', 'label_alt_id', 'label_comp_id',
     'label_asym_id', 'label_entity_id', 'label_seq_id', 'pdbx_PDB_ins_code', 'Cartn_x', 'Cartn_y', 'Cartn_z',
     'occupancy', 'B_iso_or_equiv', 'pdbx_formal_charge', 'auth_seq_id', 'auth_comp_id', 'auth_asym_id',
-    'auth_atom_id', 'pdbx_PDB_model_num' ]
+    'auth_atom_id', 'pdbx_PDB_model_num']
 # Set the prefix of atom field names in the header of the mmCIF atom table
 MMCIF_ATOM_FIELD_PREFIX = '_atom_site.'
 # Set the mmCIF line headers of lines with atom data
 MMCIF_ATOM_HEADERS = {'ATOM', 'HETATM', 'ANISOU'}
+
 
 class Atom:
     """An atom class."""
@@ -173,7 +176,8 @@ class Atom:
 
     def get_residue(self) -> Optional['Residue']:
         """The atom residue.
-        If residue is set then make changes in all the structure to make this change coherent."""
+        If residue is set then make changes in all the structure to make this change coherent.
+        """
         # If there is not strucutre yet it means the atom is beeing set before the structure
         # In this case it is not possible to get related residues in the structure
         # It also may happend that the residue is missing because the atom has been set rawly
@@ -183,7 +187,8 @@ class Atom:
         return self.structure.residues[self.residue_index]
     def set_residue(self, new_residue: 'Residue'):
         """Find the new residue index and set it as the atom residue index.
-        Note that the residue must be set in the structure already."""
+        Note that the residue must be set in the structure already.
+        """
         new_residue_index = new_residue.index
         if new_residue_index == None:
             raise ValueError(f'Residue {new_residue} is not set in the structure')
@@ -216,7 +221,8 @@ class Atom:
 
     def get_chain(self) -> Optional['Chain']:
         """The atom chain (read only).
-        In order to change the chain it must be changed in the atom residue."""
+        In order to change the chain it must be changed in the atom residue.
+        """
         # If there is not strucutre yet it means the atom is beeing set before the structure
         # In this case it is not possible to get related residues in the structure
         # It also may happend that the chain is missing because the atom has been set rawly
@@ -546,7 +552,7 @@ class Residue:
     def remove_atom(self, current_atom: 'Atom'):
         """Remove an atom from the residue."""
         # Remove the current atom index from the atom indices list
-        self.atom_indices.remove(current_atom.index) # This index MUST be in the list
+        self.atom_indices.remove(current_atom.index)  # This index MUST be in the list
         # If we removed the last atom then this residue must be removed from its structure
         if len(self.atom_indices) == 0 and self.structure:
             self.structure.purge_residue(self)
@@ -1131,7 +1137,7 @@ class Chain:
         """Remove a residue from the chain.
         WARNING: Note that this function does not trigger the set_residue_indices.
         """
-        self.residue_indices.remove(residue.index) # This index MUST be in the list
+        self.residue_indices.remove(residue.index)  # This index MUST be in the list
         # If we removed the last residue then this chain must be removed from its structure
         if len(self.residue_indices) == 0 and self.structure:
             self.structure.purge_chain(self)
@@ -1707,7 +1713,7 @@ class Structure:
             # Missing elements are left empty so they are guessed later
             element = values[element_index]
             if element == MMCIF_MISSING_VALUE: element = ''
-            atom_name = values[atom_name_index].replace('"','')
+            atom_name = values[atom_name_index].replace('"', '')
             residue_name = values[residue_name_index]
             chain_name = values[chain_name_index]
             # In the label notation, the residue number is '.' for residues which are not in a polymer
@@ -1804,7 +1810,7 @@ class Structure:
         for residue in mdanalysis_universe.residues:
             name = residue.resname
             number = residue.resnum
-            icode = residue.icode if hasattr(residue, 'icode') else None # DANI: No se ha provado
+            icode = residue.icode if hasattr(residue, 'icode') else None  # DANI: No se ha provado
             parsed_residue = Residue(name=name, number=number, icode=icode)
             atom_indices = [atom.index for atom in residue.atoms]
             parsed_residue.atom_indices = atom_indices
@@ -1822,7 +1828,7 @@ class Structure:
         atom_count = len(mdanalysis_universe.atoms)
         atom_bonds = [[] for i in range(atom_count)]
         for bond in mdanalysis_universe.bonds:
-            a,b = bond.indices
+            a, b = bond.indices
             # Make sure atom indices are regular integers so they are JSON serializables
             atom_bonds[a].append(int(b))
             atom_bonds[b].append(int(a))
@@ -2001,7 +2007,7 @@ class Structure:
         chain_names = list(dict.fromkeys(chain.name for chain in self.chains))
         long_chain_names = [chain_name for chain_name in chain_names if len(chain_name) > 1]
         # Keep short chain names as they are
-        chain_names_map = { chain_name: chain_name for chain_name in chain_names if len(chain_name) <= 1 }
+        chain_names_map = {chain_name: chain_name for chain_name in chain_names if len(chain_name) <= 1}
         if len(long_chain_names) == 0: return chain_names_map
         # If there are more chains than letters then we can not rename them
         if len(chain_names) > len(AVAILABLE_LETTERS):
@@ -2009,7 +2015,7 @@ class Structure:
                 raise InputError(f'There are {len(chain_names)} chains in the structure but the PDB format supports only' + \
                     f' {len(AVAILABLE_LETTERS)} chains (one letter per chain).\n' + \
                     '  Use the mmCIF format instead, or accept the PDB limitations and then all chains will be named "X".')
-            return { chain_name: 'X' for chain_name in chain_names }
+            return {chain_name: 'X' for chain_name in chain_names}
         used_chain_names = set(chain_names_map.values())
         # Issue new chain names for those which are too long
         # Try to make them coherent, but if it is not possible then just get the next available letter
@@ -2059,8 +2065,8 @@ class Structure:
             if atom.coords == None:
                 raise InputError('Trying to write a PDB file from a structure with atoms without coordinates')
             x_coord, y_coord, z_coord = ["{:.3f}".format(coord).rjust(8) for coord in atom.coords]
-            occupancy = '1.00' # Just a placeholder
-            temp_factor = '0.00' # Just a placeholder
+            occupancy = '1.00'  # Just a placeholder
+            temp_factor = '0.00'  # Just a placeholder
             element = atom.element.rjust(2)
             atom_line = ('ATOM  ' + index + ' ' + name + ' ' + residue_name
                 + chain_name + residue_number + icode + '   ' + x_coord + y_coord + z_coord
@@ -2080,7 +2086,7 @@ class Structure:
         Chain names are written both as label and author chains since some tools (e.g. VMD) read only the label chain.
         """
         lines = ['data_structure', '#', 'loop_']
-        lines += [ MMCIF_ATOM_FIELD_PREFIX + field for field in MMCIF_ATOM_FIELDS ]
+        lines += [MMCIF_ATOM_FIELD_PREFIX + field for field in MMCIF_ATOM_FIELDS]
         for a, atom in enumerate(self.atoms):
             residue = atom.residue
             chain = atom.chain
@@ -2095,9 +2101,9 @@ class Structure:
             # Blank chains are written as inapplicable values since mmCIF values can not be blank
             chain_name = MMCIF_INAPPLICABLE_VALUE if chain.name == ' ' else mmcif_value(chain.name)
             x_coord, y_coord, z_coord = ["{:.3f}".format(coord) for coord in atom.coords]
-            values = [ 'ATOM', str(a + 1), mmcif_value(atom.element), name, MMCIF_INAPPLICABLE_VALUE, residue_name,
+            values = ['ATOM', str(a + 1), mmcif_value(atom.element), name, MMCIF_INAPPLICABLE_VALUE, residue_name,
                 chain_name, MMCIF_MISSING_VALUE, residue_number, icode, x_coord, y_coord, z_coord, '1.00', '0.00',
-                MMCIF_MISSING_VALUE, residue_number, residue_name, chain_name, name, '1' ]
+                MMCIF_MISSING_VALUE, residue_number, residue_name, chain_name, name, '1']
             lines.append(' '.join(values))
         lines.append('#')
         return '\n'.join(lines) + '\n'
@@ -2133,7 +2139,7 @@ class Structure:
         # Generate a mmCIF file from the current structure to feed pytraj
         mmcif_filepath = get_auxiliar_filepath('.structure.cif')
         self.generate_mmcif_file(mmcif_filepath)
-        pytraj_topology = pytraj.load_topology(filename = mmcif_filepath)
+        pytraj_topology = pytraj.load_topology(filename=mmcif_filepath)
         os.remove(mmcif_filepath)
         return pytraj_topology
 
@@ -2576,8 +2582,8 @@ class Structure:
         """
         if verbose: print('Running auto-chainer')
         # Save the residues of every original chain with a name
-        author_chain_names = { frozenset(chain.residue_indices): chain.name
-            for chain in self.chains if chain.name.strip() }
+        author_chain_names = {frozenset(chain.residue_indices): chain.name
+            for chain in self.chains if chain.name.strip()}
         # Set all chains to X
         self.chainer(letter='X')
         # Set solvent and ions as a unique chain
@@ -2641,7 +2647,7 @@ class Structure:
         new_names = []
         for chain_index, chain in enumerate(self.chains):
             if chain_index in renamed_chain_indices: continue
-            used_names = [ other.name for other_index, other in enumerate(self.chains) if other_index != chain_index ]
+            used_names = [other.name for other_index, other in enumerate(self.chains) if other_index != chain_index]
             if chain.name in used_names:
                 chain.name = self.get_available_chain_name()
             new_names.append(chain.name)
@@ -3097,7 +3103,7 @@ class Structure:
                 for splitted_residues in overall_splitted_residues:
                     # The first residue (i.e. the residue with the lower index) will be the one which remains
                     # It will absorb other residue atom indices
-                    splitted_residues.sort(key=by_index) # Residues are not sorted by default, this is mandatory
+                    splitted_residues.sort(key=by_index)  # Residues are not sorted by default, this is mandatory
                     first_residue = splitted_residues[0]
                     other_residues = splitted_residues[1:]
                     for residue in other_residues:
@@ -3225,9 +3231,9 @@ class Structure:
     def is_missing_any_bonds(self) -> bool:
         return any(bond == MISSING_BONDS for bond in self.bonds)
 
-    def select_missing_any_bonds (self) -> 'Selection':
+    def select_missing_any_bonds(self) -> 'Selection':
         """Select all atoms in the structure which are explicitly missing bonds."""
-        return Selection([ atom_index for atom_index, bonds in enumerate(self.bonds) if bonds == MISSING_BONDS ])
+        return Selection([atom_index for atom_index, bonds in enumerate(self.bonds) if bonds == MISSING_BONDS])
 
     def check_incoherent_bonds(self, ua_selection: Optional['Selection'] = None) -> list[int]:
         """Check bonds to be incoherent i.e. check atoms not to have more or less
@@ -3257,8 +3263,8 @@ class Structure:
             # LORE: This was a problem since some ions are force-bonded but bonds are actually not real
             # LORE: When an ion is forced we may end up with hyrogens with 2 bonds or carbons with 5 bonds
             # LORE: When an ions is really bonded we can not discard it or we may end up with orphan carbons (e.g. ligands)
-            min_nbonds = len(atom.get_bonds(skip_ions = True, skip_dummies = True))
-            max_nbonds = len(atom.get_bonds(skip_ions = False, skip_dummies = True))
+            min_nbonds = len(atom.get_bonds(skip_ions=True, skip_dummies=True))
+            max_nbonds = len(atom.get_bonds(skip_ions=False, skip_dummies=True))
             # Get the accepted range of number of bonds for the current atom according to its element
             element = atom.element
             coherent_bonds = coherent_bonds_united_atom if atom.index in ua_atom_indices else default_coherent_bonds
@@ -3450,8 +3456,8 @@ class Structure:
         'carbohydrate': 'Glycosilation',
         'fatty': 'Lipidation',
         'steroid': 'Steroid linkage',  # DANI: Esto es posible aunque muy raro y no se como se llama
-        'ion': Warning('Ion is covalently bonded to protein'), # DANI: esto no es "correcto" pero si habitual
-        'solvent': Warning('Solvent is covalently bonded to protein'), # DANI: probablemente sea un error
+        'ion': Warning('Ion is covalently bonded to protein'),  # DANI: esto no es "correcto" pero si habitual
+        'solvent': Warning('Solvent is covalently bonded to protein'),  # DANI: probablemente sea un error
         'acetyl': 'Acetylation',  # Typical N-capping terminals
         'amide': 'Amidation',     # Typical C-capping terminals
         'other': Warning('Unknow type of PTM'),  # Something not supported
@@ -3463,7 +3469,7 @@ class Structure:
         # First get all protein atoms with bonds
         protein_selection = self.select_protein() - self.select_missing_bonds()
         if not protein_selection: return
-        protein_atom_indices = set(protein_selection.atom_indices) # This is used later
+        protein_atom_indices = set(protein_selection.atom_indices)  # This is used later
         protein_outer_bonds = set(self.get_selection_outer_bonds(protein_selection))
         non_protein_selection = self.invert_selection(protein_selection)
         if not non_protein_selection: return
@@ -3577,7 +3583,8 @@ def get_chain_name(index: int) -> str:
 
 def get_chain_name_index(name: str) -> Optional[int]:
     """Get the position of a chain name in the PDB style sequence: A, B, ..., Z, AA, AB, ...
-    Return None if the name is not part of the sequence (e.g. lower case letters or numbers)."""
+    Return None if the name is not part of the sequence (e.g. lower case letters or numbers).
+    """
     if not name or not all(character in AVAILABLE_CAPS for character in name): return None
     index = 0
     for character in name:
@@ -3633,7 +3640,8 @@ def get_lower_numbers(numbers_text: str) -> str:
 
 def is_residue_number_placeholder(residue_number: str) -> bool:
     """Check if a PDB residue number is a placeholder with no numerical meaning (e.g. '****').
-    VMD writes this placeholder for every residue number which overflows the 4 PDB characters."""
+    VMD writes this placeholder for every residue number which overflows the 4 PDB characters.
+    """
     return residue_number.strip() != '' and not any(character.isalnum() for character in residue_number)
 
 
@@ -3694,7 +3702,8 @@ def parse_hybrid_residue_numbers(residue_numbers: list[str]) -> tuple[list[int],
 
 def filter_pdb_model(pdb_content: str, model: int) -> str:
     """Set a function to filter lines in PDB content for a specific model.
-    If the model is -1 then simply return the first model we find."""
+    If the model is -1 then simply return the first model we find.
+    """
     # If there are no multiple models then return the whole PDB content
     model_header_regex = r'^MODEL\s*([0-9]*)\s*$'
     # Keep track of the models found, for the logs
@@ -3730,9 +3739,11 @@ def filter_pdb_model(pdb_content: str, model: int) -> str:
     # If we did not find the footer then stop here
     raise RuntimeError(f'Could not find model "{model}" footer')
 
+
 def mmcif_value(value: str) -> str:
     """Format a value to be written in a mmCIF file.
-    Empty values are written as missing and values with quotes or spaces are quoted."""
+    Empty values are written as missing and values with quotes or spaces are quoted.
+    """
     if not value: return MMCIF_MISSING_VALUE
     if "'" in value: return f'"{value}"'
     if ' ' in value or '"' in value: return f"'{value}'"
@@ -3741,7 +3752,8 @@ def mmcif_value(value: str) -> str:
 
 def get_mmcif_atom_field_indices(mmcif_content: str) -> dict[str, int]:
     """Get the position of every atom field in the atom lines of mmCIF content.
-    Fields are listed in the header of the atom table (e.g. '_atom_site.Cartn_x')."""
+    Fields are listed in the header of the atom table (e.g. '_atom_site.Cartn_x').
+    """
     field_indices = {}
     for line in mmcif_content.split('\n'):
         if line.startswith(MMCIF_ATOM_FIELD_PREFIX):
@@ -3757,7 +3769,8 @@ def get_mmcif_atom_field_indices(mmcif_content: str) -> dict[str, int]:
 def filter_mmcif_model(mmcif_content: str, model: int, field_indices: dict[str, int]) -> str:
     """Set a function to filter lines in mmCIF content for a specific model.
     If the model is -1 then simply return the first model we find.
-    If there is no model field then all atoms are considered to belong to model 1."""
+    If there is no model field then all atoms are considered to belong to model 1.
+    """
     field_count = len(field_indices)
     atom_number_index = field_indices['id']
     model_index = field_indices.get('pdbx_PDB_model_num', None)

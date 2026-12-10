@@ -303,7 +303,7 @@ def get_bson_size(value) -> int:
     """Get the size in bytes of a value once encoded in BSON, which is what MongoDB actually stores."""
     # Wrap the value since BSON only encodes objects and some analyses are lists at the top level
     # Note that the loader also wraps analyses this way: { name, value }
-    return len(bson.encode({ 'value': value }))
+    return len(bson.encode({'value': value}))
 
 
 def check_database_document_size(filepath: str):
@@ -477,7 +477,7 @@ def round_to_thousandths(number: float) -> float:
     return round(number * 1000) / 1000
 
 
-def ranger(numbers: list[int], unit_separator : str = ',', range_separator : str = '-') -> str:
+def ranger(numbers: list[int], unit_separator: str = ',', range_separator: str = '-') -> str:
     """Given a list with numbers, create a string where number in a row are represented rangedly.
 
     Example:
@@ -661,7 +661,7 @@ SUPPORTED_BINARY_TYPES = {
 }
 
 
-def store_binary_data(data: list[float] | list[int], dtype: str, metadata : dict, filepath: str):
+def store_binary_data(data: list[float] | list[int], dtype: str, metadata: dict, filepath: str):
     """Store binary data to a file.
 
     Args:
@@ -683,7 +683,7 @@ def store_binary_data(data: list[float] | list[int], dtype: str, metadata : dict
     values.astype(numpy_dtype).tofile(filepath)
     # Write the companion metadata file, including the data type so readers know how to parse it
     companion_filepath = filepath + '.meta.json'
-    save_json({ **metadata, 'dtype': dtype }, companion_filepath)
+    save_json({**metadata, 'dtype': dtype}, companion_filepath)
 
 
 class CaptureOutput (object):
@@ -930,7 +930,8 @@ def safe_hasattr(instance, attribute_name: str) -> bool:
     """Use a safe alternative to hasattr."""
     return attribute_name in set(dir(instance))
 
-def safe_getattr(instance, attribute_name: str, default : Any = MISSING_VALUE):
+
+def safe_getattr(instance, attribute_name: str, default: Any = MISSING_VALUE):
     """Use a safe alternative to getattr."""
     if not safe_hasattr(instance, attribute_name):
         if default is MISSING_VALUE:

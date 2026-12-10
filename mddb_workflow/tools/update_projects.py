@@ -62,19 +62,19 @@ ANALYSIS_FILENAME_EXCEPTIONS = {
 }
 # Set the flags of all MD analysis tasks in the workflow
 # The interactions processing is not in the analyses module but it is versioned and uploaded as an analysis
-ANALYSIS_TASKS = [ 'inter' ] + [ flag for flag, task in md_requestables.items()
-    if isinstance(task, Task) and task.func.__module__.startswith('mddb_workflow.analyses.') ]
+ANALYSIS_TASKS = ['inter'] + [flag for flag, task in md_requestables.items()
+    if isinstance(task, Task) and task.func.__module__.startswith('mddb_workflow.analyses.')]
 # Set the files to be loaded for every project task
 # The metadata of every MD is updated along with the project metadata, so its files are loaded too
 PROJECT_TASK_FILES = {
-    'pmeta': [ OUTPUT_METADATA_FILENAME, f'*/{OUTPUT_METADATA_FILENAME}' ],
-    'stopology': [ f'stopology/{STANDARD_TOPOLOGY_FILENAME}' ],
-    'memmap': [ MEMBRANE_MAPPING_FILENAME ],
+    'pmeta': [OUTPUT_METADATA_FILENAME, f'*/{OUTPUT_METADATA_FILENAME}'],
+    'stopology': [f'stopology/{STANDARD_TOPOLOGY_FILENAME}'],
+    'memmap': [MEMBRANE_MAPPING_FILENAME],
 }
 # Set the tasks with no version of their own which must be run along with a versioned task
 # The project metadata version stands for the metadata of every MD as well
 COUPLED_TASKS = {
-    'pmeta': [ 'mdmeta' ],
+    'pmeta': ['mdmeta'],
 }
 # Set the flags of all tasks whose version is tracked, so they may be updated
 UPDATABLE_TASKS = list(PROJECT_TASK_FILES) + ANALYSIS_TASKS
@@ -88,7 +88,7 @@ UPDATED_PROJECTS_FILENAME = 'updated_projects.json'
 LOADER_INPUTS_FILE_PATTERN = compile(r'inputs.(yaml|yml|json)$', IGNORECASE)
 
 
-def get_analysis_database_names (flag : str) -> list[str]:
+def get_analysis_database_names(flag: str) -> list[str]:
     """Get the possible names of an analysis in the database, given its task flag.
     If several names are returned then the first name available in the database is to be used.
     Note that analyses split by interaction (or cluster) have their version in the numbered analyses (e.g. energies-00)
@@ -97,10 +97,10 @@ def get_analysis_database_names (flag : str) -> list[str]:
     filename_name = ANALYSIS_FILENAME_EXCEPTIONS.get(flag, flag)
     # The loader replaces every '_' by '-' in the analysis name
     name = filename_name.replace('_', '-')
-    return [ f'{name}-00', name ]
+    return [f'{name}-00', name]
 
 
-def get_analysis_version (analyses : dict, flag : str) -> Version | None:
+def get_analysis_version(analyses: dict, flag: str) -> Version | None:
     """Get the version of an analysis in the database, given the versions of the analyses and its task flag.
     None is returned if the analysis is missing. Analyses with no version are considered to be version 0.0.0.
     """
@@ -109,7 +109,7 @@ def get_analysis_version (analyses : dict, flag : str) -> Version | None:
     return Version(analyses[name]) if analyses[name] else Version('0.0.0')
 
 
-def find_outdated_tasks (versions : dict, include : list[str] | None = None) -> dict[str, tuple[list[str], str]]:
+def find_outdated_tasks(versions: dict, include: list[str] | None = None) -> dict[str, tuple[list[str], str]]:
     """Given the remote versions of a project, get the flags of the workflow tasks to be run again.
     Every flag comes with the outdated versions found in the database and the current version.
     Note that a task is outdated if it is outdated in at least one MD.
@@ -121,19 +121,19 @@ def find_outdated_tasks (versions : dict, include : list[str] | None = None) -> 
     raw_metadata_version = versions.get('metadata', None)
     metadata_version = Version(raw_metadata_version) if raw_metadata_version else Version('0.0.0')
     if metadata_version < Version(PROJECT_METADATA_VERSION):
-        outdated_tasks['pmeta'] = ([ str(metadata_version) ], PROJECT_METADATA_VERSION)
+        outdated_tasks['pmeta'] = ([str(metadata_version)], PROJECT_METADATA_VERSION)
     raw_topology_version = versions.get('topology', None)
     topology_version = Version(raw_topology_version) if raw_topology_version else Version('0.0.0')
     if topology_version < Version(TOPOLOGY_VERSION):
-        outdated_tasks['stopology'] = ([ str(topology_version) ], TOPOLOGY_VERSION)
+        outdated_tasks['stopology'] = ([str(topology_version)], TOPOLOGY_VERSION)
     # Check the project analyses (e.g. the membrane mapping)
     for flag, updated_version in PROJECT_ANALYSIS_VERSIONS.items():
         analysis_version = get_analysis_version(versions.get('analyses', {}), flag)
         if analysis_version is None:
             if include and flag in include:
-                outdated_tasks[flag] = ([ MISSING_VERSION ], updated_version)
+                outdated_tasks[flag] = ([MISSING_VERSION], updated_version)
         elif analysis_version < Version(updated_version):
-            outdated_tasks[flag] = ([ str(analysis_version) ], updated_version)
+            outdated_tasks[flag] = ([str(analysis_version)], updated_version)
     # Check the analyses of every MD
     for flag in ANALYSIS_TASKS:
         updated_version = ANALYSIS_VERSIONS.get(flag, '0.0.0')
@@ -151,36 +151,36 @@ def find_outdated_tasks (versions : dict, include : list[str] | None = None) -> 
     return outdated_tasks
 
 
-def filter_tasks (
-    outdated_tasks : dict[str, tuple[list[str], str]],
-    include : list[str] | None = None,
-    exclude : list[str] | None = None) -> dict[str, tuple[list[str], str]]:
+def filter_tasks(
+    outdated_tasks: dict[str, tuple[list[str], str]],
+    include: list[str] | None = None,
+    exclude: list[str] | None = None) -> dict[str, tuple[list[str], str]]:
     """Keep only the outdated tasks which are included (if any include is passed) and not excluded."""
-    return { task: versions for task, versions in outdated_tasks.items()
-        if (not include or task in include) and (not exclude or task not in exclude) }
+    return {task: versions for task, versions in outdated_tasks.items()
+        if (not include or task in include) and (not exclude or task not in exclude)}
 
 
-def get_task_files (task : str) -> list[str]:
+def get_task_files(task: str) -> list[str]:
     """Get the files generated by a task, as paths or wildcards relative to the project directory.
     These are passed to the loader so only these files are uploaded.
     """
     project_files = PROJECT_TASK_FILES.get(task, None)
     if project_files: return project_files
     # Analyses write their outputs in a directory named after the task flag in every MD directory
-    return [ f'*/{task}/*' ]
+    return [f'*/{task}/*']
 
 
-def add_coupled_tasks (tasks : list[str]) -> list[str]:
+def add_coupled_tasks(tasks: list[str]) -> list[str]:
     """Add the tasks which must be run along with the given tasks."""
-    return tasks + [ coupled for task in tasks for coupled in COUPLED_TASKS.get(task, []) ]
+    return tasks + [coupled for task in tasks for coupled in COUPLED_TASKS.get(task, [])]
 
 
-def check_inputs_accession (project_directory : str, accession : str):
+def check_inputs_accession(project_directory: str, accession: str):
     """Make sure the inputs file to be read by the loader has the expected accession.
     Otherwise the loader would create a new project instead of updating the current one.
     """
-    inputs_filenames = [ filename for filename in listdir(project_directory)
-        if isfile(f'{project_directory}/{filename}') and LOADER_INPUTS_FILE_PATTERN.search(filename) ]
+    inputs_filenames = [filename for filename in listdir(project_directory)
+        if isfile(f'{project_directory}/{filename}') and LOADER_INPUTS_FILE_PATTERN.search(filename)]
     if len(inputs_filenames) == 0:
         raise RuntimeError(f'No inputs file was found in {project_directory}')
     for inputs_filename in inputs_filenames:
@@ -190,16 +190,16 @@ def check_inputs_accession (project_directory : str, accession : str):
                 f' "{inputs_accession}" while "{accession}" was expected')
 
 
-def update_projects (
-    node_url_or_alias : str,
-    loader_directory : str | None = None,
-    accessions : list[str] | None = None,
-    query : str | None = None,
-    trust : list[str] | bool = [],
-    mercy : list[str] | bool = [],
-    faith : bool = False,
-    include : list[str] | None = None,
-    exclude : list[str] | None = None):
+def update_projects(
+    node_url_or_alias: str,
+    loader_directory: str | None = None,
+    accessions: list[str] | None = None,
+    query: str | None = None,
+    trust: list[str] | bool = [],
+    mercy: list[str] | bool = [],
+    faith: bool = False,
+    include: list[str] | None = None,
+    exclude: list[str] | None = None):
 
     # If all nodes are requested then simply call this same function with every node
     if node_url_or_alias == ALL_FLAG:
@@ -255,16 +255,16 @@ def update_projects (
         if len(outdated_tasks) == 0:
             print(f'--- {accession} ({a}/{accessions_count}) is up to date in the database ---')
             continue
-        project_record = updated_projects.get(accession, { 'updated': {}, 'loaded': {} })
+        project_record = updated_projects.get(accession, {'updated': {}, 'loaded': {}})
         # If a task was already loaded with the current version then the database should not be outdated
-        inconsistent_tasks = [ task for task, (_, new_version) in outdated_tasks.items()
-            if project_record['loaded'].get(task, None) == new_version ]
+        inconsistent_tasks = [task for task, (_, new_version) in outdated_tasks.items()
+            if project_record['loaded'].get(task, None) == new_version]
         if len(inconsistent_tasks) > 0:
             raise RuntimeError(f'Project {accession} is outdated in the database but it was already loaded'
                 f' with the current version according to {updated_projects_filepath} -> {", ".join(inconsistent_tasks)}')
         # Update the outdated tasks unless they were already updated to the current version in a previous run
-        tasks_to_update = [ task for task, (_, new_version) in outdated_tasks.items()
-            if project_record['updated'].get(task, None) != new_version ]
+        tasks_to_update = [task for task, (_, new_version) in outdated_tasks.items()
+            if project_record['updated'].get(task, None) != new_version]
         if len(tasks_to_update) > 0:
             print(f'--- Updating {accession} ({a}/{accessions_count}) ---')
             for task in tasks_to_update:
@@ -272,7 +272,7 @@ def update_projects (
                 print(f'  {task}: {RED_HEADER}{", ".join(old_versions)}{COLOR_END} -> {GREEN_HEADER}{new_version}{COLOR_END}')
             # Tasks updated to an older version in a previous run have stale outputs which must be overwritten
             # Otherwise the workflow would find them and skip the task
-            stale_tasks = [ task for task in tasks_to_update if task in project_record['updated'] ]
+            stale_tasks = [task for task in tasks_to_update if task in project_record['updated']]
             # Run the workflow only for the outdated tasks
             if not exists(project_directory): mkdir(project_directory)
             workflow(
@@ -300,7 +300,7 @@ def update_projects (
         print(f'--- Loading {accession} ({a}/{accessions_count}) -> {", ".join(tasks_to_load)} ---')
         if not exists(project_directory):
             raise RuntimeError(f'Project {accession} was updated but not loaded and its directory {project_directory} is missing')
-        files_to_load = [ file for task in tasks_to_load for file in get_task_files(task) ]
+        files_to_load = [file for task in tasks_to_load for file in get_task_files(task)]
         check_inputs_accession(project_directory, accession)
         if not loader.load(project_directory, overwrite=True, include=files_to_load):
             raise RuntimeError(f'Something went wrong when uploading {accession}')

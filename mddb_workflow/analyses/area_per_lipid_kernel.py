@@ -281,6 +281,7 @@ def tessellate_leaflet(
         - The area of the lipid whose cell has every grid point, NaN for points in cells of other atoms. The grid is
           indexed as [x, y] and its points are at (i + 0.5) / grid_points of the box x and y lengths.
         - The number of other atoms which were seeds.
+
     """
     numba.set_num_threads(get_thread_count())
     ax, bx, by, cz = float(box[0, 0]), float(box[1, 0]), float(box[1, 1]), float(box[2, 2])

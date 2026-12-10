@@ -18,10 +18,11 @@ REFERENCE_HISTONE_SEQUENCES = {
 # Set a cutoff for the DNA length in number of nucleotides
 DNA_LENGTH_CUTOFF = 100
 
+
 # Set if the system has a nucleosome
 # To do so we compare protein sequences
 # Also make sure DNA is long enought to wrap around the histone octamer
-def has_nucleosome (structure : 'Structure') -> bool:
+def has_nucleosome(structure: 'Structure') -> bool:
     histone_counts = {}
     # Align protein sequences and make sure we have 2 sequences of each histone type
     protein_sequences = structure.get_sequences('protein')

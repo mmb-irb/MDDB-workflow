@@ -11,23 +11,25 @@ BIN_FLAG = 'gridfs'
 # Set the value used in binary files to flag missing values (e.g. atoms with missing bonds)
 BIN_MISSING_VALUE = 2 ** 32 - 1
 
+
 # Group sorted indices in ranges of consecutive values
 # Ranges are [first, last] pairs where both values are included
 # Indices with no consecutive neighbours are kept as they are
 # e.g. [1, 2, 3, 7, 9, 10] -> [[1, 3], 7, [9, 10]]
-def get_index_ranges (sorted_indices : list[int]) -> list[int | list[int]]:
+def get_index_ranges(sorted_indices: list[int]) -> list[int | list[int]]:
     ranges = []
     for index in sorted_indices:
         if len(ranges) > 0 and ranges[-1][1] == index - 1:
             ranges[-1][1] = index
         else:
             ranges.append([index, index])
-    return [ first if first == last else [first, last] for first, last in ranges ]
+    return [first if first == last else [first, last] for first, last in ranges]
+
 
 # Format selections in a database-efficient format
 # Parse selections to ranges of chain, residue and atom indices thus making the dict as light as possible
 # Alternatively the formatted selection may be the string 'all'
-def format_selection (structure : 'Structure', selection : 'Selection') -> dict | str:
+def format_selection(structure: 'Structure', selection: 'Selection') -> dict | str:
     if not selection: raise ValueError('Trying to format empty selection')
     if len(selection) == structure.atom_count: return 'all'
     atom_indices = set(selection.atom_indices)
@@ -50,7 +52,7 @@ def format_selection (structure : 'Structure', selection : 'Selection') -> dict 
                 residue_indices.append(residue.index)
                 atom_indices -= residue_atom_indices
     # Set the finally formatted selection
-    formatted = { 'n': len(selection) }
+    formatted = {'n': len(selection)}
     if len(chain_indices) > 0:
         formatted['ch'] = get_index_ranges(chain_indices)
     if len(residue_indices) > 0:
@@ -60,18 +62,18 @@ def format_selection (structure : 'Structure', selection : 'Selection') -> dict 
     return formatted
 
 
-def generate_topology (
-    structure : 'Structure',
-    md_charges : list[list[float]],
-    residue_map : dict,
-    md_pbc_selections : list['Selection'],
-    cg_selection : 'Selection',
-    ua_selection : 'Selection',
-    qm_selection : 'Selection',
-    dummy_selection : 'Selection',
-    output_directory : str,
+def generate_topology(
+    structure: 'Structure',
+    md_charges: list[list[float]],
+    residue_map: dict,
+    md_pbc_selections: list['Selection'],
+    cg_selection: 'Selection',
+    ua_selection: 'Selection',
+    qm_selection: 'Selection',
+    dummy_selection: 'Selection',
+    output_directory: str,
 ):
-    """ Prepare the standard topology file to be uploaded to the database. """
+    """Prepare the standard topology file to be uploaded to the database."""
     # Set the main output filepath
     output_topology_filepath = f'{output_directory}/{STANDARD_TOPOLOGY_FILENAME}'
 
@@ -81,9 +83,9 @@ def generate_topology (
     # Atom data
     structure_atoms = structure.atoms
     atom_count = len(structure_atoms)
-    atom_names = [ None ] * atom_count
-    atom_elements = [ None ] * atom_count
-    atom_residue_indices = [ None ] * atom_count
+    atom_names = [None] * atom_count
+    atom_elements = [None] * atom_count
+    atom_residue_indices = [None] * atom_count
     for index, atom in enumerate(structure_atoms):
         atom_names[index] = atom.name
         atom_elements[index] = atom.element
@@ -111,8 +113,8 @@ def generate_topology (
     # Note that atoms will "loose" bonds to other atoms with more bonds, so the number may change
 
     # Make a copy of the original atom bonds
-    unassigned_atom_bonds = [ 
-        MISSING_BONDS if bonds == MISSING_BONDS else [ atom_index for atom_index in bonds ]
+    unassigned_atom_bonds = [
+        MISSING_BONDS if bonds == MISSING_BONDS else [atom_index for atom_index in bonds]
         for bonds in structure.bonds
     ]
 
@@ -126,7 +128,7 @@ def generate_topology (
     # Store atoms until we have not unassigned bonds left
     while True:
         # Counting the number of bonds per atom
-        atom_bond_counts = [ 0 if bonds == MISSING_BONDS else len(bonds) for bonds in unassigned_atom_bonds ]
+        atom_bond_counts = [0 if bonds == MISSING_BONDS else len(bonds) for bonds in unassigned_atom_bonds]
         # Find the atoms with most bonds and start assigning them final bonds
         highest_bond_count = max(atom_bond_counts)
         # If there are no more bonds to assign then we are done
@@ -150,13 +152,13 @@ def generate_topology (
     # Set residue species: unique residue names, as we do with atom species
     residue_species_map = {}
     residue_species = []
-    residue_species_indices = [ None ] * residue_count
-    residue_numbers = [ None ] * residue_count
+    residue_species_indices = [None] * residue_count
+    residue_numbers = [None] * residue_count
     # Icodes are saved as a dictionary since usually only a few residues have icodes (or none)
     # Residue indices are used as keys, written as strings since JSON and BSON keys must be strings
     # Saving icodes as an array would be unefficient since it will result in an array filled with nulls
     residue_icodes = {}
-    residue_chain_indices = [ None ] * residue_count
+    residue_chain_indices = [None] * residue_count
     for index, residue in enumerate(structure_residues):
         if residue.name not in residue_species_map:
             residue_species_map[residue.name] = len(residue_species)
@@ -174,7 +176,7 @@ def generate_topology (
     # Chain data
     structure_chains = structure.chains
     chain_count = len(structure_chains)
-    chain_names = [ None ] * chain_count
+    chain_names = [None] * chain_count
     for index, chain in enumerate(structure_chains):
         chain_names[index] = chain.name
 
@@ -186,7 +188,7 @@ def generate_topology (
         # Check we have charges and, if not, set charges as None (i.e. null for mongo)
         has_charges = charges != MISSING_CHARGES and charges != None and len(charges) > 0
         # Normalize charges
-        norm_charges = [ round_to_hundredths(c) for c in charges ] if has_charges else None
+        norm_charges = [round_to_hundredths(c) for c in charges] if has_charges else None
         # Check if these charges were found already
         for previous_index, previous_charges in enumerate(unique_md_charges):
             # We must check if charges match
@@ -212,7 +214,7 @@ def generate_topology (
         final_atom_charges = unique_md_charges[0]
     # Otherwise set a more complex map
     else:
-        final_atom_charges = { 'mdmap': md_charges_map, 'values': unique_md_charges }
+        final_atom_charges = {'mdmap': md_charges_map, 'values': unique_md_charges}
 
     # Set custom atom selections
     selections = {}
@@ -231,7 +233,7 @@ def generate_topology (
         if unique_pbc_selections[0]: selections['pbc'] = unique_pbc_selections[0]
     # Otherwise set a map as we do with charges
     else:
-        selections['pbc'] = { 'mdmap': md_pbc_map, 'values': unique_pbc_selections }
+        selections['pbc'] = {'mdmap': md_pbc_map, 'values': unique_pbc_selections}
 
     # Add the rest of main selections
     if cg_selection: selections['cg'] = format_selection(structure, cg_selection)
@@ -240,7 +242,7 @@ def generate_topology (
     if dummy_selection: selections['dummy'] = format_selection(structure, dummy_selection)
 
     # Add residue classes as selections
-    available_classes = set([ residue.classification for residue in structure.residues ])
+    available_classes = set([residue.classification for residue in structure.residues])
     for classification in available_classes:
         selection = structure.select_by_classification(classification)
         selections[classification] = format_selection(structure, selection)
@@ -272,16 +274,16 @@ def generate_topology (
     # Binary files have fixed size values so the API can read only the values of specific atoms or residues
 
     # Use the smallest data type to store indices, given the number of possible values
-    def get_index_dtype (count : int) -> str:
+    def get_index_dtype(count: int) -> str:
         return 'uint16' if count <= 2 ** 16 else 'uint32'
 
     # Write a list of values to a binary file named after the topology field
     # Missing values (None) are replaced by a flag value
-    def export_values (field : str, values : list, dtype : str, axis : str):
+    def export_values(field: str, values: list, dtype: str, axis: str):
         has_missing = None in values
-        if has_missing: values = [ BIN_MISSING_VALUE if value is None else value for value in values ]
+        if has_missing: values = [BIN_MISSING_VALUE if value is None else value for value in values]
         metadata = {
-            'x': { 'name': axis, 'length': len(values) },
+            'x': {'name': axis, 'length': len(values)},
             'bitsize': int(dtype[-2:]),
         }
         if has_missing: metadata['missing'] = BIN_MISSING_VALUE
@@ -289,7 +291,7 @@ def generate_topology (
 
     # Charges: every different set of charges is written to a different file
     # A .meta.json companion stores which MD indices share every set of charges
-    def export_atom_charges ():
+    def export_atom_charges():
         # Group the indices of all MDs having the same charges
         md_indices_per_set = [[] for _ in range(n_md_charges)]
         for md_index, set_index in enumerate(md_charges_map):
@@ -301,7 +303,7 @@ def generate_topology (
             # Write the binary file adding in the metadata the MDs it belongs to
             store_binary_data(charges, 'float32', {
                 'mds': md_indices,
-                'x': { 'name': 'atoms', 'length': atom_count },
+                'x': {'name': 'atoms', 'length': atom_count},
                 'bitsize': 32,
             }, f'{output_directory}/mdf.atom_charges_{set_index}.bin')
 
@@ -310,8 +312,8 @@ def generate_topology (
     # The offsets file says where the bonds of every atom start in the bonds file
     # i.e. bonds of atom i are bonds[offsets[i]:offsets[i+1]]
     # Atoms with missing bonds have a single bond with a flag value
-    def export_atom_bonds ():
-        offsets = [ 0 ]
+    def export_atom_bonds():
+        offsets = [0]
         bonds = []
         for atom_bonds in final_atom_bonds:
             if atom_bonds == JSON_SERIALIZABLE_MISSING_BONDS: bonds.append(None)
@@ -342,7 +344,7 @@ def generate_topology (
     topology_size = get_bson_size(topology)
     if topology_size > DATABASE_DOCUMENT_SIZE_LIMIT:
         flag_size = get_bson_size(BIN_FLAG)
-        field_sizes = { field: get_bson_size(topology[field]) for field in exporters if topology.get(field) is not None }
+        field_sizes = {field: get_bson_size(topology[field]) for field in exporters if topology.get(field) is not None}
         for field in sorted(field_sizes, key=field_sizes.get, reverse=True):
             print(f' Topology is too big ({topology_size / 1024 ** 2:.2f} Mb) -> Exporting {field} to binary')
             exporters[field]()

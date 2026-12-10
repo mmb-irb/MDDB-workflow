@@ -1134,8 +1134,8 @@ def get_sequence_metadata(structure: 'Structure', protein_references_file: 'File
     }
     # Get the length of every protein/nucleic sequence
     # By storing these in the database we allow to search for fragments of specific length
-    protein_sequence_lengths = list(set([ len(seq) for seq in protein_sequences ]))
-    nucleic_sequence_lengths = list(set([ len(seq) for seq in nucleic_sequences ]))
+    protein_sequence_lengths = list(set([len(seq) for seq in protein_sequences]))
+    nucleic_sequence_lengths = list(set([len(seq) for seq in nucleic_sequences]))
     # Return the sequence matadata
     return {
         'sequences': sequences,

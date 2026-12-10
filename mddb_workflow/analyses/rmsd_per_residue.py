@@ -8,16 +8,15 @@ from mddb_workflow.utils.constants import OUTPUT_RMSD_PERRES_FILENAME
 from mddb_workflow.utils.type_hints import *
 
 
-def rmsd_per_residue (
-    structure_file : str,
-    trajectory_file : 'File',
-    output_directory : str,
-    structure : 'Structure',
-    pbc_selection : 'Selection',
-    snapshots : int,
-    frames_limit : int = 100):
+def rmsd_per_residue(
+    structure_file: str,
+    trajectory_file: 'File',
+    output_directory: str,
+    structure: 'Structure',
+    pbc_selection: 'Selection',
+    snapshots: int,
+    frames_limit: int = 100):
     """Perform the RMSD analysis for each residue."""
-
     # Set the main output filepath
     output_analysis_filepath = f'{output_directory}/{OUTPUT_RMSD_PERRES_FILENAME}'
 
@@ -76,7 +75,7 @@ def rmsd_per_residue (
 
     # Mine the analysis data
     whole_structure_residues_count = len(structure.residues)
-    rmsd_per_residue = [ None ] * whole_structure_residues_count
+    rmsd_per_residue = [None] * whole_structure_residues_count
     for index, residue_data in enumerate(data):
         # Get the actual residue index of the current data
         residue_index = residue_indices[index]
@@ -84,5 +83,5 @@ def rmsd_per_residue (
         rmsd_per_residue[residue_index] = list(residue_data)
 
     # Export the analysis in json format
-    output_analysis = { 'step': frame_step, 'rmsdpr': rmsd_per_residue }
+    output_analysis = {'step': frame_step, 'rmsdpr': rmsd_per_residue}
     save_json(output_analysis, output_analysis_filepath)

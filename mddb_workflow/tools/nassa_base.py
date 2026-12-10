@@ -126,8 +126,7 @@ class Base(ABC):
 
     @ property
     def save_path(self):
-        """
-        Parse ``save_path`` directory. If it doesn't exist, directory is created along with parent directories.
+        """Parse ``save_path`` directory. If it doesn't exist, directory is created along with parent directories.
         If not provided, current directory is used.
 
         :return pathlib.Path: Save directory path.

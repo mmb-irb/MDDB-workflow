@@ -18,25 +18,26 @@ index_filename = 'filter.ndx'
 # Set the name for the group name in gromacs ndx file
 filter_group_name = "not_water_or_counter_ions"
 
-def filter_atoms (
-    input_structure_file : 'File',
-    input_trajectory_file : 'File',
-    input_topology_file : Union['File', Exception],
-    output_structure_file : 'File',
-    output_trajectory_file : 'File',
-    output_topology_file : Union['File', Exception],
+
+def filter_atoms(
+    input_structure_file: 'File',
+    input_trajectory_file: 'File',
+    input_topology_file: Union['File', Exception],
+    output_structure_file: 'File',
+    output_trajectory_file: 'File',
+    output_topology_file: Union['File', Exception],
     # Reference structure used to parse the actual selection
-    reference_structure : 'Structure',
+    reference_structure: 'Structure',
     # Filter selection may be a custom selection or 'auto'
     # If 'auto' then we run a default filtering of water and counter ions
     # True does the same as 'auto', it is kept for old inputs files
-    filter_selection : bool | str,
-    filter_selection_syntax : str = 'vmd',
+    filter_selection: bool | str,
+    filter_selection_syntax: str = 'vmd',
 ):
-    """ Filter atoms of all input topologies by removing atoms and ions.
+    """Filter atoms of all input topologies by removing atoms and ions.
     As an exception, some water and ions may be not removed if specified.
-    At the end, all topologies must match in atoms count. """
-
+    At the end, all topologies must match in atoms count.
+    """
     # Handle missing filter selection
     if not filter_selection:
         return
@@ -74,7 +75,7 @@ def filter_atoms (
         # Filter both structure and trajectory using Gromacs, since is more efficient than pytraj
         # Set up an index file with all atom indices manually
         # As long as indices are for atoms and not residues there should never be any incompatibility
-        keep_selection.to_ndx_file(selection_name = filter_group_name, output_filepath = index_filename)
+        keep_selection.to_ndx_file(selection_name=filter_group_name, output_filepath=index_filename)
         # Filter the trajectory
         # Gromacs can not read mmCIF so we give it a PDB, where chains do not matter
         input_structure = Structure.from_file(input_structure_file.path)
@@ -103,7 +104,7 @@ def filter_atoms (
                 input_topology_file.path,
                 input_trajectory_file.path,
                 output_topology_file.path,
-                atom_selection = keep_selection.to_vmd()
+                atom_selection=keep_selection.to_vmd()
             )
             # Double check the amout of atoms in the topology after filtering
             pt_topology = pt.load_topology(filename=output_topology_file.path)
@@ -113,7 +114,7 @@ def filter_atoms (
         elif input_topology_file.format == 'top':
             # Molecules whose definition is missing (e.g. water when the force field is not given) are
             # matched to the structure residues, so we need the residue of every atom
-            atom_residues = [ atom.residue_index for atom in reference_structure.atoms ]
+            atom_residues = [atom.residue_index for atom in reference_structure.atoms]
             topology_atoms_count = get_gromacs_topology_atom_count(input_topology_file.path, atom_residues)
             print(f'Topology atoms count: {topology_atoms_count}')
             if filtered_structure_atoms_count < topology_atoms_count:
@@ -211,13 +212,14 @@ def filter_atoms (
     if output_topology_file != MISSING_TOPOLOGY and not output_topology_file.exists:
         output_topology_file.set_symlink_to(input_topology_file)
 
+
 # Set a function to filter the standard topology file
 # WARNING: This function has not been checked in depth to work properly
-def standard_topology_filter (
-    input_topology_file : 'File',
-    reference_structure : 'Structure',
-    parsed_filter_selection : 'Selection',
-    output_topology_file : 'File'):
+def standard_topology_filter(
+    input_topology_file: 'File',
+    reference_structure: 'Structure',
+    parsed_filter_selection: 'Selection',
+    output_topology_file: 'File'):
 
     # Load the topology
     topology = None
@@ -230,15 +232,15 @@ def standard_topology_filter (
     chain_indices = reference_structure.get_selection_chain_indices(parsed_filter_selection)
 
     # Set backmapping
-    atom_backmapping = { old_index: new_index for new_index, old_index in enumerate(atom_indices) }
-    residue_backmapping = { old_index: new_index for new_index, old_index in enumerate(residue_indices) }
-    chain_backmapping = { old_index: new_index for new_index, old_index in enumerate(chain_indices) }
+    atom_backmapping = {old_index: new_index for new_index, old_index in enumerate(atom_indices)}
+    residue_backmapping = {old_index: new_index for new_index, old_index in enumerate(residue_indices)}
+    chain_backmapping = {old_index: new_index for new_index, old_index in enumerate(chain_indices)}
 
     # Set a function to get substract specific values of a list given by its indices
-    def filter_by_indices (values : list, indices : list[int]) -> list:
+    def filter_by_indices(values: list, indices: list[int]) -> list:
         if values == None:
             return None
-        return [ values[i] for i in indices ]
+        return [values[i] for i in indices]
 
     # Filter atomwise fields
     atom_names = filter_by_indices(topology['atom_names'], atom_indices)
@@ -247,7 +249,7 @@ def standard_topology_filter (
 
     # Handle atom fields which require backmapping
     old_atom_residue_indices = filter_by_indices(topology['atom_residue_indices'], atom_indices)
-    atom_residue_indices = [ residue_backmapping[index] for index in old_atom_residue_indices ]
+    atom_residue_indices = [residue_backmapping[index] for index in old_atom_residue_indices]
     atom_bonds = None
     raw_atom_bonds = topology.get('atom_bonds', None)
     if raw_atom_bonds:
@@ -256,7 +258,7 @@ def standard_topology_filter (
         # Atoms with missing bonds keep the missing bonds flag
         atom_bonds = [
             bonds if bonds == JSON_SERIALIZABLE_MISSING_BONDS else
-            [ atom_backmapping[bond] for bond in bonds if bond in atom_backmapping ]
+            [atom_backmapping[bond] for bond in bonds if bond in atom_backmapping]
             for bonds in old_atom_bonds
         ]
 
@@ -267,18 +269,18 @@ def standard_topology_filter (
     # Handle residue fields which require backmapping
     residue_indices_set = set(residue_indices)
     old_residue_chain_indices = filter_by_indices(topology['residue_chain_indices'], residue_indices)
-    residue_chain_indices = [ chain_backmapping[index] for index in old_residue_chain_indices ]
+    residue_chain_indices = [chain_backmapping[index] for index in old_residue_chain_indices]
     # Handle icodes if they exist
     residue_icodes = None
     raw_residue_icodes = topology['residue_icodes']
     if raw_residue_icodes:
         # Filter icodes
         # Note that residue indices are strings here since they are JSON keys
-        old_residue_icodes = { int(index): icode for index, icode in raw_residue_icodes.items() if int(index) in residue_indices_set }
+        old_residue_icodes = {int(index): icode for index, icode in raw_residue_icodes.items() if int(index) in residue_indices_set}
         # Backmap icodes
-        residue_icodes = { residue_backmapping[index]: icode for index, icode in old_residue_icodes.items() }
+        residue_icodes = {residue_backmapping[index]: icode for index, icode in old_residue_icodes.items()}
     # Handle PBC residues
-    pbc_residues = [ residue_backmapping[index] for index in topology.get('pbc_residues', []) if index in residue_indices_set ]
+    pbc_residues = [residue_backmapping[index] for index in topology.get('pbc_residues', []) if index in residue_indices_set]
 
     # Handle chainwise fields
     chain_names = filter_by_indices(topology['chain_names'], chain_indices)
@@ -293,14 +295,14 @@ def standard_topology_filter (
     if raw_references:
         residue_reference_numbers = filter_by_indices(topology['residue_reference_numbers'], residue_indices)
         old_residue_reference_indices = filter_by_indices(topology['residue_reference_indices'], residue_indices)
-        reference_indices = [ index for index in set(old_residue_reference_indices) if index != None ]
-        references_backmapping = { old_index: new_index for new_index, old_index in enumerate(reference_indices) }
-        references = [ raw_references[old_index] for old_index in references_backmapping.keys() ]
+        reference_indices = [index for index in set(old_residue_reference_indices) if index != None]
+        references_backmapping = {old_index: new_index for new_index, old_index in enumerate(reference_indices)}
+        references = [raw_references[old_index] for old_index in references_backmapping.keys()]
         raw_reference_types = topology.get('reference_types', None)
         if raw_reference_types:
-            reference_types = [ raw_reference_types[old_index] for old_index in references_backmapping.keys() ]
-        references_backmapping[None] = None # To residues with no reference
-        residue_reference_indices = [ references_backmapping[index] for index in old_residue_reference_indices ]
+            reference_types = [raw_reference_types[old_index] for old_index in references_backmapping.keys()]
+        references_backmapping[None] = None  # To residues with no reference
+        residue_reference_indices = [references_backmapping[index] for index in old_residue_reference_indices]
 
     # Set the filtered topology
     output_topology = {

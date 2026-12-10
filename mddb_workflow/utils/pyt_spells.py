@@ -13,10 +13,10 @@ pytraj_supported_structure_formats = {'prmtop', 'pdb', 'mol2', 'psf', 'cif', 'sd
 pytraj_supported_trajectory_formats = {'xtc', 'trr', 'crd', 'mdcrd', 'nc', 'dcd'}
 
 
-def get_pytraj_trajectory (
-    input_topology_filename : str,
-    input_trajectory_filename : str,
-    atom_selection : Optional['Selection'] = None):
+def get_pytraj_trajectory(
+    input_topology_filename: str,
+    input_trajectory_filename: str,
+    atom_selection: Optional['Selection'] = None):
     """Get the whole trajectory as a generator."""
     # Topology is mandatory to setup the pytraj trajectory
     if not input_topology_filename:
@@ -59,11 +59,11 @@ def get_pytraj_trajectory (
     return pyt_trajectory
 
 
-def get_reduced_pytraj_trajectory (
-    input_topology_filename : str,
-    input_trajectory_filename : str,
-    snapshots : int,
-    reduced_trajectory_frames_limit : int):
+def get_reduced_pytraj_trajectory(
+    input_topology_filename: str,
+    input_trajectory_filename: str,
+    snapshots: int,
+    reduced_trajectory_frames_limit: int):
     """Get the reduced trajectory.
     WARNING: The final number of frames may be the specifided or less.
     """
@@ -84,13 +84,14 @@ def get_reduced_pytraj_trajectory (
     reduced_pt_trajectory = pt_trajectory[0:snapshots:frame_step]
     return reduced_pt_trajectory, frame_step, reduced_frame_count
 
+
 # Get the frame count from any trajectory format
 # WARNING: There is a function for XTC format only which is way faster
 # LORE: This was tried also with mdtraj's iterload but pytraj was way faster
-def get_frames_count (
-    structure_file : 'File',
-    trajectory_file : 'File',
-    verbose : bool = True) -> int:
+def get_frames_count(
+    structure_file: 'File',
+    trajectory_file: 'File',
+    verbose: bool = True) -> int:
     """Get the trajectory frames count."""
     if verbose: print('-> Counting number of frames')
 
@@ -114,6 +115,8 @@ def get_frames_count (
         raise InputError('Something went wrong when reading the trajectory')
 
     return frames
+
+
 # Set function supported formats
 get_frames_count.format_sets = [
     {
@@ -124,12 +127,13 @@ get_frames_count.format_sets = [
     }
 ]
 
+
 # DANI: Note that a PRMTOP file is not a structure but a topology
 # DANI: However it is important that the argument is called 'structure' for the format finder
-def filter_topology (
-    input_structure_file : str,
-    output_structure_file : str,
-    input_selection : 'Selection'
+def filter_topology(
+    input_structure_file: str,
+    output_structure_file: str,
+    input_selection: 'Selection'
 ):
     """Filter topology atoms."""
     # Generate a pytraj mask with the desired selection
@@ -167,7 +171,8 @@ filter_topology.format_sets = [
 # Thus we can directly compare numpy's float64 equality
 NETCDF_MISSING_VALUE = np.float64(9.969209968386869e+36)
 
-def find_first_corrupted_frame (input_topology_filepath : str, input_trajectory_filepath : str) -> Optional[int]:
+
+def find_first_corrupted_frame(input_topology_filepath: str, input_trajectory_filepath: str) -> Optional[int]:
     """Find the first corrupted frame number with NaN or all zero coordinates,
     given a corrupted NetCDF file, whose first frames may be read by pytraj.
     """
@@ -196,7 +201,8 @@ def find_first_corrupted_frame (input_topology_filepath : str, input_trajectory_
             return f
     return None
 
-def find_all_corrupted_frames (input_topology_filepath : str, input_trajectory_filepath : str) -> list[int]:
+
+def find_all_corrupted_frames(input_topology_filepath: str, input_trajectory_filepath: str) -> list[int]:
     """Find all corrupted frame numbers with NaN or zero coordinates. Frame numbers will be in order."""
     corrupted_frames = []
     # Iterload the trajectory to pytraj
@@ -223,7 +229,7 @@ def find_all_corrupted_frames (input_topology_filepath : str, input_trajectory_f
     return corrupted_frames
 
 
-def get_average_structure (structure_file : 'File', trajectory_file : 'File', output_file : 'File'):
+def get_average_structure(structure_file: 'File', trajectory_file: 'File', output_file: 'File'):
     """Get an average structure from a trajectory.
     This process is carried by pytraj, since the Gromacs average may be displaced.
     """

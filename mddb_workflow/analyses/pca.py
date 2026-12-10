@@ -10,17 +10,18 @@ from mddb_workflow.utils.auxiliar import warn, save_json
 from mddb_workflow.utils.constants import OUTPUT_PCA_FILENAME, OUTPUT_PCA_PROJECTION_PREFIX
 from mddb_workflow.utils.type_hints import *
 
-def pca (
-    structure_file : 'File',
-    trajectory_file : 'File',
-    output_directory : str,
-    snapshots : int,
-    structure : 'Structure',
-    pca_fit_selection : str,
-    pca_analysis_selection : str,
-    pbc_selection : 'Selection',
-    frames_limit : int = 2000,
-    projection_frames : int = 20
+
+def pca(
+    structure_file: 'File',
+    trajectory_file: 'File',
+    output_directory: str,
+    snapshots: int,
+    structure: 'Structure',
+    pca_fit_selection: str,
+    pca_analysis_selection: str,
+    pbc_selection: 'Selection',
+    frames_limit: int = 2000,
+    projection_frames: int = 20
 ) -> dict:
     """Perform a PCA analysis on the trajectory."""
     # Set output filepaths
@@ -64,7 +65,7 @@ def pca (
     # Check if all coordinates got identical
     # This is a MDtraj bug which may appear with wide spaced systems
     # https://github.com/mdtraj/mdtraj/issues/2108
-    coordinates_sample = set([ tuple(coord) for coord in mdtraj_trajectory.xyz[0][0:5] ])
+    coordinates_sample = set([tuple(coord) for coord in mdtraj_trajectory.xyz[0][0:5]])
     if len(coordinates_sample) == 1:
         warn('There was a problem with MDtraj due to your system being too wide spaced. Attempting to fix...')
         del mdtraj_trajectory
@@ -91,7 +92,7 @@ def pca (
     # Get eigenvalues
     # Multiply values by 100 since values are in namometers (squared) and we want Ångstroms
     raw_eigenvalues = pca.explained_variance_.tolist()
-    eigenvalues = [ ev * 100 for ev in raw_eigenvalues ]
+    eigenvalues = [ev * 100 for ev in raw_eigenvalues]
     # Get eigenvectors
     raw_eigenvectors = pca.components_
 
@@ -110,7 +111,7 @@ def pca (
         if value < cutoff: break
         # This logic was copied from here:
         # https://userguide.mdanalysis.org/stable/examples/analysis/reduced_dimensions/pca.html
-        eigenvector = [ float(v) for v in raw_eigenvectors[i] ]
+        eigenvector = [float(v) for v in raw_eigenvectors[i]]
         frame_projections = transformed[i]
         offset = np.outer(frame_projections, eigenvector)
         trajectory_projection = mean + offset
@@ -121,14 +122,14 @@ def pca (
         max_projection = max(frame_projections)
         min_projection = min(frame_projections)
         projection_step = (max_projection - min_projection) / (projection_frames - 1)
-        selected_projections = [ min_projection + projection_step * s for s in range(projection_frames) ]
-        selected_coordinates = [ coordinates[get_closer_value_index(frame_projections, p)] for p in selected_projections ]
+        selected_projections = [min_projection + projection_step * s for s in range(projection_frames)]
+        selected_coordinates = [coordinates[get_closer_value_index(frame_projections, p)] for p in selected_projections]
         # Load coordinates in mdtraj and export the trajectory to xtc
         trajectory_projection = mdt.Trajectory(selected_coordinates, mdtraj_trajectory.topology)
         trajectory_projection_filename = output_trajectory_projections_prefix + '_' + str(i+1).zfill(2) + '.xtc'
         trajectory_projection.save_xtc(trajectory_projection_filename)
         # Save projections to be further exported to json
-        projections.append([ float(v) for v in frame_projections ])
+        projections.append([float(v) for v in frame_projections])
 
     # DANI: Usa esto para generar una estructura (pdb) que te permita visualizar las trajectory projections
     #trajectory_projection[0].save_pdb('pca.trajectory_projection_structure.pdb')
@@ -143,7 +144,8 @@ def pca (
     # Finally, export the analysis in json format
     save_json({'data': data}, output_analysis_filepath)
 
+
 # Given an array with numbers, get the index of the value which is closer
-def get_closer_value_index (list : list, value : float) -> int:
-    distances = [ abs(value-v) for v in list ]
+def get_closer_value_index(list: list, value: float) -> int:
+    distances = [abs(value-v) for v in list]
     return min(range(len(distances)), key=distances.__getitem__)

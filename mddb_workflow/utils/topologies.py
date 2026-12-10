@@ -24,10 +24,11 @@ AMBER_FLAG_FORMAT_TYPES = {
     '5E16.8': float,
 }
 
+
 # Unified class to read topologies of multiple formats
 # This class relies in other readers and reads what others do not reach
 class Topology:
-    def __init__ (self, file : 'File'):
+    def __init__(self, file: 'File'):
         self.file = file
         self.format = file.format
         # Set internal variables
@@ -35,7 +36,7 @@ class Topology:
         self._flag_summary = None
 
     # Read topology file content
-    def read_raw_content (self):
+    def read_raw_content(self):
         # If we already read the content then return it
         if self._raw_content: return self._raw_content
         # TPR topologies are not readable as they are, since they are in binary format
@@ -51,7 +52,7 @@ class Topology:
 
     # Amber topologies only
     # Set a summary with all the available falgs and their lines
-    def get_flag_summary (self) -> dict:
+    def get_flag_summary(self) -> dict:
         # If we already made the summary then return it
         if self._flag_summary: return self._flag_summary
         # Otherwise build the summary
@@ -73,7 +74,7 @@ class Topology:
                 format = format_match[1]
                 format_type = AMBER_FLAG_FORMAT_TYPES[format]
                 # Set the new flag lines dict
-                last_flag_lines = { 'type': format_type, 'from': line_number }
+                last_flag_lines = {'type': format_type, 'from': line_number}
                 summary[flag] = last_flag_lines
             line_number += 1
         # Finish the last summary lines
@@ -92,7 +93,7 @@ class Topology:
     #   ANGLES_INC_HYDROGEN, ANGLES_WITHOUT_HYDROGEN, DIHEDRALS_INC_HYDROGEN, DIHEDRALS_WITHOUT_HYDROGEN,
     #   EXCLUDED_ATOMS_LIST, HBOND_ACOEF, HBOND_BCOEF, HBCUT, AMBER_ATOM_TYPE, TREE_CHAIN_CLASSIFICATION,
     #   JOIN_ARRAY, IROTAT, RADIUS_SET, RADII, SCREEN, IPOL
-    def mine_amber_flag (self, flag : str) -> list:
+    def mine_amber_flag(self, flag: str) -> list:
         # Find the lines to be read
         summary = self.flag_summary[flag]
         # Get the type of data in the flag content
@@ -111,12 +112,12 @@ class Topology:
             if flag_type == str: values += string_values
             # Otherwise parse strings to numeric values if required
             # Note that flag_type may be int or float
-            else: values += [ flag_type(value) for value in string_values ]
+            else: values += [flag_type(value) for value in string_values]
         return values
 
     # Get the simulation box vectors in Ångstroms (rows of the box matrix)
     # Return None if the topology has no box
-    def get_box (self) -> Optional[np.ndarray]:
+    def get_box(self) -> Optional[np.ndarray]:
         if self.format == 'prmtop': return self._get_box_amber()
         if self.format == 'tpr': return self._get_box_tpr()
         return None
@@ -124,7 +125,7 @@ class Topology:
     # Amber topologies only
     # Amber stores only the box lengths and the beta angle
     # https://ambermd.org/FileFormats.php
-    def _get_box_amber (self) -> Optional[np.ndarray]:
+    def _get_box_amber(self) -> Optional[np.ndarray]:
         ifbox = self.mine_amber_flag('POINTERS')[AMBER_IFBOX_POINTER]
         if ifbox == 0: return None
         beta, a, b, c = self.mine_amber_flag('BOX_DIMENSIONS')
@@ -134,26 +135,26 @@ class Topology:
         return np.array(lengths_and_angles_to_box_vectors(a, b, c, alpha, beta, gamma))
 
     # GROMACS topologies only
-    def _get_box_tpr (self) -> Optional[np.ndarray]:
+    def _get_box_tpr(self) -> Optional[np.ndarray]:
         vectors = []
         for line in self.raw_content.split('\n'):
             match = re.search(GROMACS_TPR_BOX_VECTOR_REGEX, line)
-            if match: vectors.append([ float(value) for value in match[1].split(',') ])
+            if match: vectors.append([float(value) for value in match[1].split(',')])
         if len(vectors) != 3: raise RuntimeError(f'Failed to mine the box from tpr file "{self.file.path}"')
-        box = np.array(vectors) * 10 # nm -> Å
+        box = np.array(vectors) * 10  # nm -> Å
         # Systems with no periodic boundary conditions have an all-zero box
         if not np.any(box): return None
         return box
 
     # Get dihedrals data in a standarized format
-    def get_dihedrals_data (self) -> list[dict]:
+    def get_dihedrals_data(self) -> list[dict]:
         if self.format == 'prmtop': return self._get_dihedrals_data_amber()
         raise ValueError(f'Reading dihedrals data is not supported in {self.format} topologies')
 
     # Amber topologies only
     # Get dihedrals data in a standarized format
     # https://ambermd.org/FileFormats.php
-    def _get_dihedrals_data_amber (self) -> list[dict]:
+    def _get_dihedrals_data_amber(self) -> list[dict]:
         # Get dihedral-related values from the topology
         including_hydrogens = self.mine_amber_flag('DIHEDRALS_INC_HYDROGEN')
         excluding_hydrogens = self.mine_amber_flag('DIHEDRALS_WITHOUT_HYDROGEN')
@@ -186,7 +187,7 @@ class Topology:
             # We make a tuple out of atom indices so we can use them as keys to group dihedrals
             # Note that some dihedrals have multiple terms
             encrypted_atom_indices = dihedral_numbers[0:4]
-            atom_indices = tuple([ int(abs(index)/3) for index in encrypted_atom_indices ])
+            atom_indices = tuple([int(abs(index)/3) for index in encrypted_atom_indices])
             ignored_1_4_energies = dihedral_numbers[2] < 0
             dihedral_type = dihedral_numbers[4]
             # Get the correspondong dihedral constants
@@ -201,7 +202,7 @@ class Topology:
             dihedral_data = dihedrals_data.get(atom_indices, None)
             if dihedral_data == None:
                 # Create a new object if this is the first time to access this specific dihedral
-                dihedral_data = { 'atom_indices': atom_indices, 'terms': [] }
+                dihedral_data = {'atom_indices': atom_indices, 'terms': []}
                 # Get end atom indices
                 atom1_index = atom_indices[0]
                 atom4_index = atom_indices[3]

@@ -306,7 +306,7 @@ def make_chain_reference(sequence: str) -> str | None:
         if filepath.exists(): return None
         # Sequences shorter than 3 residues are not run, as in the chains task
         interproscan = clean_interproscan_result(run_local_interproscan(sequence)) if len(sequence) > 2 else None
-        reference = { 'sequence': sequence, 'version': CHAINS_VERSION, 'interproscan': interproscan }
+        reference = {'sequence': sequence, 'version': CHAINS_VERSION, 'interproscan': interproscan}
         # Write it with a temporary name so an interrupted write is never taken as a reference
         incomplete_filepath = filepath.with_suffix(f'.{os.getpid()}.part')
         save_json(reference, str(incomplete_filepath))

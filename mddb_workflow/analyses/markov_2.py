@@ -14,15 +14,16 @@ from mddb_workflow.tools.get_screenshot import get_screenshot
 from mddb_workflow.utils.auxiliar import save_json
 from mddb_workflow.utils.type_hints import *
 
-def markov (
-    input_topology_filename : str,
-    input_trajectory_filename : str,
-    output_analysis_filename : str,
-    structure : 'Structure',
-    populations : list[float],
-    transitions : list[list[float]],
-    cg_selection : 'Selection',
-    nodes_number : int = 20,
+
+def markov(
+    input_topology_filename: str,
+    input_trajectory_filename: str,
+    output_analysis_filename: str,
+    structure: 'Structure',
+    populations: list[float],
+    transitions: list[list[float]],
+    cg_selection: 'Selection',
+    nodes_number: int = 20,
 ):
 
     print('-> Running Markov analysis')
@@ -38,7 +39,7 @@ def markov (
         return
 
     # Get the numbers of frames with highest populations
-    population_per_frames = [ (population, frame) for frame, population in enumerate(populations) ]
+    population_per_frames = [(population, frame) for frame, population in enumerate(populations)]
     highest_populations = []
     highest_population_frames = []
     for population, frame in sorted(population_per_frames, reverse=True)[0:nodes_number]:
@@ -82,7 +83,7 @@ def markov (
         # Update the current frame log
         print(f'  Screenshot {i}/{frame_count}', end='\r')
         # Get the actual coordinates
-        coordinates = frame.xyz[0] * 10 # We multiply by to restor Ångstroms
+        coordinates = frame.xyz[0] * 10  # We multiply by to restor Ångstroms
         # Update the reference structure coordinates
         reference_structure.set_new_coordinates(coordinates)
         # Set the screenshot filename

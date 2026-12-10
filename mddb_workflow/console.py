@@ -250,8 +250,8 @@ def main():
         parser.print_help()
     # If user wants to run the workflow
     elif subcommand == "run":
-        # Get arguments in a dict copy, so we do not mutate the original 
-        dict_args = { k:v for k,v in vars(args).items() }
+        # Get arguments in a dict copy, so we do not mutate the original
+        dict_args = {k: v for k, v in vars(args).items()}
         # Remove arguments not related to this subcommand
         del dict_args['subcommand']
         # Remove common arguments from the dict as well
@@ -682,8 +682,8 @@ def main():
             )
         # If the user wants to run the NASSA analysis with the config file already created and the analysis name provided
         else:
-            # Get arguments in a dict copy, so we do not mutate the original 
-            dict_args = { k:v for k,v in vars(args).items() }
+            # Get arguments in a dict copy, so we do not mutate the original
+            dict_args = {k: v for k, v in vars(args).items()}
             del dict_args['subcommand']
             # Call the actual main function
             workflow_nassa(
@@ -738,6 +738,7 @@ def main():
             update_projects(node_alias, args.loader, args.accessions, args.query,
                 trust=args.trust, mercy=args.mercy, faith=args.faith,
                 include=args.include, exclude=args.exclude)
+
 
 # Define a common parser running in top of all others
 # This arguments declared here are available among all subparsers
@@ -1045,6 +1046,8 @@ ds_view = dataset_subparsers.add_parser("view", formatter_class=CustomHelpFormat
 ds_view.add_argument("-p", "--project_path", help='Path to the project.', required=True)
 for flags, kwargs in view_shared_args:
     ds_view.add_argument(*flags, **kwargs)
+
+
 # Common query parser for dataset subcommands
 # Some subcommands use only some states by default
 def make_query_parser(default_state: list[str] = []) -> ArgumentParser:
@@ -1063,6 +1066,8 @@ def make_query_parser(default_state: list[str] = []) -> ArgumentParser:
         help="Filter projects by the tags of their current warnings using glob patterns (e.g. '-wn pbcontacts')." +
         " Warnings in the MDs of the project count as well. Pass the flag alone to get projects with any warning.")
     return parser
+
+
 query_parser = make_query_parser()
 # Scope filter only for subcommands which display both projects and MDs
 scope_parser = ArgumentParser(add_help=False)

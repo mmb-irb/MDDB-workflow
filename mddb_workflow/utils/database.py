@@ -57,10 +57,12 @@ def read_url(request_url: str, output_file: Optional['File'] = None, show_progre
     # The length is the number of bytes still expected and it is None when the server does not say the size
     if response.length: raise http.client.IncompleteRead(b'', response.length)
 
+
 # Read URLs retrying when there are network or server problems
 read_url_retried = retry_request(read_url)
 # Read URLs of things which must exist, so they are also retried if not found
 read_existing_url_retried = retry_request(read_url, retry_not_found=True)
+
 
 def get_available_nodes() -> dict[str, str]:
     nodes_url = f'{GLOBAL_SERVER_URL}rest/current/nodes'
@@ -340,11 +342,11 @@ class Database:
         except Exception as error:
             raise RuntimeError(f'Something went wrong with the MDposit request {request_url} with error: {error}')
 
-    def get_all_refences_data (self , reference_type: str, page_limit: int = 100, verbose : bool = True) -> list[dict]:
+    def get_all_refences_data(self, reference_type: str, page_limit: int = 100, verbose: bool = True) -> list[dict]:
         """Get all references data for a specific reference type from the MDDB database."""
         # Make the first request to know the number of available references
         first_request_url = f'{self.url}rest/v1/references/{reference_type}?limit={page_limit}'
-        if verbose: print() # Print an empty line for the further reprint
+        if verbose: print()  # Print an empty line for the further reprint
         try:
             if verbose: reprint(f'Requesting first page -> {first_request_url}')
             first_response = json.loads(read_url_retried(first_request_url).decode("utf-8", errors='ignore'))
@@ -381,11 +383,12 @@ class Database:
         """Get the accessions of all projects in the MDDB database.
         If a search query is passed then only the matching projects are returned.
         Return the number of projects and a generator which yields the accessions one by one.
-        Only the first page is requested here, further pages are requested on demand while iterating."""
+        Only the first page is requested here, further pages are requested on demand while iterating.
+        """
         # Ask only for the accession to make the requests light
         first_request_url = f'{self.url}rest/v1/projects?limit={page_limit}&projection={{"accession":1}}'
         if search: first_request_url += f'&search={urllib.parse.quote(search)}'
-        if verbose: print() # Print an empty line for the further reprint
+        if verbose: print()  # Print an empty line for the further reprint
         try:
             if verbose: reprint(f'Requesting first page -> {first_request_url}')
             first_response = json.loads(read_url_retried(first_request_url).decode("utf-8", errors='ignore'))

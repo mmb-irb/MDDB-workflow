@@ -8,12 +8,14 @@ if len(argv) < 2:
 # Get target filepaths from user arguments
 target_filepaths = argv[1:]
 
+
 # Set a function to round numbers to cents
-def rount_to_cents (value : float) -> float:
+def rount_to_cents(value: float) -> float:
     return round(value * 100) / 100
 
+
 # Mine cmip output pdb files, sum their energies and log the result
-def mine_cmip_output (target_filepath : str):
+def mine_cmip_output(target_filepath: str):
     atom_energies = []
     with open(target_filepath, 'r') as file:
         lines = list(file)
@@ -44,6 +46,7 @@ def mine_cmip_output (target_filepath : str):
     total_es = rount_to_cents(total_es)
     total_both = rount_to_cents(total_both)
     print(f' Total energies in {target_filepath}: vmd {total_vdw}, es {total_es}, both {total_both}')
+
 
 # Mine and log energies for every input file
 for target_filepath in target_filepaths:

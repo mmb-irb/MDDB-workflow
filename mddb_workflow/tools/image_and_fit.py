@@ -158,7 +158,7 @@ def image_and_fit(
         atom_groups = find_no_jump_groups(topology_bonds, structure)
         must_translate = translation != [0, 0, 0]
         if must_translate: print(f'  Translation: {translation[0]} {translation[1]} {translation[2]} nm')
-        atom_residues = np.array([ atom.residue_index for atom in structure.atoms ])
+        atom_residues = np.array([atom.residue_index for atom in structure.atoms])
         prepare_first_frame = lambda positions, box_vectors: place_first_frame(
             positions, box_vectors, atom_residues, center_selection.atom_indices, must_translate)
         # Input and output trajectories may be the same file so we write an intermediate file
@@ -350,7 +350,7 @@ def place_first_frame(
     selected_residues = np.unique(atom_residues[selected_atom_indices], return_inverse=True)[1]
     fractional = positions[selected_atom_indices] @ inverse_box
     sizes = np.bincount(selected_residues)
-    centers = np.stack([ np.bincount(selected_residues, weights=fractional[:, axis]) / sizes for axis in range(3) ], axis=1)
+    centers = np.stack([np.bincount(selected_residues, weights=fractional[:, axis]) / sizes for axis in range(3)], axis=1)
     positions[selected_atom_indices] -= np.floor(centers)[selected_residues] @ box_vectors
     return positions
 
@@ -370,7 +370,7 @@ def find_bond_tree(atom_bonds: list[list[int]], structure: 'Structure') -> tuple
         if bonds == MISSING_BONDS:
             pairs.append((structure.atoms[atom_index].residue.atom_indices[0], atom_index))
             continue
-        pairs += [ (atom_index, bonded) for bonded in bonds if atom_index < bonded ]
+        pairs += [(atom_index, bonded) for bonded in bonds if atom_index < bonded]
     pairs = np.array(pairs, dtype=int).reshape(-1, 2)
     graph = coo_matrix((np.ones(len(pairs), dtype=bool), (pairs[:, 0], pairs[:, 1])), shape=(atom_count, atom_count))
     _, atom_fragments = connected_components(graph, directed=False)
@@ -460,8 +460,8 @@ def put_fragments_in_box(
                     positions -= boundary_center * box_vectors[boundary_axis]
                 if len(boxed_atom_indices) > 0:
                     fractional = positions[boxed_atom_indices] @ inverse_box
-                    centers = np.stack([ np.bincount(boxed_atom_fragments, weights=fractional[:, axis]) / boxed_fragment_sizes
-                        for axis in range(3) ], axis=1)
+                    centers = np.stack([np.bincount(boxed_atom_fragments, weights=fractional[:, axis]) / boxed_fragment_sizes
+                        for axis in range(3)], axis=1)
                     positions[boxed_atom_indices] -= np.floor(centers)[boxed_atom_fragments] @ box_vectors
                 output_xyz[i] = keep_on_xtc_grid(input_positions, positions)
             writer.write(output_xyz, time=time, step=step, box=boxes)
@@ -469,9 +469,9 @@ def put_fragments_in_box(
 
 # Atom names which fitting tools usually pick from every residue
 # Backbone atoms as the workflow fits them, backbone atoms with oxygens (e.g. VMD backbone) and alpha carbons or phosphorus
-FIT_BACKBONE_ATOM_NAMES = { 'N', 'CA', 'C', 'P', "O5'", "O3'", "C5'", "C4'", "C3'" }
-FIT_BACKBONE_OXYGEN_ATOM_NAMES = FIT_BACKBONE_ATOM_NAMES | { 'O', 'OP1', 'OP2', 'O1P', 'O2P' }
-FIT_ALPHA_ATOM_NAMES = { 'CA', 'P' }
+FIT_BACKBONE_ATOM_NAMES = {'N', 'CA', 'C', 'P', "O5'", "O3'", "C5'", "C4'", "C3'"}
+FIT_BACKBONE_OXYGEN_ATOM_NAMES = FIT_BACKBONE_ATOM_NAMES | {'O', 'OP1', 'OP2', 'O1P', 'O2P'}
+FIT_ALPHA_ATOM_NAMES = {'CA', 'P'}
 
 
 def is_coarse_grain(structure: 'Structure') -> bool:
@@ -483,8 +483,8 @@ def get_atom_masses(structure: 'Structure') -> np.ndarray:
     """Get the mass of every atom from its element.
     Dummy atoms (e.g. virtual sites) have no mass.
     """
-    return np.array([ 0 if atom.element == DUMMY_ATOM_ELEMENT else mdt.element.get_by_symbol(atom.element).mass
-        for atom in structure.atoms ])
+    return np.array([0 if atom.element == DUMMY_ATOM_ELEMENT else mdt.element.get_by_symbol(atom.element).mass
+        for atom in structure.atoms])
 
 
 def get_fit_weights(structure: 'Structure') -> np.ndarray:
@@ -558,10 +558,10 @@ def get_fit_atom_picks(structure: 'Structure') -> list[tuple[str, np.ndarray]]:
     atoms = structure.atoms
     return [
         ('all atoms', np.ones(len(atoms), dtype=bool)),
-        ('heavy atoms', np.array([ atom.element != 'H' for atom in atoms ])),
-        ('backbone', np.array([ atom.name in FIT_BACKBONE_ATOM_NAMES for atom in atoms ])),
-        ('backbone with oxygens', np.array([ atom.name in FIT_BACKBONE_OXYGEN_ATOM_NAMES for atom in atoms ])),
-        ('alpha carbons or phosphorus', np.array([ atom.name in FIT_ALPHA_ATOM_NAMES for atom in atoms ])),
+        ('heavy atoms', np.array([atom.element != 'H' for atom in atoms])),
+        ('backbone', np.array([atom.name in FIT_BACKBONE_ATOM_NAMES for atom in atoms])),
+        ('backbone with oxygens', np.array([atom.name in FIT_BACKBONE_OXYGEN_ATOM_NAMES for atom in atoms])),
+        ('alpha carbons or phosphorus', np.array([atom.name in FIT_ALPHA_ATOM_NAMES for atom in atoms])),
     ]
 
 
@@ -570,7 +570,7 @@ def get_fit_weightings(structure: 'Structure') -> list[tuple[str, np.ndarray]]:
     Weights are ones (i.e. no weights) or the masses.
     Masses are not used in coarse grain structures, since beads have no element mass.
     """
-    weightings = [ ('no weights', np.ones(structure.atom_count)) ]
+    weightings = [('no weights', np.ones(structure.atom_count))]
     if not is_coarse_grain(structure): weightings.append(('masses', get_atom_masses(structure)))
     return weightings
 
@@ -585,8 +585,8 @@ def get_fit_atom_choices(
     """
     choices = []
     for _, mask in atom_picks:
-        picked_atom_indices = [ [ index for index in indices if mask[index] ] for indices in residue_atom_indices ]
-        choices += [ (picked_atom_indices, weights) for _, weights in weightings ]
+        picked_atom_indices = [[index for index in indices if mask[index]] for indices in residue_atom_indices]
+        choices += [(picked_atom_indices, weights) for _, weights in weightings]
     return choices
 
 
@@ -607,8 +607,8 @@ def get_usual_fit_groups(
     selected[selection.atom_indices] = True
     ions = np.zeros(structure.atom_count, dtype=bool)
     ions[structure.select_ions().atom_indices] = True
-    atom_sets = [ ('atoms not under PBC', selected), ('atoms not under PBC and ions', selected | ions) ]
-    for name, molecule_selection in [ ('protein', structure.select_protein()), ('nucleic acids', structure.select_nucleic()) ]:
+    atom_sets = [('atoms not under PBC', selected), ('atoms not under PBC and ions', selected | ions)]
+    for name, molecule_selection in [('protein', structure.select_protein()), ('nucleic acids', structure.select_nucleic())]:
         in_molecules = np.zeros(structure.atom_count, dtype=bool)
         in_molecules[molecule_selection.atom_indices] = True
         atom_sets.append((name, selected & in_molecules))
@@ -650,8 +650,8 @@ def check_fitted_trajectory(
     frames = read_xtc_sample_frames(trajectory_file)
     atom_picks, weightings = get_fit_atom_picks(structure), get_fit_weightings(structure)
     selected_atom_indices = set(selection.atom_indices)
-    residue_atom_indices = [ [ index for index in residue.atom_indices if index in selected_atom_indices ] for residue in structure.residues ]
-    residue_atom_indices = [ atom_indices for atom_indices in residue_atom_indices if atom_indices ]
+    residue_atom_indices = [[index for index in residue.atom_indices if index in selected_atom_indices] for residue in structure.residues]
+    residue_atom_indices = [atom_indices for atom_indices in residue_atom_indices if atom_indices]
     # Find if the trajectory was fitted (or centered) to a group of atoms, which may be a part of the system only
     fitted_groups = find_fitted_groups(frames, get_fit_atom_choices(residue_atom_indices, atom_picks, weightings))
     candidate_groups = get_usual_fit_groups(structure, selection, atom_picks, weightings)
@@ -675,7 +675,7 @@ def check_fitted_trajectory(
         print(' The trajectory seems to be fitted in rotation, but NOT in translation')
     fitted = translation_fitted and rotation_fitted
     if not rotation_fitted: return fitted, False
-    boxes = [ box for _, box in frames ]
+    boxes = [box for _, box in frames]
     if not all(box is not None and box.any() for box in boxes):
         warn('The trajectory seems to be fitted already, but it has no box.\n'
             ' Periodic boundary conditions are probably broken, so the imaging will probably fail.')
@@ -708,11 +708,11 @@ def is_imaging_needed(
     if atom_bonds:
         if len(atom_bonds) != structure.atom_count:
             raise InputError(f'Topology bonds have {len(atom_bonds)} atoms, but the structure has {structure.atom_count} atoms')
-        pairs = [ (atom_index, bonded) for atom_index, bonds in enumerate(atom_bonds) for bonded in bonds
-            if atom_index < bonded and atom_index in selected_atom_indices and bonded in selected_atom_indices ]
+        pairs = [(atom_index, bonded) for atom_index, bonds in enumerate(atom_bonds) for bonded in bonds
+            if atom_index < bonded and atom_index in selected_atom_indices and bonded in selected_atom_indices]
     else:
-        pairs = [ (residue.atom_indices[0], atom_index) for residue in structure.residues for atom_index in residue.atom_indices[1:]
-            if residue.atom_indices[0] in selected_atom_indices and atom_index in selected_atom_indices ]
+        pairs = [(residue.atom_indices[0], atom_index) for residue in structure.residues for atom_index in residue.atom_indices[1:]
+            if residue.atom_indices[0] in selected_atom_indices and atom_index in selected_atom_indices]
     pairs = np.array(pairs, dtype=int).reshape(-1, 2)
     with mdt.formats.XTCTrajectoryFile(trajectory_file.path) as reader:
         frames_count = len(reader)

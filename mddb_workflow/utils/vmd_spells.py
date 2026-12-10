@@ -31,8 +31,9 @@ def get_auxiliar_commands_filepath() -> str:
     """
     return get_auxiliar_filepath('.commands.vmd')
 
+
 # List all the vmd supported trajectory formats
-vmd_supported_structure_formats = {'pdb', 'prmtop', 'psf', 'parm', 'gro'} # DANI: Esto lo he hecho rápido, hay muchas más
+vmd_supported_structure_formats = {'pdb', 'prmtop', 'psf', 'parm', 'gro'}  # DANI: Esto lo he hecho rápido, hay muchas más
 vmd_supported_trajectory_formats = {'mdcrd', 'crd', 'dcd', 'xtc', 'trr', 'nc', 'netcdf', 'cdf', 'pdb', 'rst7'}
 
 # Elements VMD can read from mmCIF files
@@ -132,6 +133,8 @@ def vmd_to_pdb(
         input_structure_filename,
         input_trajectory_filename,
         output_structure_filename)
+
+
 # Set function supported formats
 vmd_to_pdb.format_sets = [
     {
@@ -281,7 +284,7 @@ def merge_and_convert_trajectories(
         "-dispdev",
         "none"
     ], stdout=PIPE, stderr=STDOUT)
-    output_logs = vmd_process.stdout.decode()# Redirect errors to the output in order to dont show them in console
+    output_logs = vmd_process.stdout.decode()  # Redirect errors to the output in order to dont show them in console
 
     # If the expected output file was not generated then stop here and warn the user
     if not exists(output_trajectory_filename):
@@ -292,6 +295,7 @@ def merge_and_convert_trajectories(
 
     # Remove the vmd commands file
     os.remove(commands_filepath)
+
 
 # Set function supported formats
 merge_and_convert_trajectories.format_sets = [
@@ -746,11 +750,13 @@ def get_interface_atom_indices(
         'total_frames': total_frames
     }
 
+
 # Set the format of the line in the logs telling us the VMD version
 VMD_VERSION_LOG = r'^Info\) VMD for [A-Z0-9]*, version ([0-9*].[0-9*].[0-9*])'
 
+
 # Get the VMD version
-def get_vmd_version () -> Version:
+def get_vmd_version() -> Version:
     # Run VMD
     logs = run(["vmd", "--help"], stdout=PIPE, stderr=PIPE).stdout.decode()
     # Mine atom count from VMD logs
@@ -759,12 +765,14 @@ def get_vmd_version () -> Version:
         if match: return Version(match[1])
     raise RuntimeError('Failed to get VMD version')
 
+
 # Set the format of the line in the logs telling us the number of atoms
 # Note that this line may change depending on the VMD version
 RESTART_ATOM_COUNT_LOG_1 = r'rst7plugin\) The Restartcrd has ([0-9]*) atoms.'
 RESTART_ATOM_COUNT_LOG_2 = r'rst7plugin\) This restartcrd has ([0-9]*) atoms.'
 
-def get_rst7_atom_count (restart_filepath : str) -> int:
+
+def get_rst7_atom_count(restart_filepath: str) -> int:
     # Prepare a script for VMD to run. This is Tcl language
     # Just exit as soon as it loads the input file
     commands_filepath = get_auxiliar_commands_filepath()

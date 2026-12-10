@@ -9,9 +9,9 @@ from matplotlib.tri import Triangulation
 from matplotlib.colors import ListedColormap
 from mddb_workflow.utils.nucleicacid import NucleicAcid
 
+
 def get_axes(subunit_len, base):
     '''Create the correct labels according to the lenght of the subunit'''
-
     yaxis = [
         f"{base}{base}",
         f"{base}C",
@@ -51,7 +51,7 @@ def get_axes(subunit_len, base):
         yaxis = list(set(xaxis))
 
     elif subunit_len == 6:
-        nucleotide_order= [f"{n1}{n2}{n3}" for n1 in yaxis for n2 in yaxis for n3 in yaxis]
+        nucleotide_order = [f"{n1}{n2}{n3}" for n1 in yaxis for n2 in yaxis for n3 in yaxis]
         yaxis = []
         xaxis = []
         for i in nucleotide_order:
@@ -64,8 +64,7 @@ def get_axes(subunit_len, base):
 
 
 def reorder_labels_rotated_plot(df, subunit_name, tetramer_order):
-    '''For the rotated plot: reorder the nucleotides labels matching them to their according values of the dataframe. '''
-
+    '''For the rotated plot: reorder the nucleotides labels matching them to their according values of the dataframe.'''
     if subunit_name == 'tetramer':
         sorted_index = dict(zip(tetramer_order, range(len(tetramer_order))))
         df["subunit_rank"] = df[subunit_name].map(sorted_index)
@@ -80,17 +79,17 @@ def reorder_labels_rotated_plot(df, subunit_name, tetramer_order):
     merged_df = merged_df.sort_values(by='subunit_rank').reset_index(drop=True)
 
     if subunit_name == 'hexamer':
-        centre= len(merged_df[subunit_name][1])//2
+        centre = len(merged_df[subunit_name][1])//2
         merged_df['yaxis'] = merged_df[subunit_name].apply(lambda x: x[:centre-2]+"...."+x[centre+2:])
         merged_df['xaxis'] = merged_df[subunit_name].apply(lambda x: x[centre-2:centre+2])
-        merged_df = merged_df.sort_values(by=['yaxis','xaxis'], ascending=True)
+        merged_df = merged_df.sort_values(by=['yaxis', 'xaxis'], ascending=True)
         yaxiss = []
         xaxiss = []
         for i in range(len(merged_df)):
             xaxiss.append(merged_df[subunit_name][i][centre-2:centre+2])
             yaxiss.append(merged_df[subunit_name][i][:centre-2] + "...." + merged_df[subunit_name][i][centre+2:])
 
-        xaxis1=[]
+        xaxis1 = []
         for nucl in xaxiss:
             if nucl not in xaxis1:
                 xaxis1.append(nucl)
@@ -102,17 +101,17 @@ def reorder_labels_rotated_plot(df, subunit_name, tetramer_order):
         df1 = merged_df
 
     if subunit_name == 'pentamer':
-        centre= len(merged_df[subunit_name][1])%2
+        centre = len(merged_df[subunit_name][1])%2
         merged_df['xaxis'] = merged_df[subunit_name].apply(lambda x: x[1:-1])
         merged_df['yaxis'] = merged_df[subunit_name].apply(lambda x: x[0]+"..."+x[-1:])
-        merged_df = merged_df.sort_values(by=['yaxis','xaxis'], ascending=True)
+        merged_df = merged_df.sort_values(by=['yaxis', 'xaxis'], ascending=True)
         yaxiss = []
         xaxiss = []
         for i in range(len(merged_df)):
             xaxiss.append(merged_df[subunit_name][i][1:-1])
             yaxiss.append(merged_df[subunit_name][i][0] + "..." + merged_df[subunit_name][i][-1:])
 
-        xaxis1=[]
+        xaxis1 = []
         for nucl in xaxiss:
             if nucl not in xaxis1:
                 xaxis1.append(nucl)
@@ -147,9 +146,9 @@ def reorder_labels_rotated_plot(df, subunit_name, tetramer_order):
 
     return df1, xaxis1, yaxis1
 
-def reorder_labels_straight_plot(df, subunit_name, tetramer_order):
-    '''For the straight plot: reorder the nucleotides labels matching them to their according values of the dataframe. '''
 
+def reorder_labels_straight_plot(df, subunit_name, tetramer_order):
+    '''For the straight plot: reorder the nucleotides labels matching them to their according values of the dataframe.'''
     if subunit_name == 'tetramer':
         sorted_index = dict(zip(tetramer_order, range(len(tetramer_order))))
         df["subunit_rank"] = df[subunit_name].map(sorted_index)
@@ -164,17 +163,17 @@ def reorder_labels_straight_plot(df, subunit_name, tetramer_order):
     merged_df = merged_df.sort_values(by='subunit_rank').reset_index(drop=True)
 
     if subunit_name == 'hexamer':
-        centre= len(merged_df[subunit_name][1])//2
+        centre = len(merged_df[subunit_name][1])//2
         merged_df['yaxis'] = merged_df[subunit_name].apply(lambda x: x[:centre-1] + "_" + x[centre+1:])
         merged_df['xaxis'] = merged_df[subunit_name].apply(lambda x: x[centre-1:centre+1])
-        merged_df = merged_df.sort_values(by=['yaxis','xaxis'], ascending=True)
+        merged_df = merged_df.sort_values(by=['yaxis', 'xaxis'], ascending=True)
         yaxiss = []
         xaxiss = []
         for i in range(len(merged_df)):
             xaxiss.append(merged_df[subunit_name][i][centre-1:centre+1])
             yaxiss.append(merged_df[subunit_name][i][:centre-1] + "_" + merged_df[subunit_name][i][centre+1:])
 
-        xaxis=[]
+        xaxis = []
         for nucl in xaxiss:
             if nucl not in xaxis:
                 xaxis.append(nucl)
@@ -186,18 +185,18 @@ def reorder_labels_straight_plot(df, subunit_name, tetramer_order):
         df = merged_df
 
     if subunit_name == 'pentamer':
-        centre= len(merged_df[subunit_name][1])%2
+        centre = len(merged_df[subunit_name][1])%2
         merged_df['yaxis'] = merged_df[subunit_name].apply(lambda x: x[1:-1])
         merged_df['xaxis'] = merged_df[subunit_name].apply(lambda x: x[0]+"..."+x[-1:])
 
-        merged_df = merged_df.sort_values(by=['yaxis','xaxis'], ascending=True)
+        merged_df = merged_df.sort_values(by=['yaxis', 'xaxis'], ascending=True)
         yaxiss = []
         xaxiss = []
         for i in range(len(merged_df)):
             yaxiss.append(merged_df[subunit_name][i][1:-1])
             xaxiss.append(merged_df[subunit_name][i][0] + "..." + merged_df[subunit_name][i][-1:])
 
-        xaxis=[]
+        xaxis = []
         for nucl in xaxiss:
             if nucl not in xaxis:
                 xaxis.append(nucl)
@@ -231,6 +230,7 @@ def reorder_labels_straight_plot(df, subunit_name, tetramer_order):
     #     df = merged_df
 
     return df, xaxis, yaxis
+
 
 def arlequin_plot(
         df,
@@ -278,7 +278,7 @@ def arlequin_plot(
     fig, axs = plt.subplots(
         1,
         1,
-        figsize=(8,18),
+        figsize=(8, 18),
         dpi=300,
         tight_layout=True)
 
@@ -295,9 +295,9 @@ def arlequin_plot(
     _ = axs.set_yticks(ylocs)
     _ = axs.set_yticklabels("")
     _ = axs.set_xticks(xlocs+label_offset, minor=True)
-    _ = axs.set_xticklabels(xaxis, minor=True,fontsize=8)
+    _ = axs.set_xticklabels(xaxis, minor=True, fontsize=8)
     _ = axs.set_yticks(ylocs+label_offset, minor=True)
-    _ = axs.set_yticklabels(yaxis, minor=True,fontsize=6)
+    _ = axs.set_yticklabels(yaxis, minor=True, fontsize=6)
 
     _ = axs.set_xlim(0, M)
     _ = axs.set_ylim(0, N)
@@ -305,7 +305,7 @@ def arlequin_plot(
     cbar = fig.colorbar(img1, ax=axs, ticks=[-1, 0, 1], shrink=0.4)
     cbar.ax.set_yticklabels([
         f"< {global_mean:.2f}-{global_std:.2f}",
-        f"{global_mean:.2f}$\pm${global_std:.2f}",
+        rf"{global_mean:.2f}$\pm${global_std:.2f}",
         f"> {global_mean:.2f}+{global_std:.2f}"])
 
     file_path = pathlib.Path(save_path) / f"{helpar}.pdf"
@@ -347,16 +347,16 @@ def arlequin_plot(
     _ = axs_1.set_yticks(ylocs_1)
     _ = axs_1.set_yticklabels("")
     _ = axs_1.set_xticks(xlocs_1+label_offset, minor=True)
-    _ = axs_1.set_xticklabels(xaxis1, minor=True,fontsize=4, rotation=90)
+    _ = axs_1.set_xticklabels(xaxis1, minor=True, fontsize=4, rotation=90)
     _ = axs_1.set_yticks(ylocs_1+label_offset, minor=True)
-    _ = axs_1.set_yticklabels(yaxis1, minor=True,fontsize=6)
+    _ = axs_1.set_yticklabels(yaxis1, minor=True, fontsize=6)
     _ = axs_1.set_xlim(0, M_1)
     _ = axs_1.set_ylim(0, N_1)
     axs_1.set_title(helpar.upper())
     cbar_1 = fig_1.colorbar(img1_1, ax=axs_1, ticks=[-1, 0, 1], shrink=0.4)
     cbar_1.ax.set_yticklabels([
         f"< {global_mean:.2f}-{global_std:.2f}",
-        f"{global_mean:.2f}$\pm${global_std:.2f}",
+        rf"{global_mean:.2f}$\pm${global_std:.2f}",
         f"> {global_mean:.2f}+{global_std:.2f}"])
 
     file_path1 = pathlib.Path(save_path) / f"{helpar}_rotated.pdf"
@@ -437,7 +437,7 @@ def bconf_heatmap(df, fname, save_path, subunit_len, base="T", label_offset=0.05
         "GA",
         "AG",
         "AA"]
-        nucleotide_order= [f"{n1}{n2}{n3}" for n1 in xaxis for n2 in xaxis for n3 in xaxis]
+        nucleotide_order = [f"{n1}{n2}{n3}" for n1 in xaxis for n2 in xaxis for n3 in xaxis]
         yaxis = []
         xaxis = []
         for i in nucleotide_order:
@@ -484,7 +484,7 @@ def bconf_heatmap(df, fname, save_path, subunit_len, base="T", label_offset=0.05
     _ = ax.set_xticks(xlocs)
     _ = ax.set_xticklabels(xaxis, minor=True, fontsize=4)
     _ = ax.set_yticks(ylocs)
-    _ = ax.set_yticklabels(yaxis, minor=True,fontsize=4)
+    _ = ax.set_yticklabels(yaxis, minor=True, fontsize=4)
     ax.set_title((fname + " conformations").upper())
     # save as pdf
     file_path = pathlib.Path(save_path) / f"{fname}_percentages.pdf"
@@ -609,7 +609,7 @@ def basepair_plot(
 
         ylocs = np.arange(len(cat_df.index))
         _ = ax.set_yticks(ylocs)
-        _ = ax.set_yticklabels(cat_df.index.to_list(),fontsize=4)
+        _ = ax.set_yticklabels(cat_df.index.to_list(), fontsize=4)
 
         ax.set_title(
             f"Correlation for basepair group {cat}")

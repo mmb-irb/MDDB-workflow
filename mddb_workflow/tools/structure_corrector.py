@@ -381,18 +381,18 @@ def structure_corrector(
             missing_bonds, unexpected_bonds = get_mismatching_bonds([clash])
             # Get the distance between the atoms of every wrong bond in this frame
             frame_filename = get_pdb_frame(output_structure_file.path, input_trajectory_file.path, failing_frame)
-            frame_coords = np.array([ atom.coords for atom in Structure.from_pdb_file(frame_filename).atoms ])
+            frame_coords = np.array([atom.coords for atom in Structure.from_pdb_file(frame_filename).atoms])
             remove(frame_filename)
             # Keep atoms instead of indices, since atoms may be sorted further
             def to_atom_bonds(bonds: list[tuple[int, int]]) -> list[tuple['Atom', 'Atom', float]]:
-                return [ (structure.atoms[a], structure.atoms[b], float(np.linalg.norm(frame_coords[a] - frame_coords[b])))
-                    for a, b in bonds ]
+                return [(structure.atoms[a], structure.atoms[b], float(np.linalg.norm(frame_coords[a] - frame_coords[b])))
+                    for a, b in bonds]
             missing_atom_bonds = to_atom_bonds(missing_bonds)
             unexpected_atom_bonds = to_atom_bonds(unexpected_bonds)
             atom_index, actual_bonds, expected_bonds = clash
             failing_atom = structure.atoms[atom_index]
             # The failing atom along with the atoms it is bonded to and the atoms it should be bonded to
-            clash_atoms = [ structure.atoms[index] for index in sorted({ atom_index, *actual_bonds, *expected_bonds }) ]
+            clash_atoms = [structure.atoms[index] for index in sorted({atom_index, *actual_bonds, *expected_bonds})]
             must_be_killed = STABLE_BONDS_FLAG not in mercy
             def report_stable_bonds():
                 description = ('The main PDB structure is a default structure and it would be considered to have wrong bonds if they were predicted as previously stated.\n'
@@ -406,7 +406,7 @@ def structure_corrector(
                         description += f'\n  {atom_a.label} — {atom_b.label} ({distance:.2f} Å)'
                 # Atom indices are read now, once atoms are sorted
                 def to_index_pairs(bonds: list[tuple['Atom', 'Atom', float]]) -> list[tuple[int, int]]:
-                    return [ tuple(sorted((atom_a.index, atom_b.index))) for atom_a, atom_b, _ in bonds ]
+                    return [tuple(sorted((atom_a.index, atom_b.index))) for atom_a, atom_b, _ in bonds]
                 missing_pairs, unexpected_pairs = to_index_pairs(missing_atom_bonds), to_index_pairs(unexpected_atom_bonds)
                 failing_atoms = Selection(sorted(atom.index for atom in clash_atoms))
                 # Frame and atoms to be shown in the client
@@ -568,8 +568,8 @@ def structure_corrector(
             print('FAIL: Uncoherent bonds were found')
             message = 'Some atoms may have a higher or lower number of bonds than they should according to their element.'
             # Keep atoms instead of indices, since atoms may be sorted further
-            incoherent_atoms = [ structure.atoms[index] for index in incoherent_atom_indices ]
-            atom_bonded_atoms = [ (atom, [ structure.atoms[index] for index in atom.get_bonds() ]) for atom in incoherent_atoms ]
+            incoherent_atoms = [structure.atoms[index] for index in incoherent_atom_indices]
+            atom_bonded_atoms = [(atom, [structure.atoms[index] for index in atom.get_bonds()]) for atom in incoherent_atoms]
             # Carbons with a single bond are usually methyl groups whose hydrogens were absorbed in a united atom force field
             single_bond_carbons = any(atom.element == 'C' and len(bonded_atoms) == 1 for atom, bonded_atoms in atom_bonded_atoms)
             must_be_killed = COHERENT_BONDS_FLAG not in mercy
@@ -586,10 +586,10 @@ def structure_corrector(
                         f'\nIf so, add them to the united atom selection (e.g. set the "ua_selection" input to "{AUTOMATIC_FLAG}").')
                 # Atom indices are read now, once atoms are sorted
                 incoherent_selection = Selection(sorted(atom.index for atom in incoherent_atoms))
-                bonds = sorted(set( tuple(sorted((atom.index, bonded_atom.index)))
-                    for atom, bonded_atoms in atom_bonded_atoms for bonded_atom in bonded_atoms ))
+                bonds = sorted(set(tuple(sorted((atom.index, bonded_atom.index)))
+                    for atom, bonded_atoms in atom_bonded_atoms for bonded_atom in bonded_atoms))
                 # Atoms to be shown in the client
-                data = { 'selection': format_selection(structure, incoherent_selection) }
+                data = {'selection': format_selection(structure, incoherent_selection)}
                 # Write a VMD script for the user to see the atoms with wrong bonds
                 # This is not part of the warning since it is only useful for the workflow user
                 # If the workflow is to be killed then the current file will remain, otherwise it will be renamed
@@ -613,14 +613,14 @@ def structure_corrector(
     # ------------------------------------------------------------------------------------------
 
     # Save the chain of every atom to further know if chains were changed
-    initial_atom_chains = [ atom.chain.name for atom in structure.atoms ]
+    initial_atom_chains = [atom.chain.name for atom in structure.atoms]
 
     # Set chains as requested by the user, if requested
     # Save the forced chains so we can make sure they are not modified by further corrections
     forced_atom_chains = None
     if chainer:
         forced_atom_indices = apply_chainer(structure, chainer, missing_any_bonds)
-        forced_atom_chains = { index: structure.atoms[index].chain.name for index in forced_atom_indices }
+        forced_atom_chains = {index: structure.atoms[index].chain.name for index in forced_atom_indices}
         write_updated_structure(structure, output_structure_file, 'modified (chainer input)')
 
     # ------------------------------------------------------------------------------------------
@@ -645,9 +645,9 @@ def structure_corrector(
             print(' Author chains are kept since we cannot guess chains with bonds guessed from coarse grain')
         else:
             print(' Guessing chains')
-            previous_atom_chains = [ atom.chain.name for atom in structure.atoms ]
+            previous_atom_chains = [atom.chain.name for atom in structure.atoms]
             structure.auto_chainer(keep_author_names=True)
-            if previous_atom_chains != [ atom.chain.name for atom in structure.atoms ]:
+            if previous_atom_chains != [atom.chain.name for atom in structure.atoms]:
                 write_updated_structure(structure, output_structure_file, 'modified (guessed chains)')
 
     # ------------------------------------------------------------------------------------------
@@ -732,8 +732,8 @@ def structure_corrector(
     # Make sure forced chains were not modified by any of the previous corrections
     # Note that this must be checked before atoms are resorted
     if forced_atom_chains:
-        modified_atom_indices = [ index for index, chain_name in forced_atom_chains.items()
-            if structure.atoms[index].chain.name != chain_name ]
+        modified_atom_indices = [index for index, chain_name in forced_atom_chains.items()
+            if structure.atoms[index].chain.name != chain_name]
         if len(modified_atom_indices) > 0:
             modified_atoms_vmd_selection = Selection(modified_atom_indices).to_vmd()
             raise InputError(f'Chains set by the "chainer" input were modified for {len(modified_atom_indices)} atoms'
@@ -746,7 +746,7 @@ def structure_corrector(
 
     # Check if chains were changed
     # Note that this must be checked before atoms are resorted
-    chains_changed = initial_atom_chains != [ atom.chain.name for atom in structure.atoms ]
+    chains_changed = initial_atom_chains != [atom.chain.name for atom in structure.atoms]
 
     # ------------------------------------------------------------------------------------------
     # Merged residues ------------------------------------------------------------------------

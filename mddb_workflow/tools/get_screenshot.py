@@ -25,23 +25,24 @@ OVERLAY_COLOR_ID = 6  # silver
 OVERLAY_MATERIAL = 'Transparent'
 
 
-def get_screenshot (
-    structure : 'Structure',
-    output_file : 'File',
-    cg_selection : 'Selection',
+def get_screenshot(
+    structure: 'Structure',
+    output_file: 'File',
+    cg_selection: 'Selection',
     # You may pass the camera rotation, translation and zoom parameters so they are not calculated again
     # This is useful to keep screenshots coherent between different clusters/markov states
     # Note that a slight movement in the molecule may make the rotation logic here use a different angle
     # Thus the image could be radically different and misleading, since the change could be minimal
-    parameters : Optional[dict] = None,
+    parameters: Optional[dict] = None,
     # Optionally pass another structure (e.g. a different frame of the same molecule) to render it
     # overlaid, as a transparent silhouette, behind the main structure
-    reference_structure : Optional['Structure'] = None,
+    reference_structure: Optional['Structure'] = None,
 ) -> dict:
     """Obtain a screenshot from the pdb file using VMD. This screenshot of the system is uploaded to the database.
     If a reference_structure is provided it is overlaid behind the main structure as a flat-colored,
     transparent silhouette (e.g. to compare two frames of the same molecule).
-    Returns the rotation values used to take the photo so they can be saved and reused."""
+    Returns the rotation values used to take the photo so they can be saved and reused.
+    """
     # Check the output screenshot file extension is WebP
     if output_file.format != 'webp':
         raise InputError(f'You must provide a .webp file name. {output_file.format} format is not supported')
@@ -127,7 +128,7 @@ def get_screenshot (
     # Read the generated file to get the center of every molecule and average them
     # Since all overlaid structures share the same topology (same atoms, same masses)
     # this average is equivalent to the center of mass of the whole combined set
-    with open(center_filename,"r") as file:
+    with open(center_filename, "r") as file:
         molecule_centers = []
         for line in file:
             values = line.split()
@@ -161,13 +162,13 @@ def get_screenshot (
 
         # Iterate over all coordinates to store in a dictionary as a key a tuple with the coordinates with the index as its value
         d = {}
-        for index,coordinate in enumerate(coordinates):
+        for index, coordinate in enumerate(coordinates):
             d[tuple(coordinate)] = index
 
         # Compute the hull of the molecule
         hull = ConvexHull(coordinates_np)
         # Extract the points forming the hull
-        hullpoints = coordinates_np[hull.vertices,:]
+        hullpoints = coordinates_np[hull.vertices, :]
         # Naive way of finding the best pair in O(H^2) time if H is number of points on hull
         hull_best_points = cdist(hullpoints, hullpoints, metric='euclidean')
         # Get the farthest apart points
@@ -238,13 +239,13 @@ def get_screenshot (
         angle2 += 45
 
         # Vector that we are going to use as x axis
-        absolute_x_axis = (1,0,0)
+        absolute_x_axis = (1, 0, 0)
         # Vector that we are going to use as y axis
-        absolute_y_axis = (0,1,0)
+        absolute_y_axis = (0, 1, 0)
 
         # Initial normal vector representing the direction of the camera view
         # Note that when we enter VMD the z axis is pointing towards us
-        initial_normal_vector = (0,0,-1)
+        initial_normal_vector = (0, 0, -1)
 
         # Rotate normal vector in order to have it in the same direction as the camera after the first rotation
         # Note that the angle here and below is negative
@@ -280,7 +281,7 @@ def get_screenshot (
         # WARNING: Points are projected in the line but very shifted
         # WARNING: However the error is the same for the molecule points and the view center
         # WARNING: For this reason the resulting difference is correct and it works
-        def get_projected_point (P_point : Coords) -> Coords:
+        def get_projected_point(P_point: Coords) -> Coords:
             AP_vector = [A_point[i] + P_point[i] for i in range(3)]
             AP_AB_dot_product = np.dot(AP_vector, AB_vector)
             AB_AB_dot_product = np.dot(AB_vector, AB_vector)
@@ -290,7 +291,7 @@ def get_screenshot (
             return projected_point
 
         # Project all atom coordinates in the rotated y axis
-        projected_points = [ get_projected_point(P_point) for P_point in coordinates ]
+        projected_points = [get_projected_point(P_point) for P_point in coordinates]
         projected_points.sort(key=lambda projected_points: projected_points[0])
         projected_points.sort(key=lambda projected_points: projected_points[1])
         projected_points.sort(key=lambda projected_points: projected_points[2])
@@ -309,7 +310,7 @@ def get_screenshot (
 
         # Project all atom coordinates in the rotated x axis
         AB_vector = rotated_x_axis
-        projected_points2 = [ get_projected_point(P_point) for P_point in coordinates ]
+        projected_points2 = [get_projected_point(P_point) for P_point in coordinates]
         projected_points2.sort(key=lambda projected_points2: projected_points2[0])
         projected_points2.sort(key=lambda projected_points2: projected_points2[1])
         projected_points2.sort(key=lambda projected_points2: projected_points2[2])
@@ -325,8 +326,8 @@ def get_screenshot (
         x_axis_difference_vector = [x_axis_projected_center[i] - x_axis_center[i] for i in range(3)]
 
         # Calculate height and width and get the widest dimension
-        width = calculate_distance(max_xpoint, min_xpoint, ['x','y','z'])
-        height = calculate_distance(max_ypoint, min_ypoint, ['x','y','z'])
+        width = calculate_distance(max_xpoint, min_xpoint, ['x', 'y', 'z'])
+        height = calculate_distance(max_ypoint, min_ypoint, ['x', 'y', 'z'])
         widest = max(width, height)
         # Set how close to the molecule we want the camera to be
         # This value has been found experimentally and it keeps a small white margin
@@ -433,7 +434,7 @@ def get_screenshot (
             # Draw the center
             file.write('draw sphere {' + tuple_to_vmd(vmd_center_coordinates) + '} radius 5\n')
             # Set a function to display vectors
-            def display_vector (vector : tuple, color : str):
+            def display_vector(vector: tuple, color: str):
                 ref_right_vector = multiply_vector(vector, 100)
                 ref_right_point = point_adds_vector(vmd_center_coordinates, ref_right_vector)
                 ref_left_vector = multiply_vector(vector, -100)
@@ -480,7 +481,7 @@ def get_screenshot (
     image.save(output_file.path, 'WEBP', quality=WEBP_QUALITY)
 
     # Remove trash files
-    trash_files = [ *auxiliar_structure_filepaths, commands_filename_1, commands_filename_2, auxiliar_tga_filepath, auxiliar_black_tga_filepath, center_filename ]
+    trash_files = [*auxiliar_structure_filepaths, commands_filename_1, commands_filename_2, auxiliar_tga_filepath, auxiliar_black_tga_filepath, center_filename]
     for trash_file in trash_files:
         remove(trash_file)
 
@@ -496,6 +497,7 @@ def get_screenshot (
         'scale': scale
     }
 
+
 def transparent_from_backgrounds(over_white: Image.Image, over_black: Image.Image) -> Image.Image:
     """Get the image with a transparent background from the same image rendered over white and over black.
     A solid pixel looks the same over both backgrounds, while a background pixel goes from white to black.
@@ -510,13 +512,15 @@ def transparent_from_backgrounds(over_white: Image.Image, over_black: Image.Imag
     rgba = np.concatenate([color, alpha[..., None]], axis=2)
     return Image.fromarray((rgba * 255).round().astype(np.uint8), 'RGBA')
 
+
 # Set a function to write a tuple of numbers (point coorinates) as VMD expect these value: a string separated by space
-def tuple_to_vmd (point : tuple) -> str:
+def tuple_to_vmd(point: tuple) -> str:
     return str(point[0]) + ' ' + str(point[1]) + ' ' + str(point[2])
+
 
 # Return the rotated vector
 # https://stackoverflow.com/questions/6802577/rotation-of-3d-vector
-def rotate_vector (vector : tuple, angle : float, axis : tuple) -> tuple:
+def rotate_vector(vector: tuple, angle: float, axis: tuple) -> tuple:
     radians = math.radians(angle)
     axis = np.asarray(axis)
     axis = axis / math.sqrt(np.dot(axis, axis))
@@ -531,17 +535,19 @@ def rotate_vector (vector : tuple, angle : float, axis : tuple) -> tuple:
 
 
 # Calculate the distance between two atoms
-def calculate_distance (first_coordinates : tuple, second_coordinates : tuple, dimensions : list[str]) -> float:
+def calculate_distance(first_coordinates: tuple, second_coordinates: tuple, dimensions: list[str]) -> float:
     squared_distances_sum = 0
-    for dimension, i in { 'x': 0, 'y': 1, 'z': 2 }.items():
+    for dimension, i in {'x': 0, 'y': 1, 'z': 2}.items():
         if dimension not in dimensions:
             continue
         squared_distances_sum += (first_coordinates[i] - second_coordinates[i])**2
     return math.sqrt(squared_distances_sum)
 
-# Set a function to gen a new point from a point and vector
-def point_adds_vector (point : tuple, vector : tuple) -> tuple:
-    return tuple([ point[d] + vector[d] for d in range(3) ])
 
-def multiply_vector (vector : tuple, multiplier : float) -> tuple:
+# Set a function to gen a new point from a point and vector
+def point_adds_vector(point: tuple, vector: tuple) -> tuple:
+    return tuple([point[d] + vector[d] for d in range(3)])
+
+
+def multiply_vector(vector: tuple, multiplier: float) -> tuple:
     return tuple([vector[d] * multiplier for d in range(3)])

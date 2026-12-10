@@ -348,7 +348,7 @@ class Task:
         for argument, value in processed_args.items():
             if argument in output_files: continue
             values = value if type(value) == list else [value]
-            input_files += [ item for item in values if isinstance(item, File) ]
+            input_files += [item for item in values if isinstance(item, File)]
         return input_files
 
     @staticmethod

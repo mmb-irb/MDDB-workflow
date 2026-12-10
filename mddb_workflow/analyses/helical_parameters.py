@@ -115,14 +115,15 @@ helical_parameters = hp_basepairs + hp_singlebases + hp_backbone
 baselen = 0
 hp_unit = ""
 
-def helical_parameters (
-    topology_file : 'File',
-    trajectory_file : 'File',
-    structure_file : 'File',
-    output_directory : str,
-    structure : 'Structure',
-    frames_limit : Optional[int] = None,
-    dna_selection : Optional[str] = None
+
+def helical_parameters(
+    topology_file: 'File',
+    trajectory_file: 'File',
+    structure_file: 'File',
+    output_directory: str,
+    structure: 'Structure',
+    frames_limit: Optional[int] = None,
+    dna_selection: Optional[str] = None
 ):
     """Helical parameters analysis."""
     # Set the main output filepath
@@ -162,8 +163,8 @@ def helical_parameters (
     sequences = []
     residue_index_ranges = []
     for c, chain_index in enumerate(chain_indices):
-        chain = structure.chains[chain_index] # Obtain Chain of nucleic acids
-        sequences.append(chain.get_sequence()) # Retrieve its sequence
+        chain = structure.chains[chain_index]  # Obtain Chain of nucleic acids
+        sequences.append(chain.get_sequence())  # Retrieve its sequence
         first_residue_index = chain.residue_indices[0] +1
         last_residue_index = chain.residue_indices[-1] +1
         residue_index_range = (first_residue_index, last_residue_index) if c == 0 else (last_residue_index, first_residue_index)
@@ -200,13 +201,14 @@ def helical_parameters (
     # DANI: Estamos teniendo NaNs que no son soportados más adelante, hay que eliminarlos
     save_json(dictionary_information, output_analysis_filepath)
 
+
 # Function to execute cpptraj and calculate .dat file (Hydrogen Bonds)
 def hydrogen_bonds(
-    topology_file : 'File',
-    trajectory_file : 'File',
-    output_analysis_filepath : str,
-    output_directory : str,
-    structure_file : 'File',
+    topology_file: 'File',
+    trajectory_file: 'File',
+    output_analysis_filepath: str,
+    output_directory: str,
+    structure_file: 'File',
 ):
     # This analysis is done using cpptraj and its done by two steps
     # 1. Crate the cpptraj.in file to generate the dry trajectory (cpptraj_dry.inpcrd)
@@ -375,6 +377,7 @@ def hydrogen_bonds(
     # Remove the original dat file
     #os.remove(output_dat_file)
 
+
 def terminal_execution(
         trajectory_filepath: 'str',
         topology_filepath: 'str',
@@ -382,7 +385,6 @@ def terminal_execution(
         sequence: 'str',
         output_directory: 'str'):
     """Function to execute Curves+ and Canals software to generate the output needed."""
-
     # Purge residual files from previous runs
     possible_residual_filenames = glob.glob(output_directory+'/*.cda') \
         + glob.glob(output_directory+'/*.lis') \
@@ -408,7 +410,7 @@ def terminal_execution(
     cmd = " ".join(instructions)
     print(' Running curves')
     # Execute the software using the instructions written previously
-    process = subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.PIPE,shell=True,executable=os.getenv('SHELL', '/bin/sh'))
+    process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, shell=True, executable=os.getenv('SHELL', '/bin/sh'))
 
     out, err = process.communicate()
     process.wait()
@@ -422,7 +424,7 @@ def terminal_execution(
     if not os.path.exists('test.cda') or os.path.getsize('test.cda') == 0:
         raise ToolError(f'Something went wrong with Curves+ software. Check its output in {output_directory}/test.lis')
     # Change the file name as Canals just take the name of the .cda file to differentiate between .lis and .cda
-    move("test.cda","cinput.cda")
+    move("test.cda", "cinput.cda")
     # We have set up level1 and level2 to 0 as if lev1=lev2=0, lev1 is set to 1 and lev2 is set to the length of the oligmer
     level1 = 0
     level2 = 0
@@ -444,7 +446,7 @@ def terminal_execution(
     cmd2 = " ".join(instructions2)
     #logs = subprocess.run(instructions,stderr=subprocess.PIPE).stderr.decode()
     print(' Running canals')
-    process = subprocess.Popen(cmd2,stdout=subprocess.PIPE,stderr=subprocess.PIPE,shell=True,executable=os.getenv('SHELL', '/bin/sh'))
+    process = subprocess.Popen(cmd2, stdout=subprocess.PIPE, stderr=subprocess.PIPE, shell=True, executable=os.getenv('SHELL', '/bin/sh'))
 
     out, err = process.communicate()
     process.wait()
@@ -454,6 +456,7 @@ def terminal_execution(
     if not os.path.exists('canal_output_phaseC.ser'):
         raise ToolError('Something went wrong with Canals software')
 
+
 def send_files(sequence: str, frames_limit: int, output_directory: str):
     files_averages = []
     files_backbones = []
@@ -461,7 +464,7 @@ def send_files(sequence: str, frames_limit: int, output_directory: str):
 
     # Iterate over all files in the directory
     for file in os.listdir():
-        if not file.endswith(".ser"): # Check that we are going to analyze the correct files, that have .ser extension
+        if not file.endswith(".ser"):  # Check that we are going to analyze the correct files, that have .ser extension
             continue
         # data = []
         # with open(file, 'r') as ser_file:
@@ -504,12 +507,12 @@ def send_files(sequence: str, frames_limit: int, output_directory: str):
         words = file.split('.')
         helpar = words[0].split('_')[-1].lower()
         # Check to which block the file came from
-        if helpar in ["shear","stagger","stretch","buckle","opening","propel","inclin","tip","xdisp","ydisp",
-                        "majw","majd","minw","mind","rise","shift","slide","roll","tilt","twist"]:
+        if helpar in ["shear", "stagger", "stretch", "buckle", "opening", "propel", "inclin", "tip", "xdisp", "ydisp",
+                        "majw", "majd", "minw", "mind", "rise", "shift", "slide", "roll", "tilt", "twist"]:
 
             files_averages.append(file)
 
-        elif helpar in ["alphac","alphaw","betac","betaw","gammac","gammaw","phasec","phasew","epsilc","epsilw","zetac","zetaw"]:
+        elif helpar in ["alphac", "alphaw", "betac", "betaw", "gammac", "gammaw", "phasec", "phasew", "epsilc", "epsilw", "zetac", "zetaw"]:
 
             files_backbones.append(file)
 
@@ -520,26 +523,27 @@ def send_files(sequence: str, frames_limit: int, output_directory: str):
 
 
 
-    information_dictionary = {'avg_res':{'backbone':{},'grooves':{},'axisbp':{},'intrabp':{},'interbp':{}, 'stiffness':{}}}
+    information_dictionary = {'avg_res': {'backbone': {}, 'grooves': {}, 'axisbp': {}, 'intrabp': {}, 'interbp': {}, 'stiffness': {}}}
 
-    information_dictionary0 = get_stiffness(sequence,files_averages,information_dictionary,frames_limit)
+    information_dictionary0 = get_stiffness(sequence, files_averages, information_dictionary, frames_limit)
     # 'ts':{'backbone':{},'grooves':{},'axisbp':{},'intrabp':{},'interbp':{}}
     # Before there was another field called 'ts' or time series but it was removed because now it is included in the .ser and .bin files
 
     # Work with files that correspond to the different blocks of Helical Parameters and perform the different computations to each block
 
     # Call function to distribute the different files to compute their averages
-    information_dictionary1 = flow_files_average(files_averages,information_dictionary0,sequence)
+    information_dictionary1 = flow_files_average(files_averages, information_dictionary0, sequence)
 
     # Call function to distribute the files related to backbone torsions and perform different calculcations to each
-    information_dictionary2 = flow_files_backbone(files_backbones,information_dictionary1)
+    information_dictionary2 = flow_files_backbone(files_backbones, information_dictionary1)
 
     # Call function to distribut all files and compute Time Series in all of them
     #info_dictionary = flow_files_timeseries(files_averages,files_allbackbones,information_dictionary2,frames_limit)
-    return information_dictionary2 # Return the dictionary to convert it to a json
+    return information_dictionary2  # Return the dictionary to convert it to a json
+
 
 # Function to compute the stiffness
-def get_stiffness(sequence,files,info_dict,frames_limit):
+def get_stiffness(sequence, files, info_dict, frames_limit):
     # Create and object (as NASSA does) to store the sequence and the corresponding .ser info so then we can calculate the stiffness
     extracted = {}
     # First parse the sequence to obtain the NucleicAcid object as NASSA wf does
@@ -548,7 +552,7 @@ def get_stiffness(sequence,files,info_dict,frames_limit):
     extracted['sequences'] = seq
     # Set the hexamer coordinates
     # AGUS: si son pentámeros habría que añadir las coordenadas:  shear stagger stretch chic chiw buckle opening propel
-    cordinate_list = ['shift','slide','rise','roll','tilt','twist']
+    cordinate_list = ['shift', 'slide', 'rise', 'roll', 'tilt', 'twist']
     for coord in cordinate_list:
         crd_data = []
         for ser_file in files:
@@ -562,6 +566,7 @@ def get_stiffness(sequence,files,info_dict,frames_limit):
     # Add the results stiffness to the dictionary
     info_dict['avg_res']['stiffness'] = results
     return info_dict
+
 
 # AGUS: estas tres funciones siguientes son una copia de NASSA pero modificada para este caso ya que NASSA
 # AGUS: funciona para todas las secuencias o MD al mismo tiempo y el WF para cada proyecto/MD
@@ -607,6 +612,7 @@ def transform(data, unit_name='hexamer'):
             results["stiffness"][key] = value.tolist()
     return results
 
+
 def get_stiffness_seq(
         sequence,
         series_dict):
@@ -614,8 +620,8 @@ def get_stiffness_seq(
     coordinates = list(series_dict.keys())
     results = {"stiffness": {}, "covariances": {}, "constants": {}}
     diagonals = {}
-    start = sequence.flanksize # + 2
-    end = sequence.size - (sequence.baselen + sequence.flanksize - 1) # +2
+    start = sequence.flanksize  # + 2
+    end = sequence.size - (sequence.baselen + sequence.flanksize - 1)  # +2
     print(f"start: {start}, end: {end}")
     for i in range(start, end):
         hexamer = sequence.get_subunit(i)
@@ -643,6 +649,7 @@ def get_stiffness_seq(
         orient="index").reset_index()
     results["stiffness"].columns = columns
     return results
+
 
 def get_subunit_stiffness(
         cols_dict,
@@ -687,7 +694,7 @@ def get_subunit_stiffness(
     #print(stiff)
     # Added two new variables: ChiC and ChiW -> 8 (for PENTAMERS) => in NASSA (here only for hexamers)
     if (6 % 2) == 0:
-        last_row = [SH_av, SL_av, RS_av, TL_av, RL_av, TW_av] #, CW_av, CC_av]
+        last_row = [SH_av, SL_av, RS_av, TL_av, RL_av, TW_av]  #, CW_av, CC_av]
         stiff = np.append(stiff, last_row).reshape(7, 6)
     # elif (self.unit_len % 2) == 1:
     #     last_row = [SH_av, SL_av, RS_av, TL_av, RL_av, TW_av, CW_av, CC_av]
@@ -703,6 +710,7 @@ def get_subunit_stiffness(
     cte.index = coordinates + ["avg"]
     return stiff_diag, cte, cov_df
 
+
 # Function to check whether the file is from one block or another regarding Helical parameters, the value of baselen could change
 def checking(helpar_name):
     # get base length and unit from helical parameter name
@@ -711,6 +719,7 @@ def checking(helpar_name):
     elif helpar_name.lower() in hp_singlebases:
         baselen = 0
     return baselen
+
 
 # Function to check whether the file is from one block or another regarding Helical parameters, the value of baselen could change
 def checking2(helpar_name):
@@ -723,7 +732,8 @@ def checking2(helpar_name):
         hp_unit = "Degrees"
     else:
         hp_unit = "Angstroms"
-    return baselen,hp_unit
+    return baselen, hp_unit
+
 
 # Function to compute the inverse complement DNA or RNA sequence it is comented becuase it is not used but in case it must be used it is here
 '''
@@ -739,6 +749,7 @@ def reverse_sequence(sequence,DNA=True):
         inv_seq += inverse[i] # Obtain the complementary base
     return inv_seq # Return the inverse complement
 '''
+
 
 # Function to read a given .ser file and transform it into pandas dataframe
 def read_series(input_serfile, usecols=None):
@@ -759,37 +770,37 @@ def read_series(input_serfile, usecols=None):
 # GROOVES, INTRA BASE PAIR, INTER BASE PAIR, AXIS BASE PAIR
 
 # FUNCTION TO CONTROL FLOW OF FILES THAT ENTERS THE FUNCTION TO BE ANALYZED IN ORDER TO COMPUTE AVERAGE (MEAN AND STANDARD DEVIATION)
-def flow_files_average(files,info_dict,sequence):
-    for file in files: # Iterate over all files that must be analyzed
+def flow_files_average(files, info_dict, sequence):
+    for file in files:  # Iterate over all files that must be analyzed
         word = file.split('.')
         helpword = word[0].split('_')[-1].lower()
         # Obtain baselen value depending on the file
         baselen = checking(helpword)
         # Convert the files into Pandas dataframe to make the computations and data manipulation easily
         dataframe = read_series(file)
-        df1,df2 = average_std(dataframe,baselen,sequence)
-        df1i,df2i = average_std_intra(dataframe,baselen,sequence)
-        if helpword in ["roll","tilt","twist","rise","shift","slide"]:
+        df1, df2 = average_std(dataframe, baselen, sequence)
+        df1i, df2i = average_std_intra(dataframe, baselen, sequence)
+        if helpword in ["roll", "tilt", "twist", "rise", "shift", "slide"]:
             # INTER BASEPAIR BLOCK
-            info_dict['avg_res']['interbp'][helpword] = {'avg':{},'std':{}}
+            info_dict['avg_res']['interbp'][helpword] = {'avg': {}, 'std': {}}
             #  we want to store all the information regarding the averages
             info_dict['avg_res']['interbp'][helpword]['avg'] = df1.T.values.tolist()
 
             #  we want to store all the information regarding the standard deviations
             info_dict['avg_res']['interbp'][helpword]['std'] = df2.T.values.tolist()
 
-        elif helpword in ["shear","stagger","stretch","buckle","opening","propel"]:
+        elif helpword in ["shear", "stagger", "stretch", "buckle", "opening", "propel"]:
             # INTRA BASEPAIR BLOCK
-            info_dict['avg_res']['intrabp'][helpword] = {'avg':{},'std':{}}
+            info_dict['avg_res']['intrabp'][helpword] = {'avg': {}, 'std': {}}
             #  we want to store all the information regarding the averages
             info_dict['avg_res']['intrabp'][helpword]['avg'] = df1i.T.values.tolist()
 
             #  we want to store all the information regarding the standard deviations
             info_dict['avg_res']['intrabp'][helpword]['std'] = df2i.T.values.tolist()
 
-        elif helpword in ["xdisp","ydisp","inclin","tip"]:
+        elif helpword in ["xdisp", "ydisp", "inclin", "tip"]:
             # AXIS BASEPAIR BLOCK
-            info_dict['avg_res']['axisbp'][helpword] = {'avg':{},'std':{}}
+            info_dict['avg_res']['axisbp'][helpword] = {'avg': {}, 'std': {}}
 
             #  we want to store all the information regarding the averages
             info_dict['avg_res']['axisbp'][helpword]['avg'] = df1i.T.values.tolist()
@@ -799,7 +810,7 @@ def flow_files_average(files,info_dict,sequence):
 
         else:
             # GROOVES BLOCK
-            info_dict['avg_res']['grooves'][helpword] = {'avg':{},'std':{}}
+            info_dict['avg_res']['grooves'][helpword] = {'avg': {}, 'std': {}}
 
             #  we want to store all the information regarding the averages
             info_dict['avg_res']['grooves'][helpword]['avg'] = df1.T.values.tolist()
@@ -807,10 +818,11 @@ def flow_files_average(files,info_dict,sequence):
             #  we want to store all the information regarding the standard deviations
             info_dict['avg_res']['grooves'][helpword]['std'] = df2.T.values.tolist()
 
-    return info_dict # Return dictionary with all information computed (averages and standard deviation)
+    return info_dict  # Return dictionary with all information computed (averages and standard deviation)
+
 
 # Compute average and standard deviation
-def average_std(dataf,baselen,sequence):
+def average_std(dataf, baselen, sequence):
     # For hexamers, baselen has to be 2
     baselen = 2
     # discard first and last base(pairs) from sequence
@@ -819,12 +831,13 @@ def average_std(dataf,baselen,sequence):
     # print("sequence: ",sequence)
     xlabels = [
         f"{sequence[i:i+1+baselen]}"
-        for i in range(len(dataf.columns))] # - baselen
+        for i in range(len(dataf.columns))]  # - baselen
     means = dataf.mean(axis=0).iloc[:len(xlabels)]
     stds = dataf.std(axis=0).iloc[:len(xlabels)]
-    return means,stds
+    return means, stds
 
-def average_std_intra(dataf,baselen,sequence):
+
+def average_std_intra(dataf, baselen, sequence):
     # For hexamers, baselen has to be 2
     baselen = 2
     # discard first and last base(pairs) from sequence
@@ -833,17 +846,18 @@ def average_std_intra(dataf,baselen,sequence):
     # print("sequence: ",sequence)
     xlabels = [
         f"{sequence[i:i+1+baselen]}"
-        for i in range(len(dataf.columns))] # - baselen
+        for i in range(len(dataf.columns))]  # - baselen
     means = dataf.mean(axis=0).iloc[:len(xlabels)]
     stds = dataf.std(axis=0).iloc[:len(xlabels)]
-    return means,stds
+    return means, stds
+
 
 # OTHER FUNCTIONS THAT MUST PERFORM OTHER CALCULATIONS REGARDING TO THE LAST BLOCK OF HELICAL PARAMETERS (BACKBONE TORSIONS)
 # THERE ARE 3 DIFFERENT FUNCTIONS EACH ONE COMPUTING DIFFERENT ASPECTS OF THE FLEXIBILITY IN THE BACKBONE
 # SUGAR PUCKERING, CANONICAL ALPHA/GAMMA AND BI/BII POPULATIONS
 
 # FUNCTION TO CONTROL
-def flow_files_backbone(files,info_dict):
+def flow_files_backbone(files, info_dict):
     # Store files related to Puckering computations
     puckering_files = []
     # Store files related to Canonical Alpha Gamma computations
@@ -855,15 +869,15 @@ def flow_files_backbone(files,info_dict):
         word = file.split('.')
         helpword = word[0].split('_')[-1].lower()
         # Sugar Puckering
-        if helpword in ['phasec','phasew']:
+        if helpword in ['phasec', 'phasew']:
             puckering_files.append(file)
         # Canonical Alpha/Gamma
-        elif helpword in ['alphac','alphaw','gammac','gammaw']:
+        elif helpword in ['alphac', 'alphaw', 'gammac', 'gammaw']:
             canonicalg_files.append(file)
         # BI/BII Population
-        elif helpword in ['epsilc','epsilw','zetac','zetaw']:
+        elif helpword in ['epsilc', 'epsilw', 'zetac', 'zetaw']:
             bipopulations_files.append(file)
-    info_dict['avg_res']['backbone'] = {'puckering':{'north':{},'east':{},'west':{},'south':{}},'bi':{},'bii':{},'canonical_alphagamma':{}}
+    info_dict['avg_res']['backbone'] = {'puckering': {'north': {}, 'east': {}, 'west': {}, 'south': {}}, 'bi': {}, 'bii': {}, 'canonical_alphagamma': {}}
     # Call function to perform computations regarding Sugar Puckering
     npop, epop, wpop, spop = sugar_puckering(puckering_files)
     info_dict['avg_res']['backbone']['puckering']['north'] = npop.T.values.tolist()
@@ -874,16 +888,17 @@ def flow_files_backbone(files,info_dict):
     canon = canonical_alphagamma(canonicalg_files)
     info_dict['avg_res']['backbone']['canonical_alphagamma'] = canon.T.values.tolist()
     # Call function to perform computations regarding BI and BII populations
-    b1,b2 = bi_populations(bipopulations_files)
+    b1, b2 = bi_populations(bipopulations_files)
     info_dict['avg_res']['backbone']['bi'] = b1.T.values.tolist()
     info_dict['avg_res']['backbone']['bii'] = b2.T.values.tolist()
     return info_dict
+
 
 ######## SUGAR PUCKERING
 
 # READ FILES AND CORRECT ANGLES
 def sugar_puckering(pcukfiles):
-    for file in pcukfiles: # Iterate over all files
+    for file in pcukfiles:  # Iterate over all files
         if file[-5:] == "C.ser":
             phasec = file
         else:
@@ -898,7 +913,8 @@ def sugar_puckering(pcukfiles):
     # Fix angles that are negative
     phasew = fix_angles(phasew)
 
-    return cpuck(phasec,phasew)
+    return cpuck(phasec, phasew)
+
 
 # Correct angles values as we dont want negative angles measurements
 def fix_angles(dataset):
@@ -906,8 +922,9 @@ def fix_angles(dataset):
     dataset = pd.DataFrame(values)
     return dataset
 
+
 # Compute sugar puckering, using 2 files phaseC and phaseW
-def cpuck(phaseC,phaseW):
+def cpuck(phaseC, phaseW):
     separator_df = pd.DataFrame({"-": np.nan}, index=range(1, len(phaseC)))
     phase = pd.concat([
         phaseW,
@@ -921,6 +938,7 @@ def cpuck(phaseC,phaseW):
     Spop = np.logical_and(phase > 135, phase < 225).mean() * 100
 
     return Npop, Epop, Wpop, Spop
+
 
 ######## CANONICAL ALPHA/GAMMA
 
@@ -953,7 +971,8 @@ def canonical_alphagamma(canonfiles):
     # Fix angles that are negative and over 360 degrees
     gammaw = fix_angles2(gammaw)
 
-    return check_alpgamm(alphac,gammac,alphaw,gammaw)
+    return check_alpgamm(alphac, gammac, alphaw, gammaw)
+
 
 # Correct angles values as we dont want negative angles measurements and more than 360 degrees
 def fix_angles2(dataset):
@@ -962,8 +981,9 @@ def fix_angles2(dataset):
     dataset = pd.DataFrame(values)
     return dataset
 
+
 # Compute canonical populations using 4 different files alphaC, gammaC, alphaW and gammaW
-def check_alpgamm(alphaC,gammaC,alphaW,gammaW):
+def check_alpgamm(alphaC, gammaC, alphaW, gammaW):
     separator_df = pd.DataFrame({"-": np.nan}, index=range(len(gammaW)))
     gamma = pd.concat([
         gammaW,
@@ -983,6 +1003,7 @@ def check_alpgamm(alphaC,gammaC,alphaW,gammaW):
     return canonical_alpha_gamma
 
 # BI / BII POPULATIONS
+
 
 def bi_populations(bfiles):
     for file in bfiles:
@@ -1012,12 +1033,13 @@ def bi_populations(bfiles):
     # Fix angles that are negative and over 360 degrees
     zetaw = fix_angles2(zetaw)
     # Compute differences between Epsilon and Zeta values
-    diff_epsil_zeta = angles_diff_ze(epsilc,zetac,epsilw,zetaw)
-    BI,BII = bi_pop(diff_epsil_zeta)
-    return BI,BII
+    diff_epsil_zeta = angles_diff_ze(epsilc, zetac, epsilw, zetaw)
+    BI, BII = bi_pop(diff_epsil_zeta)
+    return BI, BII
+
 
 # Compute difference between epsil and zeta
-def angles_diff_ze( epsilC, zetaC, epsilW, zetaW):
+def angles_diff_ze(epsilC, zetaC, epsilW, zetaW):
     # concatenate zeta and epsil arrays
     separator_df = pd.DataFrame({"-": np.nan}, index=range(len(zetaW)))
     zeta = pd.concat([
@@ -1035,35 +1057,37 @@ def angles_diff_ze( epsilC, zetaC, epsilW, zetaW):
     diff_epsil_zeta = epsil - zeta
     return diff_epsil_zeta
 
+
 # Compute BI and BII populations
 def bi_pop(diff_epsil_zeta):
     BI = (diff_epsil_zeta < 0).sum(axis=0) * 100 / len(diff_epsil_zeta)
     BII = 100 - BI
     return BI, BII
 
+
 ######## TIME SERIES
 
 # Function to distribute all .ser files in order to compute later Time Series
-def flow_files_timeseries(files_average,files_backbone,info_dict,frames_limit):
-    for file in files_average: # Iterate over all files that must be analyzed
+def flow_files_timeseries(files_average, files_backbone, info_dict, frames_limit):
+    for file in files_average:  # Iterate over all files that must be analyzed
         word = file.split('.')
         helpword = word[0].split('_')[-1].lower()
-        df = time_series(file,helpword,frames_limit)
+        df = time_series(file, helpword, frames_limit)
 
         # Store all computations from files that are related to the block Inter Basepair
-        if helpword in ["roll","tilt","twist","rise","shift","slide"]:
+        if helpword in ["roll", "tilt", "twist", "rise", "shift", "slide"]:
             info_dict['ts']['interbp'][helpword] = {}
             # Store all information
             info_dict['ts']['interbp'][helpword] = df.T.values.tolist()
 
         # Store all computations from files that are related to the block Intra Basepair
-        elif helpword in ["shear","stagger","stretch","buckle","opening","propel"]:
+        elif helpword in ["shear", "stagger", "stretch", "buckle", "opening", "propel"]:
             info_dict['ts']['intrabp'][helpword] = {}
             # Store all information
             info_dict['ts']['intrabp'][helpword] = df.T.values.tolist()
 
         # Store all computations from files that are related to the block Axis Basepair
-        elif helpword in ["xdisp","ydisp","inclin","tip"]:
+        elif helpword in ["xdisp", "ydisp", "inclin", "tip"]:
             info_dict['ts']['axisbp'][helpword] = {}
             # Store all information
             info_dict['ts']['axisbp'][helpword] = df.T.values.tolist()
@@ -1077,7 +1101,7 @@ def flow_files_timeseries(files_average,files_backbone,info_dict,frames_limit):
     for file2 in files_backbone:
         word = file2.split('.')
         helpword = word[0].split('_')[-1].lower()
-        df1 = time_series(file2,helpword,frames_limit)
+        df1 = time_series(file2, helpword, frames_limit)
         # Store all computations from files that are related to the block Backbone Torsions
         info_dict['ts']['backbone'][helpword] = {}
         # Store all information
@@ -1085,10 +1109,11 @@ def flow_files_timeseries(files_average,files_backbone,info_dict,frames_limit):
 
     return info_dict
 
+
 # Function to compute Time Series for each files that flow_files_timeseries() passes
-def time_series(file,word,reduced_trajectory_frames_limit):
+def time_series(file, word, reduced_trajectory_frames_limit):
     sequence = "GCTTTTAGCGGTTGAACGGC"
-    baselen,hp_unit = checking2(word)
+    baselen, hp_unit = checking2(word)
     ser_data = read_series(file)
     ser_data = ser_data[ser_data.columns[1:-1]]
     sequence = sequence[1:]
@@ -1101,7 +1126,7 @@ def time_series(file,word,reduced_trajectory_frames_limit):
     '''
     snapshots = len(ser_data.index)
 
-    step = math.ceil(snapshots)# / reduced_trajectory_frames_limit)
+    step = math.ceil(snapshots)  # / reduced_trajectory_frames_limit)
 
     ser_data = ser_data[0:len(ser_data.index):step]
     return ser_data

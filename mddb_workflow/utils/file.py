@@ -83,7 +83,7 @@ class File:
         Note that removing a symlink does not delete the file it points to.
         """
         def get_entry(path: str) -> str: return join(realpath(dirname(path)), basename(path))
-        return get_entry(other.absolute_path) in [ get_entry(self.absolute_path), realpath(self.absolute_path) ]
+        return get_entry(other.absolute_path) in [get_entry(self.absolute_path), realpath(self.absolute_path)]
 
     def check_existence(self) -> bool:
         """Check if file exists."""
@@ -185,27 +185,27 @@ class File:
         if not reformatted_file.exists:
             reformatted_file.set_symlink_to(self)
         return reformatted_file
-    
+
     def get_standard_file(self) -> 'File':
         """Given a file who has non-standard extension of a supported format, get a new file with the standard extension."""
         # If current file already has the extension then there is nothing to return
         if self.extension == self.format:
             return self
         return self.get_reformated_file(self.format)
-    
+
     def standarize(self) -> 'File':
         """Given a file who has non-standard extension of a supported format, set a symlink with the standard extension."""
         # If current file already has the extension then there is nothing to return
         if self.extension == self.format:
             return self
         return self.reformat(self.format)
-    
+
     def get_relocated_file(self, new_basepath: str) -> 'File':
         """Given a file and a new path, set the filename after the new path."""
         relocated_filepath = f'{new_basepath}/{self.filename}'
         relocated_file = File(relocated_filepath)
         return relocated_file
-    
+
     def get_renamed_file(self, new_name: str) -> 'File':
         """Given a file and a new path, set the filename after the new path."""
         relocated_filepath = f'{self.basepath}/{new_name}'
@@ -249,7 +249,7 @@ class File:
     def is_symlink(self) -> bool:
         """Check if a file is a symlink."""
         return islink(self.path)
-    
+
     def is_symlink_to(self, other_file: 'File') -> bool:
         """Check if a file is a symlink and points to another specific file."""
         if not islink(self.path): return False

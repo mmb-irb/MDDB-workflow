@@ -12,16 +12,16 @@ import numpy
 # It must be deleted after each
 RESIDUAL_AREA_FILENAME = 'area.xvg'
 
+
 def sasa(
-    structure : 'Structure',
+    structure: 'Structure',
     trajectory_file: 'File',
     output_directory: str,
-    pbc_residues : list[int],
-    snapshots : int,
-    frames_limit : int = 100,
+    pbc_residues: list[int],
+    snapshots: int,
+    frames_limit: int = 100,
 ):
     """Perform the Solvent Accessible Surface Analysis."""
-
     # If all residues are to be excluded since the whole system is in PCB then stop here
     if len(pbc_residues) == len(structure.residues):
         print(' No residues to run the analysis')
@@ -66,7 +66,7 @@ def sasa(
         residual_area_filepath = f'{output_directory}{RESIDUAL_AREA_FILENAME}'
         # If not defined, then by default it creates a 'area.xvg' file where we are running the workflow
         run_gromacs(f'sasa -s {current_frame} -oa {current_frame_sasa} -o {residual_area_filepath}\
-            -n {ndx_filename} -surface {sasa_selection_name}', expected_output_filepath = current_frame_sasa)
+            -n {ndx_filename} -surface {sasa_selection_name}', expected_output_filepath=current_frame_sasa)
 
         # Mine the sasa results (.xvg file)
         # Areas from excluded atoms are not recorded in the xvg file

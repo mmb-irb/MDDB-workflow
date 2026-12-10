@@ -62,7 +62,8 @@ def split_comment(line: str) -> tuple[str, str]:
 
 def read_flat(path: str, library_dirs: list[str]) -> list[str | External]:
     """Read a topology and put the content of the files next to it in place of their include lines.
-    Files found only in the Gromacs library (force fields) or not found are kept as include lines."""
+    Files found only in the Gromacs library (force fields) or not found are kept as include lines.
+    """
     items = []
     directory = os.path.dirname(os.path.abspath(path))
     with open(path) as file:
@@ -125,7 +126,8 @@ def read_molecule_types(items: list[str | External], library_dirs: list[str]) ->
 
 def read_molecules(items: list[str | External]) -> tuple[list[tuple[str, int]], list[int]]:
     """Read the [ molecules ] section: name and number of copies of each molecule.
-    Also return the positions of its lines in the items list."""
+    Also return the positions of its lines in the items list.
+    """
     molecules = []
     positions = []
     section = None
@@ -157,7 +159,8 @@ def iterate_molecules(
 ):
     """Go through every copy of every molecule and yield its name, first atom and number of atoms.
     When the definition of a molecule is not found (e.g. water in a missing force field)
-    each copy is one residue of the structure."""
+    each copy is one residue of the structure.
+    """
     offset = 0
     for name, count in molecules:
         molecule = molecule_types.get(name)
@@ -178,7 +181,8 @@ def iterate_molecules(
 
 def get_gromacs_topology_atom_count(path: str, atom_residues: list[int] | None = None) -> int:
     """Count the atoms in a Gromacs topology.
-    Give the residue index of every atom in the structure in case some molecule definitions are missing."""
+    Give the residue index of every atom in the structure in case some molecule definitions are missing.
+    """
     library_dirs = get_gromacs_library_dirs()
     items = read_flat(path, library_dirs)
     molecule_types = read_molecule_types(items, library_dirs)
@@ -246,7 +250,8 @@ def filter_gromacs_topology(
     The .itp files next to the input topology are written inside the new topology.
     Molecules which keep only some of their atoms get a new definition (e.g. Protein_chain_A_filtered1).
     Give the residue index of every atom in the structure in case some molecule definitions are missing.
-    Return the number of atoms in the new topology."""
+    Return the number of atoms in the new topology.
+    """
     library_dirs = get_gromacs_library_dirs()
     items = read_flat(input_path, library_dirs)
     molecule_types = read_molecule_types(items, library_dirs)

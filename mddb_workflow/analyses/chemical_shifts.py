@@ -132,7 +132,7 @@ def chemical_shifts(
 
     # Set the atoms we expect LEGOLAS to predict, grouped by atom type
     # Atoms are sorted by residue number and then by atom index, just like in the LEGOLAS output
-    expected_atoms = { atom_type: [] for atom_type in LEGOLAS_ATOM_TYPES }
+    expected_atoms = {atom_type: [] for atom_type in LEGOLAS_ATOM_TYPES}
     for atom in sorted(legolas_structure.atoms, key=lambda atom: (atom.residue.number, atom.index)):
         atom_type = get_legolas_atom_type(atom.name)
         if atom_type not in LEGOLAS_ATOM_TYPES: continue
@@ -148,7 +148,7 @@ def chemical_shifts(
         legolas_output = list(csv.DictReader(file))
     # Note that atom indices here are still the indices in the LEGOLAS structure
     legolas_atom_indices = []
-    atom_type_counters = { atom_type: 0 for atom_type in LEGOLAS_ATOM_TYPES }
+    atom_type_counters = {atom_type: 0 for atom_type in LEGOLAS_ATOM_TYPES}
     for row in legolas_output:
         atom_type, residue_name = row['ATOM_TYPE'], row['RES_TYPE']
         residue_number = int(row['SEQ_ID'])
@@ -190,7 +190,7 @@ def chemical_shifts(
         return values
     # Split values according to the original trajectory frame they belong to
     def split_values(values: list[float]) -> list[list[float]]:
-        splits = [ [] for _ in range(nsteps) ]
+        splits = [[] for _ in range(nsteps)]
         for reduced_frame, value in enumerate(values):
             splits[reduced_frame * reduced_step // step].append(value)
         return splits
@@ -206,8 +206,8 @@ def chemical_shifts(
         chemical_shift_averages.append(round_value(mean(chemical_shifts)))
         chemical_shift_deviations.append(round_value(pstdev(chemical_shifts)))
         chemical_shift_splits = split_values(chemical_shifts)
-        timed_chemical_shift_averages.append([ round_value(mean(split)) for split in chemical_shift_splits ])
-        timed_chemical_shift_deviations.append([ round_value(pstdev(split)) for split in chemical_shift_splits ])
+        timed_chemical_shift_averages.append([round_value(mean(split)) for split in chemical_shift_splits])
+        timed_chemical_shift_deviations.append([round_value(pstdev(split)) for split in chemical_shift_splits])
         # Note that the deviation returned by LEGOLAS is the standard deviation between its 5 models
         # i.e. it is a measure of the prediction uncertainty, not of the fluctuation along the trajectory
         model_deviations = parse_values(row['CHEMICAL_SHIFT_STD'])

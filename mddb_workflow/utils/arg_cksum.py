@@ -10,12 +10,13 @@ from mddb_workflow.utils.type_hints import *
 
 from MDAnalysis.core.universe import Universe
 
+
 # Note that it is more convinient not to have this function among auxiliar functions
 # We depend on class types which depend on the auxiliar module
 
 # Given a value of any type, generate a 'cksum' like code which is reproducible
 # This is used to compare values between different runs without having to store the whole value
-def get_cksum_id (value, legacy: bool = False) -> Optional[int | float | str]:
+def get_cksum_id(value, legacy: bool = False) -> Optional[int | float | str]:
     """Get a reproducible cksum of any value.
     Use the legacy argument to get the files cksums as they were before using the quickhash.
     """
@@ -34,8 +35,8 @@ def get_cksum_id (value, legacy: bool = False) -> Optional[int | float | str]:
     # For exceptions simply keep the excepction message
     if value_type == Exception: return str(value)
     # For objects, stringify them and then do the same that with strings
-    if value_type in { list, dict, tuple }:
-        stringifyed = json.dumps(value, default = lambda o: get_cksum_id(o, legacy))
+    if value_type in {list, dict, tuple}:
+        stringifyed = json.dumps(value, default=lambda o: get_cksum_id(o, legacy))
         return get_cksum_id(stringifyed, legacy)
     # If we have a set then make a list and sort it alphabetically
     # Thus we make sure the order is coherent between different
@@ -78,7 +79,7 @@ def get_cksum_id (value, legacy: bool = False) -> Optional[int | float | str]:
 
 
 # LEGACY: Remove this once old caches have been updated to the new file cksums
-def cksum_matches (value, new_cksum, old_cksum) -> bool:
+def cksum_matches(value, new_cksum, old_cksum) -> bool:
     """Check if a cached cksum matches a value, either with the new or the legacy file cksums.
     The legacy cksum is calculated only when the new one does not match.
     """

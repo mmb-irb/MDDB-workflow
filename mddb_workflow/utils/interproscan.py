@@ -167,9 +167,9 @@ def run_pipeline(fasta_filepath: Path, run_directory: Path, data_directory: Path
         command += ['-c', str(docker_config_filepath)]
     # Keep the files of Nextflow and the container images in the installation
     # Note that Apptainer and Singularity read the variables with their own names
-    environment = { **os.environ, 'NXF_HOME': str(NEXTFLOW_HOME), 'NXF_ANSI_LOG': 'false',
+    environment = {**os.environ, 'NXF_HOME': str(NEXTFLOW_HOME), 'NXF_ANSI_LOG': 'false',
         'NXF_APPTAINER_CACHEDIR': str(IMAGES_DIRECTORY), 'NXF_SINGULARITY_CACHEDIR': str(IMAGES_DIRECTORY),
-        'APPTAINER_CACHEDIR': str(APPTAINER_CACHE), 'SINGULARITY_CACHEDIR': str(APPTAINER_CACHE) }
+        'APPTAINER_CACHEDIR': str(APPTAINER_CACHE), 'SINGULARITY_CACHEDIR': str(APPTAINER_CACHE)}
     # Keep Nextflow from looking for updates online
     if not check_interpro_version: environment['NXF_OFFLINE'] = 'true'
     process = run_process(command, cwd=run_directory, env=environment, timeout=timeout)

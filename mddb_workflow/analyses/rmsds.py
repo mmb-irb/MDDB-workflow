@@ -10,25 +10,26 @@ from os import remove
 
 
 def rmsds(
-    trajectory_file : 'File',
-    first_frame_file : 'File',
-    average_structure_file : 'File',
-    output_directory : str,
-    snapshots : int,
-    structure : 'Structure',
-    pbc_selection : 'Selection',
-    cg_selection : 'Selection',
-    dummy_selection : 'Selection',
-    inchikey_map : list[dict],
+    trajectory_file: 'File',
+    first_frame_file: 'File',
+    average_structure_file: 'File',
+    output_directory: str,
+    snapshots: int,
+    structure: 'Structure',
+    pbc_selection: 'Selection',
+    cg_selection: 'Selection',
+    dummy_selection: 'Selection',
+    inchikey_map: list[dict],
     # Number of splits along the trajectory
-    time_splits : int = 100,
+    time_splits: int = 100,
     ) -> Optional[tuple[float, float, float]]:
     """Run multiple RMSD analyses. One with each reference (first frame, average structure)
     and each selection (default: global, protein, nucleic).
     RMSD is calculated for every frame in the trajectory but results are summarized in time splits.
     For each split we store the mean, standard deviation and maximum RMSD.
     Return the global RMSD against the first frame along the whole trajectory as (mean, stdv, max).
-    Return None if there is no global selection."""
+    Return None if there is no global selection.
+    """
     # Set the main output filepath
     output_analysis_filepath = f'{output_directory}/{OUTPUT_RMSDS_FILENAME}'
 
@@ -39,7 +40,7 @@ def rmsds(
     }
 
     # Set selections to be analyzed
-    selections = { **default_selections }
+    selections = {**default_selections}
 
     # If there is a ligand map then parse them to selections as well
     for ligand in inchikey_map:
@@ -108,7 +109,7 @@ def rmsds(
         reference_name = REFERENCE_LABELS[reference.filename]
         for group_name, group_selection in non_pbc_selections.items():
             # Set the analysis filename
-            rmsd_analysis_filename = f'rmsd.{reference_name}.{group_name.lower().replace(" ","_")}.xvg'
+            rmsd_analysis_filename = f'rmsd.{reference_name}.{group_name.lower().replace(" ", "_")}.xvg'
             rmsd_analysis_filepath = get_auxiliar_filepath(rmsd_analysis_filename)
             # If part of the selection has coarse grain or dummy atoms atoms then skip mass weighting
             # Note that we may have already automatically added masses to the gromas atommass file
@@ -126,13 +127,13 @@ def rmsds(
             if len(rmsd_values) != snapshots:
                 raise ValueError(f'Number of RMSD values ({len(rmsd_values)}) does not match the number of snapshots ({snapshots})')
             # Split the values in time splits and summarize each split
-            splits = [ rmsd_values[i*step:(i+1)*step] for i in range(nsteps) ]
+            splits = [rmsd_values[i*step:(i+1)*step] for i in range(nsteps)]
             data = {
-                'means': [ float(split.mean()) for split in splits ],
-                'stdvs': [ float(split.std()) for split in splits ],
-                'maxs': [ float(split.max()) for split in splits ],
+                'means': [float(split.mean()) for split in splits],
+                'stdvs': [float(split.std()) for split in splits],
+                'maxs': [float(split.max()) for split in splits],
                 # Frame number (1-based) of the maximum RMSD in each split
-                'maxframes': [ i*step + int(split.argmax()) + 1 for i, split in enumerate(splits) ],
+                'maxframes': [i*step + int(split.argmax()) + 1 for i, split in enumerate(splits)],
                 'reference': reference_name,
                 'group': group_name,
                 'massw': mass_weighted,
@@ -154,15 +155,16 @@ def rmsds(
 
     return global_rmsd
 
+
 # RMSD
 #
 # Perform the RMSd analysis
-def rmsd (
-    reference_filepath : str,
-    trajectory_filepath : str,
-    selection : 'Selection', # This selection will never be empty, since this is checked previously
-    output_analysis_filepath : str,
-    skip_mass_weighting : bool = False):
+def rmsd(
+    reference_filepath: str,
+    trajectory_filepath: str,
+    selection: 'Selection',  # This selection will never be empty, since this is checked previously
+    output_analysis_filepath: str,
+    skip_mass_weighting: bool = False):
 
     # Convert the selection to a ndx file gromacs can read
     selection_name = 'rmsd_selection'
@@ -174,7 +176,7 @@ def rmsd (
     # Run Gromacs
     run_gromacs(f'rms -s {reference_filepath} -f {trajectory_filepath} \
         -o {output_analysis_filepath} -n {ndx_filepath} {"-mw no" if skip_mass_weighting else ""}',
-        user_input = f'{selection_name} {selection_name}')
+        user_input=f'{selection_name} {selection_name}')
 
     # Remove the ndx file
     remove(ndx_filepath)

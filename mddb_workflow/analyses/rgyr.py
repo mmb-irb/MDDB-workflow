@@ -8,6 +8,7 @@ from mddb_workflow.utils.constants import OUTPUT_RGYR_FILENAME, RGYR_ANALYSIS_VE
 from mddb_workflow.utils.gmx_spells import run_gromacs
 from mddb_workflow.utils.type_hints import *
 
+
 def rgyr(
     trajectory_file: 'File',
     output_directory: str,

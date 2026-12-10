@@ -10,7 +10,7 @@ from mddb_workflow.utils.auxiliar import load_yaml, InputError, RemoteServiceErr
 from mddb_workflow.utils.constants import LOADER_NODES_CONFIG_FILEPATH
 
 # Set the time we wait for an SSH connection attempt before we give up
-SSH_TIMEOUT = 30 # seconds
+SSH_TIMEOUT = 30  # seconds
 
 # Se the nodeJS command
 NODEJS_COMMAND = 'node'
@@ -39,12 +39,13 @@ LOADER_ENV_FIELDS = [
 ]
 
 # Set all expected fields in the configuration file
-CONFIG_ENV_FIELDS = [ 'ssh_hostname', *LOADER_ENV_FIELDS ]
+CONFIG_ENV_FIELDS = ['ssh_hostname', *LOADER_ENV_FIELDS]
+
 
 # Tool to handle the the MDDB loader from the MDDB workflow
 class Loader:
-    
-    def __init__(self, loader_directory : str, target_node : str):
+
+    def __init__(self, loader_directory: str, target_node: str):
         # Save input parameter(s)
         self.loader_directory = normpath(loader_directory)
         self.target_node = target_node
@@ -97,7 +98,7 @@ class Loader:
         # WARNING: stdin=PIPE prevents the terminal from becoming a zombi
         # The argument "-T" prevents the following error log:
         #   Pseudo-terminal will not be allocated because stdin is not a terminal.
-        self.ssh_process = Popen([ "ssh", "-T", self.ssh_hostname ],
+        self.ssh_process = Popen(["ssh", "-T", self.ssh_hostname],
             stdin=PIPE, stdout=PIPE, stderr=PIPE)
         # Set a race between two independent processes to check if the SSH connection is open
         finished = Event()
@@ -176,7 +177,7 @@ class Loader:
         self.set_environment()
         # Run the simplest and fastest loader command just to make sure it has database access
         check_process = run([NODEJS_COMMAND, self.loader_index, 'check'], stdout=PIPE, stderr=PIPE)
-        check_output = check_process.stdout.decode().replace('\n','')
+        check_output = check_process.stdout.decode().replace('\n', '')
         if check_output:
             print(f'  Access confirmed -> The database has {check_output} projects')
             return True
@@ -192,10 +193,10 @@ class Loader:
     # Optionally skip the main trajectory, all files or all analyses
     # Optionally load only some MD directories
     # Optionally skip the update of the option counters, which may be done at the end with the count function
-    def load(self, target_directory: str, overwrite : bool = False,
-        include : list[str] | None = None, exclude : list[str] | None = None,
-        skip_trajectories : bool = False, skip_files : bool = False, skip_analyses : bool = False,
-        md_directories : list[str] | None = None, skip_counters : bool = False) -> bool:
+    def load(self, target_directory: str, overwrite: bool = False,
+        include: list[str] | None = None, exclude: list[str] | None = None,
+        skip_trajectories: bool = False, skip_files: bool = False, skip_analyses: bool = False,
+        md_directories: list[str] | None = None, skip_counters: bool = False) -> bool:
         print(f'Running loader to load directory {target_directory}')
         # Set the environmental variables before calling the loader
         self.set_environment()

@@ -243,7 +243,7 @@ def find_bonds_reference_frame(
     if failure_cut < min_atom_failure_frames:
         failure_cut = min_atom_failure_frames
         warn(f'Only {checked_frames} frames were checked. With such a reduced sampling this test may fail.')
-    recurrent_atoms = [ atom_index for atom_index, n in atom_clash_counts.items() if n >= failure_cut ]
+    recurrent_atoms = [atom_index for atom_index, n in atom_clash_counts.items() if n >= failure_cut]
     if not recurrent_atoms:
         print(f' No atom fails in {failure_cut} or more of the {checked_frames} checked frames -> Bonds are considered fine')
         print(f' Using the frame with the fewest mismatches -> Frame {bonds_reference_frame + 1}')
@@ -280,6 +280,7 @@ def find_bonds_reference_frame(
 # Thus bonds are not mined again from the same file (e.g. to guess coarse grain atoms and then in the refbonds task)
 _last_mined_bonds = (None, None)
 
+
 def mine_topology_bonds(bonds_source_file: Union['File', Exception]) -> list[list[int]]:
     """Extract bonds from a source file and format them per atom.
     If bonds were already mined from the same file then reuse them.
@@ -299,7 +300,7 @@ def mine_topology_bonds(bonds_source_file: Union['File', Exception]) -> list[lis
         _last_mined_bonds = (file_key, atom_bonds)
     if atom_bonds is None: return None
     # Return a copy, since bonds may be modified further (e.g. coarse grain bonds are discarded)
-    return [ bonds if bonds is MISSING_BONDS else list(bonds) for bonds in atom_bonds ]
+    return [bonds if bonds is MISSING_BONDS else list(bonds) for bonds in atom_bonds]
 
 
 def _mine_topology_bonds(bonds_source_file: 'File') -> list[list[int]]:

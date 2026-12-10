@@ -15,21 +15,22 @@ AMBER_MASKS = {
     'No water or counter ions': f'!:{",".join(STANDARD_SOLVENT_RESIDUE_NAMES)},{",".join(ALL_COUNTER_IONS)}'
 }
 
-DRY_SELECTION_NAME = 'dry' # Not water
-DRIER_SELECTION_NAME = 'drier' # Not water or counter ions
+DRY_SELECTION_NAME = 'dry'  # Not water
+DRIER_SELECTION_NAME = 'drier'  # Not water or counter ions
 GROMACS_MASKS = {
     'No water': DRY_SELECTION_NAME,
     'No water or counter ions': DRIER_SELECTION_NAME,
 }
 
+
 # Given a topology file and a specific atom number, find an atom selection which matches the number
 # Try different typical atom selections and if none matches then surrender
 # Note that we have not a structure yet at this point to play with so we must use topology-specific tools
-def guess_and_filter_topology (
-    input_topology_file : 'File',
-    output_topology_file : 'File',
-    target_atom_count : int,
-    verbose : bool = True) -> bool:
+def guess_and_filter_topology(
+    input_topology_file: 'File',
+    output_topology_file: 'File',
+    target_atom_count: int,
+    verbose: bool = True) -> bool:
     if verbose:
         print(f'Trying to guess topology selection to match {target_atom_count} atoms')
     # Amber topologies and others
@@ -120,11 +121,11 @@ def _select_water_and_counter_ions(pt_topology) -> tuple[set[int], list[int]]:
 
 # Given a structure file with more atoms than the trajectory, find an atom selection which matches the number
 # Try different typical atom selections and if none matches then surrender
-def guess_and_filter_structure (
-    input_structure_file : 'File',
-    output_structure_file : 'File',
-    target_atom_count : int,
-    verbose : bool = True) -> bool:
+def guess_and_filter_structure(
+    input_structure_file: 'File',
+    output_structure_file: 'File',
+    target_atom_count: int,
+    verbose: bool = True) -> bool:
     if not input_structure_file.is_pytraj_supported():
         raise ValueError(f'The "guess and filter" tool does not support {input_structure_file.format} structures yet')
     if verbose:
@@ -135,7 +136,7 @@ def guess_and_filter_structure (
     # Ions added after solvating (e.g. with Gromacs genion) replace water molecules so they come after the water
     # Counter ions placed before the water (e.g. those of a lipid nanoparticle) are usually kept in dry trajectories
     first_water_atom = min(water_atoms) if water_atoms else pt_topology.n_atoms
-    added_ion_atoms = { atom for atom in counter_ion_atoms if atom > first_water_atom }
+    added_ion_atoms = {atom for atom in counter_ion_atoms if atom > first_water_atom}
     excluded_selections = {
         'No water': water_atoms,
         'No water or counter ions': water_atoms.union(counter_ion_atoms),
@@ -146,7 +147,7 @@ def guess_and_filter_structure (
         if verbose: print(f' {selection_name} -> {filtered_atoms_count} atoms')
         if filtered_atoms_count != target_atom_count: continue
         if verbose: print('  Got it!')
-        kept_atoms = [ atom for atom in range(pt_topology.n_atoms) if atom not in excluded_atoms ]
+        kept_atoms = [atom for atom in range(pt_topology.n_atoms) if atom not in excluded_atoms]
         # WARNING: If the output structure is a symlink it will try to overwrite the origin
         # Remove it to avoid overwriting input data
         if output_structure_file.is_symlink(): output_structure_file.remove()

@@ -4,6 +4,7 @@ from mddb_workflow.utils.type_hints import *
 # References with these ids carry no meaningful biological entity and must be excluded
 FORBIDDEN_REFERENCES = {'noref', 'notfound'}
 
+
 # LORE: This was done originally on the fly by the API for the "pointers" endpoint
 # LORE: However when we eliminated the storage of global topologies this had to be stored in project data
 # LORE: But pre-calculating this and stroing it in the project is a win win situtation

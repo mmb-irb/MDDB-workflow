@@ -113,8 +113,7 @@ class NucleicAcid:
         return "".join([complement[b] for b in sequence])[::-1]
 
     def get_subunit(self, idx):
-        """
-        Get complete subunit given the index of the first base, excluding flanks.
+        """Get complete subunit given the index of the first base, excluding flanks.
         For example, if you have the sequence AGTCTGA, and you want the tetramer at index 3, it will be TCTG.
         """
         subunit = self.sequence[
@@ -123,8 +122,7 @@ class NucleicAcid:
         return subunit
 
     def get_all_subunits(self):
-        """
-        Get a list of all subunits of length `unit_len` contained sequence.
+        """Get a list of all subunits of length `unit_len` contained sequence.
         Returns a list of Subunit instances.
         """
         sequence_range = range(
@@ -137,8 +135,7 @@ class NucleicAcid:
         return [self.inverse_complement(unit) for unit in self.all_subunits]
 
     def search_subunit(self, subunit):
-        """
-        Returns index of the first base of subunit, excluding flanks (compatible with get_subunit method).
+        """Returns index of the first base of subunit, excluding flanks (compatible with get_subunit method).
         For example, if you search for TCTG in sequence AGTCTGA, it will return index 3.
         """
         try:

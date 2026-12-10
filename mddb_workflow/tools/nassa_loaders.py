@@ -3,9 +3,9 @@ from collections import deque
 from mddb_workflow.utils.nucleicacid import NucleicAcid
 import pandas as pd
 
+
 def load_sequence(seqfile, unit_len, unit_name=None):
-    """
-    Load single text file containing forward and inverse-complementary sequences.
+    """Load single text file containing forward and inverse-complementary sequences.
 
     :param str seq_file: a string with the path to the sequences file.
     :param str unit_name: name of subunit to be analyzed.
@@ -27,11 +27,11 @@ def load_sequence(seqfile, unit_len, unit_name=None):
         unit_len=unit_len)
     return nucleic_acid
 
+
 # This function is a copy of the previous one, but it does not read from a file.
 # It is used to load a sequence from a string. It is used in the helical parameters analysis.
 def load_sequence2(sequence, unit_len, unit_name='hexamer'):
-    """
-    Load single text file containing forward and inverse-complementary sequences.
+    """Load single text file containing forward and inverse-complementary sequences.
 
     :param str seq_file: a string with the path to the sequences file.
     :param str unit_name: name of subunit to be analyzed.
@@ -58,17 +58,20 @@ def load_sequence2(sequence, unit_len, unit_name='hexamer'):
         unit_len=unit_len,
         Ac='T')
     return nucleic_acid
+
+
 # This function is used to reverse the sequence and obtain the inverse complement.
-def reverse_sequence(sequence,DNA=True):
-    if DNA: # If DNA flag is tru we want to compute the inverse using T instead of U
+def reverse_sequence(sequence, DNA=True):
+    if DNA:  # If DNA flag is tru we want to compute the inverse using T instead of U
         A_base = "T"
-    else: # Now it is RNA so we want to convert T to U
+    else:  # Now it is RNA so we want to convert T to U
         A_base = "U"
-    inverse = {"A":A_base,"G":"C","C":"G",A_base:"A"} # Dictionary to convert easily the sequence
+    inverse = {"A": A_base, "G": "C", "C": "G", A_base: "A"}  # Dictionary to convert easily the sequence
     inv_seq = ""
-    for i in sequence[::-1]: # Traverse the sequence from the end to the beginning
-        inv_seq += inverse[i] # Obtain the complementary base
-    return inv_seq # Return the inverse complement
+    for i in sequence[::-1]:  # Traverse the sequence from the end to the beginning
+        inv_seq += inverse[i]  # Obtain the complementary base
+    return inv_seq  # Return the inverse complement
+
 
 def write_sequence(nucleic_acid, filename):
     assert isinstance(nucleic_acid, NucleicAcid)
@@ -78,8 +81,7 @@ def write_sequence(nucleic_acid, filename):
 
 
 def load_serfile(ser_file, tail=True, n_lines=None):
-    """
-    Load single file containing a coordinate's series.
+    """Load single file containing a coordinate's series.
 
     :param str ser_file: path to .ser file.
     :param bool tail: (Default True) read the last ``n_lines`` of the file. Otherwise, read the first ``n_lines``.
@@ -104,10 +106,11 @@ def load_serfile(ser_file, tail=True, n_lines=None):
     ser_data = pd.read_csv(
         ser_file,
         header=None,
-        sep='\s+',
+        sep=r'\s+',
         index_col=0,
         **extra_kwargs)
     return ser_data
+
 
 def write_serfile(data, filename, indent=8, decimals=2, transpose=True):
     """Write data to same format as .ser file.

@@ -94,17 +94,16 @@ LOADER_BATCH = 100
 
 
 
-def update_references (
-    node_url_or_alias : str,
-    reference_type : str,
-    loader_directory : str | None = None,
-    force : bool = False,
-    workers : int = 1):
+def update_references(
+    node_url_or_alias: str,
+    reference_type: str,
+    loader_directory: str | None = None,
+    force: bool = False,
+    workers: int = 1):
     """Remake the outdated references of a node and upload them, if a loader is passed.
     For chain references, 'workers' local InterProScan runs are done at once.
     Without a loader, chain references are only made and saved in the shared directory.
     """
-
     # If all nodes are requested then simply call this same function with every node
     if node_url_or_alias == ALL_FLAG:
         # Get the available nodes
@@ -203,7 +202,7 @@ def update_references (
         else: raise RuntimeError('Something went wrong when uploading updated references')
 
     # Substract their ids from the outdated ids list
-    locally_updated_references = set([ ref[id_key] for ref in updated_references ])
+    locally_updated_references = set([ref[id_key] for ref in updated_references])
     outdated_reference_ids = [
         ref_id for ref_id in outdated_reference_ids
         if ref_id not in locally_updated_references

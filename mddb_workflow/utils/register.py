@@ -114,7 +114,7 @@ class Register:
         # Note that we do not save previous entries since the register may have changed
         # This may happen in the event of several workflows running in paralel
         entries = load_json(self.file.path)
-        other_entries = [ entry for entry in entries if entry.get('time') != self.time ]
+        other_entries = [entry for entry in entries if entry.get('time') != self.time]
         # Set a new entry for the current run
         current_entry = self.to_dict()
         # Write entries to disk

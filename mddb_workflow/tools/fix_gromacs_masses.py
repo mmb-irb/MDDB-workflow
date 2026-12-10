@@ -3,6 +3,7 @@ from mddb_workflow.utils.constants import GROMACS_MASSES_FILENAME, GROMACS_CUSTO
 from mddb_workflow.utils.constants import GLOBALS
 from mddb_workflow.utils.file import File
 
+
 # Replace the default GROMACS masses file (atommass.dat) by our custom masses file
 # This file includes relevant atoms also in all caps letters
 # e.g. Zn and ZN
@@ -24,7 +25,7 @@ from mddb_workflow.utils.file import File
 # Otherwise the container could not be shared between different user in a cluster
 
 # Make a copy of our custom masses file wherever GROMACS is to be run
-def fix_gromacs_masses ():
+def fix_gromacs_masses():
     # Get the path where we must have the fixed masses
     # Note that this path may change further
     working_directory = GLOBALS["working_directory"]
@@ -37,7 +38,7 @@ def fix_gromacs_masses ():
     source_custom_masses_file = File(GROMACS_CUSTOM_MASSES_FILEPATH)
 
     # Set the path to a local copy of the workflow custom masses file
-    # LORE: 
+    # LORE:
     # According to Justin Lemkul:
     # "All GROMACS programs will read relevant database files from the working directory
     # before referencing them from $GMXLIB."
@@ -55,26 +56,28 @@ def fix_gromacs_masses ():
     # Copy the reference masses
     # Overwrite the previous masses file since it may be outdated
     source_custom_masses_file.copy_to(local_custom_masses_file)
-    
+
     # Set the masses as updated
     GLOBALS['updated_gromacs_masses'].add(working_directory)
+
 
 # Set the symbol in the atommass file representing 'any residue name'
 ANY_RESIDUE_NAME = '???'
 # Set a header for MWF extended masses
 MWF_HEADER = '; MWF extension\n'
 
+
 # Extend masses in the gromacs file
 # New masses is a list of tuples with 3 values: residue name (optional), atom name, mass
 # The function is smart enought to not repeat values
-def extend_gromacs_masses (new_masses : set[tuple]):
+def extend_gromacs_masses(new_masses: set[tuple]):
 
     # Get the local custom masses file
     local_custom_masses_filepath = get_auxiliar_filepath(GROMACS_MASSES_FILENAME)
     local_custom_masses_file = File(local_custom_masses_filepath)
     # If the file does not exist yet then create it
     fix_gromacs_masses()
-    
+
     # Read masses already listed in the file
     already_modified = False
     current_masses = {}
@@ -90,7 +93,7 @@ def extend_gromacs_masses (new_masses : set[tuple]):
             if residue_name == ANY_RESIDUE_NAME:
                 residue_name = None
             current_masses[(residue_name, atom_name)] = mass
-    
+
     # Add the new masses
     with open(local_custom_masses_file.path, 'a') as file:
         # Add a header for our own masses
@@ -108,9 +111,10 @@ def extend_gromacs_masses (new_masses : set[tuple]):
             if residue_name is None: residue_name = ANY_RESIDUE_NAME
             file.write(f'{residue_name} {atom_name} {mass}\n')
 
+
 # Add a fake mass for every residue and atom name in a selection
 # This is meant for atoms which are not real atoms, so gromacs can not guess their masses (e.g. coarse grain beads, dummy atoms)
-def add_fake_gromacs_masses (structure : 'Structure', selection : 'Selection', mass : float, verbose : bool = False):
+def add_fake_gromacs_masses(structure: 'Structure', selection: 'Selection', mass: float, verbose: bool = False):
     if not selection: return
     fake_masses = set()
     for atom_index in selection.atom_indices:

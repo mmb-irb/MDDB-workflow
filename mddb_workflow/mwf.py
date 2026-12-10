@@ -1303,25 +1303,29 @@ class MD:
 
     def get_simulation_box(self) -> Optional[tuple | str]:
         """Box vectors in Å (rows of the box matrix), or 'dyn' if the box is dynamic.
-        Return None if it is missing."""
+        Return None if it is missing.
+        """
         return self.simulation_box_data[0]
     simulation_box = property(get_simulation_box, None, None, "Simulation box vectors, or 'dyn' if dynamic (read only)")
 
     def get_simulation_box_size(self) -> Optional[tuple]:
         """Box size (diagonal of the box matrix). Maximum size for every dimension if it is dynamic.
-        Return None if it is missing."""
+        Return None if it is missing.
+        """
         return self.simulation_box_data[1]
     simulation_box_size = property(get_simulation_box_size, None, None, "Simulation box size (read only)")
 
     def check_is_simulation_box_constant(self) -> Optional[bool]:
         """Check if the simulation box is constant (True) or dynamic (False).
-        Return None if is is missing."""
+        Return None if is is missing.
+        """
         return self.simulation_box_data[2]
     is_simulation_box_constant = property(check_is_simulation_box_constant, None, None, "Whether the simulation box is constant or dynamic (read only)")
 
     def check_is_simulation_box_orthogonal(self) -> Optional[bool]:
         """Check if the simulation box is orthogonal (True) or triclinic (False).
-        Return None if it is missing."""
+        Return None if it is missing.
+        """
         return self.simulation_box_data[3]
     is_simulation_box_orthogonal = property(check_is_simulation_box_orthogonal, None, None, "Whether the simulation box is orthogonal (read only)")
 
@@ -1384,7 +1388,7 @@ class MD:
             trust=self.project.trust,
             register=self.register,
             check_selection=ALL_ATOMS,
-            distance_cutoff=5, # In Ångstroms
+            distance_cutoff=5,  # In Ångstroms
             snapshots=self.snapshots,
             simulation_box=self.simulation_box,
             ignore_box=self.box_ignored,
@@ -1866,7 +1870,7 @@ class Project:
 
         # Selections and frames to skip passed through console override the ones in the inputs file
         # Thus they are handled as forced inputs
-        forced_inputs = [ *(forced_inputs or []) ]
+        forced_inputs = [*(forced_inputs or [])]
         # Frames to skip come as pairs of MD index and number of frames, which are joined as in the inputs file
         # e.g. -skip 0 100 -skip 0 -1 -> 0: [100, -1]
         skip_frames_input = {}
@@ -1900,7 +1904,7 @@ class Project:
         # This is just pased to the filtering function which knows how to handle the default
         self.filter_selection = filter_selection if filter_selection else self.inputs.get('filter_selection', filter_selection)
         # Keep track of values passed through console, since they also override MD values
-        self.console_processing_inputs = { 'filter_selection': filter_selection, 'image': image, 'fit': fit, 'translation': translation }
+        self.console_processing_inputs = {'filter_selection': filter_selection, 'image': image, 'fit': fit, 'translation': translation}
         self.image = image if image else self.inputs.get('image', image)
         self.fit = fit if fit else self.inputs.get('fit', fit)
         self.translation = translation if translation else self.inputs.get('translation', AUTOMATIC_FLAG)
@@ -2165,8 +2169,8 @@ class Project:
         # WARNING: The inputs file is expected to either exists from the begining or not exist at all
         # WARNING: Creating the inputs file mid run alters the order of things and it is not yet supported
         # The PBC selection may be different in every MD
-        active_mds = [ md for md in self.mds if md != REMOVED_MD ]
-        md_pbc_selections = [ md.pbc_selection.to_vmd() if md.pbc_selection else None for md in active_mds ]
+        active_mds = [md for md in self.mds if md != REMOVED_MD]
+        md_pbc_selections = [md.pbc_selection.to_vmd() if md.pbc_selection else None for md in active_mds]
         same_pbc_selections = len(set(md_pbc_selections)) == 1
         final_pbc_selection = md_pbc_selections[0] if same_pbc_selections else None
         final_cg_selection = self.cg_selection.to_vmd() if self.cg_selection else None
@@ -2193,7 +2197,7 @@ class Project:
         # Fill the PBC selection
         if same_pbc_selections:
             # Remove MD values, since the project value is used by all MDs now
-            removed_md_values = [ self.inputs.remove_file_inputs(f'mds.{md.index}.pbc_selection') for md in active_mds ]
+            removed_md_values = [self.inputs.remove_file_inputs(f'mds.{md.index}.pbc_selection') for md in active_mds]
             # Update the value in tasks caches only if there was an actual update
             if input_updates['pbc_selection'] or any(removed_md_values):
                 self.update_cache_inputs('input_pbc_selection', final_pbc_selection)
@@ -2285,7 +2289,7 @@ class Project:
             if getattr(self, attribute) is not MISSING_VALUE:
                 return getattr(self, attribute)
             # Make sure it is coherent among all MDs
-            md_values = set([ key(getattr(md, name)) for md in self.mds if md is not REMOVED_MD ])
+            md_values = set([key(getattr(md, name)) for md in self.mds if md is not REMOVED_MD])
             if len(md_values) > 1:
                 raise InputError(f'{description} must be the same in every MD. Please change the input value.')
             # Copy lists from the reference MD to prevent further mutation
@@ -2436,7 +2440,8 @@ class Project:
 
     def get_reference_simulation_box_data(self) -> tuple:
         """Get the reference MD simulation box data.
-        It has a different name than in the MD so MDs can compare their box with the reference MD box."""
+        It has a different name than in the MD so MDs can compare their box with the reference MD box.
+        """
         return self.reference_md.simulation_box_data
     reference_simulation_box_data = property(get_reference_simulation_box_data, None, None, "Reference MD simulation box data (read only)")
 
@@ -2634,6 +2639,7 @@ def read_file(target_file: File) -> dict:
     # Read JSON files
     if file_format == 'json':
         return load_json(target_file.path)
+
 
 # RUBEN: not used, borrar?
 def check_md_directory(directory: str):

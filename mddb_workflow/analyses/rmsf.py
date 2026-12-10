@@ -13,10 +13,10 @@ from MDAnalysis.analysis import rms
 
 # LORE: Fluctuation analysis was done with Gromacs before
 # LORE: However Gromacs required masses and atom radii, which was a problem in coarse grain
-def rmsf (
-    universe : 'Universe',
-    output_directory : str,
-    pbc_selection : 'Selection'):
+def rmsf(
+    universe: 'Universe',
+    output_directory: str,
+    pbc_selection: 'Selection'):
     """Perform the fluctuation analysis."""
     # Set the main output filepath
     output_analysis_filepath = f'{output_directory}/{OUTPUT_RMSF_FILENAME}'
@@ -34,7 +34,7 @@ def rmsf (
         rmsf_values[index] = None
 
     # Get all rmsf values which are not None
-    actual_rmsf_values = [ v for v in rmsf_values if v != None ]
+    actual_rmsf_values = [v for v in rmsf_values if v != None]
     # There may be none if the whole system is in PBC
     if len(actual_rmsf_values) == 0:
         print(' No actual values to do RMSF')
@@ -48,7 +48,7 @@ def rmsf (
                 'stddev': std(actual_rmsf_values),
                 'min': min(actual_rmsf_values),
                 'max': max(actual_rmsf_values),
-                'data': rmsf_values # Keep all values here to make the list length match the number of atoms
+                'data': rmsf_values  # Keep all values here to make the list length match the number of atoms
             }
         },
         'version': RMSF_ANALYSIS_VERSION

@@ -66,23 +66,23 @@ def get_provenance(
     md_step_ids = find_md_steps(steps, provenance_md_files)
     # Write the steps of every part along with the files they use
     # Files of the common steps are written only in the project part
-    project_step_ids = [ step_id for step_id in steps
-        if all(step_id in step_ids for step_ids in md_step_ids.values()) ]
+    project_step_ids = [step_id for step_id in steps
+        if all(step_id in step_ids for step_ids in md_step_ids.values())]
     project_part = get_part(project_step_ids, steps, files)
-    project_files = set([ file['id'] for file in project_part['files'] ])
+    project_files = set([file['id'] for file in project_part['files']])
     mds_part = {}
     for md_key, md_files in provenance_md_files.items():
-        step_ids = [ step_id for step_id in steps
-            if step_id in md_step_ids[md_key] and step_id not in project_step_ids ]
+        step_ids = [step_id for step_id in steps
+            if step_id in md_step_ids[md_key] and step_id not in project_step_ids]
         md_part = get_part(step_ids, steps, files, skipped_files=project_files)
         # Say which files are the ones used by the MD in the workflow
         md_part['md_files'] = {
             'topology': md_files['topology'].get_cksum(unsafe=True) if md_files['topology'] != MISSING_TOPOLOGY else None,
             'structure': md_files['structure'].get_cksum(unsafe=True),
-            'trajectories': [ file.get_cksum(unsafe=True) for file in md_files['trajectories'] ],
+            'trajectories': [file.get_cksum(unsafe=True) for file in md_files['trajectories']],
         }
         mds_part[md_key] = md_part
-    return { 'project': project_part, 'mds': mds_part }
+    return {'project': project_part, 'mds': mds_part}
 
 
 def get_part(step_ids: list[str], steps: dict, files: dict, skipped_files: set = set()) -> dict:
@@ -94,8 +94,8 @@ def get_part(step_ids: list[str], steps: dict, files: dict, skipped_files: set =
             if file_id in skipped_files or file_id in file_ids: continue
             file_ids.append(file_id)
     return {
-        'steps': [ steps[step_id] for step_id in step_ids ],
-        'files': [ files[file_id] for file_id in file_ids ],
+        'steps': [steps[step_id] for step_id in step_ids],
+        'files': [files[file_id] for file_id in file_ids],
     }
 
 
@@ -111,7 +111,7 @@ def read_crates(crate_files: list['File']) -> tuple[dict, dict]:
     sorted_crate_files = sorted(crate_files, key=lambda file: (file.path.count('/'), file.path))
     for crate_file in sorted_crate_files:
         crate = load_json(crate_file.path)
-        graph = { entity['@id']: entity for entity in crate['@graph'] }
+        graph = {entity['@id']: entity for entity in crate['@graph']}
         # Get the workflow name, if this is the crate of a workflow
         workflow_run = graph.get('#workflow-run', None)
         workflow = workflow_run['name'].removeprefix('Run of ') if workflow_run else None
@@ -189,7 +189,7 @@ def read_environment(action: dict, graph: dict) -> dict:
     reference = action.get('executionEnvironment', None)
     if not isinstance(reference, dict): return {}
     environment = read_parameter(graph[reference['@id']], graph)
-    return { key: value for key, value in environment.items() if key not in IGNORED_ENVIRONMENT_FIELDS }
+    return {key: value for key, value in environment.items() if key not in IGNORED_ENVIRONMENT_FIELDS}
 
 
 def get_status(action_status: str) -> str:
@@ -205,8 +205,8 @@ def read_parameter(entity: dict, graph: dict):
     """
     references = entity.get('valueReference', None)
     if references is None: return entity.get('value', None)
-    return { graph[reference['@id']]['name']: graph[reference['@id']].get('value', None)
-        for reference in as_list(references) }
+    return {graph[reference['@id']]['name']: graph[reference['@id']].get('value', None)
+        for reference in as_list(references)}
 
 
 def read_file(entity: dict, graph: dict, files: dict, crate_file: 'File') -> str:
@@ -225,7 +225,7 @@ def read_file(entity: dict, graph: dict, files: dict, crate_file: 'File') -> str
     # The same content may have several names (e.g. a renamed file)
     file = files.get(cksum, None)
     if file is None:
-        file = { 'id': cksum, 'names': [], 'size': size }
+        file = {'id': cksum, 'names': [], 'size': size}
         file_format = entity.get('encodingFormat', None)
         if file_format: file['format'] = file_format['@id'] if type(file_format) == dict else file_format
         files[cksum] = file
@@ -255,19 +255,19 @@ def find_md_steps(steps: dict, provenance_md_files: dict[str, dict]) -> dict[str
     # Walk back from the files of every MD to the steps which produced them
     md_step_ids = {}
     for md_key, md_files in provenance_md_files.items():
-        md_file_list = [ md_files['structure'], *md_files['trajectories'] ]
+        md_file_list = [md_files['structure'], *md_files['trajectories']]
         if md_files['topology'] != MISSING_TOPOLOGY: md_file_list.append(md_files['topology'])
         for md_file in md_file_list:
             if md_file.get_cksum(unsafe=True) in producers: continue
             raise InputError(f'File {md_file.path} of MD {md_key} was not written by any step in the provenance.\n'
                 ' Use as input files the very same files written by the provenance steps.')
-        start = [ md_file.get_cksum(unsafe=True) for md_file in md_file_list ]
+        start = [md_file.get_cksum(unsafe=True) for md_file in md_file_list]
         md_step_ids[md_key] = walk_back(start, steps, producers)
     # Add the steps which do not lead to any MD file to the MDs whose files they read
     # Mark them as branches, unless they are already marked as redundant
     md_keys = set(md_step_ids)
     reached_step_ids = set().union(*md_step_ids.values())
-    other_step_ids = [ step_id for step_id in steps if step_id not in reached_step_ids ]
+    other_step_ids = [step_id for step_id in steps if step_id not in reached_step_ids]
     for step_id in other_step_ids:
         if step_id not in redundant_step_ids: steps[step_id]['branch'] = True
     for step_id, step_md_keys in assign_other_steps(other_step_ids, steps, md_step_ids, md_keys).items():
@@ -319,18 +319,18 @@ def assign_other_steps(step_ids: list[str], steps: dict, md_step_ids: dict[str, 
     assigned = {}
     pending = list(step_ids)
     while len(pending) > 0:
-        ready = [ step_id for step_id in pending if not waits_for_others(step_id, pending) ]
+        ready = [step_id for step_id in pending if not waits_for_others(step_id, pending)]
         # Steps reading each other outputs in a loop belong to all MDs
         if len(ready) == 0: ready = pending
         for step_id in ready:
-            input_md_keys = [ file_md_keys.get(input_id, md_keys) for input_id in steps[step_id]['inputs'] ]
+            input_md_keys = [file_md_keys.get(input_id, md_keys) for input_id in steps[step_id]['inputs']]
             step_md_keys = set.intersection(md_keys, *input_md_keys)
             # A step reading the files of several MDs but none of all of them belongs to all those MDs
             if len(step_md_keys) == 0: step_md_keys = set.union(*input_md_keys)
             assigned[step_id] = step_md_keys
             for output_id in steps[step_id]['outputs']:
                 file_md_keys.setdefault(output_id, set()).update(step_md_keys)
-        pending = [ step_id for step_id in pending if step_id not in assigned ]
+        pending = [step_id for step_id in pending if step_id not in assigned]
     return assigned
 
 
@@ -390,10 +390,10 @@ class ProcessingProvenance:
         If no output is left then the step is not recorded at all.
         Start and end times are None when the outputs were already there from a previous run.
         """
-        described_inputs = [ describe_file(file) for file in inputs ]
+        described_inputs = [describe_file(file) for file in inputs]
         input_contents = set((file['size'], file['quickhash']) for file in described_inputs)
-        described_outputs = [ describe_file(file) for file in outputs ]
-        new_outputs = [ file for file in described_outputs if (file['size'], file['quickhash']) not in input_contents ]
+        described_outputs = [describe_file(file) for file in outputs]
+        new_outputs = [file for file in described_outputs if (file['size'], file['quickhash']) not in input_contents]
         if len(new_outputs) == 0: return
         self.steps.append({
             'name': name,
@@ -426,8 +426,8 @@ class ProcessingProvenance:
             {
                 '@id': 'ro-crate-metadata.json',
                 '@type': 'CreativeWork',
-                'about': { '@id': './' },
-                'conformsTo': { '@id': 'https://w3id.org/ro/crate/1.1' },
+                'about': {'@id': './'},
+                'conformsTo': {'@id': 'https://w3id.org/ro/crate/1.1'},
             },
             {
                 '@id': './',
@@ -435,16 +435,16 @@ class ProcessingProvenance:
                 'name': f'{WORKFLOW_TOOL_PREFIX} processing of {self.md_name}',
                 'description': 'Provenance of the processing of the input files by the MDDB workflow.',
                 'datePublished': get_current_time().isoformat(timespec='seconds'),
-                'conformsTo': { '@id': 'https://w3id.org/ro/wfrun/process/0.5' },
+                'conformsTo': {'@id': 'https://w3id.org/ro/wfrun/process/0.5'},
             },
             {
                 '@id': environment_id,
                 '@type': 'PropertyValue',
                 'name': 'execution environment',
-                'valueReference': [ { '@id': f'{environment_id}-{key}' } for key in environment ],
+                'valueReference': [{'@id': f'{environment_id}-{key}'} for key in environment],
             },
-            *[ { '@id': f'{environment_id}-{key}', '@type': 'PropertyValue', 'name': key, 'value': value }
-                for key, value in environment.items() ],
+            *[{'@id': f'{environment_id}-{key}', '@type': 'PropertyValue', 'name': key, 'value': value}
+                for key, value in environment.items()],
         ]
         # The workflow run gives the workflow name to its steps
         workflow_instrument_id = f'#{WORKFLOW_TOOL_PREFIX}'
@@ -459,7 +459,7 @@ class ProcessingProvenance:
             '@id': '#workflow-run',
             '@type': 'CreateAction',
             'name': f'Run of {WORKFLOW_TOOL_PREFIX} processing: {self.md_name}',
-            'instrument': { '@id': workflow_instrument_id },
+            'instrument': {'@id': workflow_instrument_id},
         })
         # Files and quickhashes are shared by steps, so they are added once
         entities = {}
@@ -483,15 +483,15 @@ class ProcessingProvenance:
                 parameter_id = f'{action_id}-{key}'
                 # Values must be simple, so lists and dicts (e.g. the translation) are written as JSON
                 if not isinstance(value, (str, int, float, bool)): value = json.dumps(value)
-                entities[parameter_id] = { '@id': parameter_id, '@type': 'PropertyValue', 'name': key, 'value': value }
-                parameter_references.append({ '@id': parameter_id })
+                entities[parameter_id] = {'@id': parameter_id, '@type': 'PropertyValue', 'name': key, 'value': value}
+                parameter_references.append({'@id': parameter_id})
             action = {
                 '@id': action_id,
                 '@type': 'CreateAction',
                 'name': f'Run of {tool_name}',
-                'instrument': { '@id': instrument_id },
-                'object': [ { '@id': file['uri'] } for file in step['inputs'] ] + parameter_references,
-                'result': [ { '@id': file['uri'] } for file in step['outputs'] ],
+                'instrument': {'@id': instrument_id},
+                'object': [{'@id': file['uri']} for file in step['inputs']] + parameter_references,
+                'result': [{'@id': file['uri']} for file in step['outputs']],
                 'actionStatus': 'http://schema.org/CompletedActionStatus',
             }
             if step['start'] is None:
@@ -500,10 +500,10 @@ class ProcessingProvenance:
                 action['description'] = f'Execution of the {tool_name} step.'
                 action['startTime'] = step['start'].isoformat(timespec='microseconds')
                 action['endTime'] = step['end'].isoformat(timespec='microseconds')
-                action['executionEnvironment'] = { '@id': environment_id }
+                action['executionEnvironment'] = {'@id': environment_id}
             entities[action_id] = action
         graph += entities.values()
-        graph[1]['mentions'] = [ { '@id': action_id } for action_id in action_ids ]
+        graph[1]['mentions'] = [{'@id': action_id} for action_id in action_ids]
         crate = {
             '@context': [
                 'https://w3id.org/ro/crate/1.1/context',
@@ -551,12 +551,12 @@ def add_file_entities(file: dict, entities: dict):
         '@type': 'File',
         'name': file['name'],
         'contentSize': str(file['size']),
-        'quickhash': { '@id': quickhash_id },
+        'quickhash': {'@id': quickhash_id},
     }
     if file['format']:
         format_id = EDAM_URL + file['format']
-        entities[format_id] = { '@id': format_id, '@type': 'WebSite', 'name': f'EDAM {file["format"]}' }
-        entity['encodingFormat'] = { '@id': format_id }
+        entities[format_id] = {'@id': format_id, '@type': 'WebSite', 'name': f'EDAM {file["format"]}'}
+        entity['encodingFormat'] = {'@id': format_id}
     entities[file['uri']] = entity
 
 
@@ -574,7 +574,7 @@ def get_execution_environment() -> dict:
         'slurm_cluster_name': os.environ.get('SLURM_CLUSTER_NAME'),
         'slurm_job_nodelist': os.environ.get('SLURM_JOB_NODELIST'),
     }
-    return { key: value for key, value in environment.items() if value }
+    return {key: value for key, value in environment.items() if value}
 
 
 def get_cpu_model() -> Optional[str]:

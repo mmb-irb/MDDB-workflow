@@ -8,18 +8,19 @@ from mddb_workflow.utils.mdt_spells import get_trajectory_subset as mdt_get_traj
 from mddb_workflow.utils.type_hints import *
 
 # Set the functions to perform single frame gettering
-subset_functions = [ gmx_get_trajectory_subset, mdt_get_trajectory_subset ]
+subset_functions = [gmx_get_trajectory_subset, mdt_get_trajectory_subset]
+
 
 # Get specific frames from a trajectory
-def get_trajectory_subset (
-    input_structure_file : 'File',
-    input_trajectory_file : 'File',
-    output_trajectory_file : 'File',
-    start : int = 0,
-    end : int = None,
-    step : int = 1,
-    frames : list[int] = [],
-    skip : list[int] = [],
+def get_trajectory_subset(
+    input_structure_file: 'File',
+    input_trajectory_file: 'File',
+    output_trajectory_file: 'File',
+    start: int = 0,
+    end: int = None,
+    step: int = 1,
+    frames: list[int] = [],
+    skip: list[int] = [],
 ):
     # If there is no end set then the end as the last frame of the simulation
     if end == None:
@@ -50,11 +51,11 @@ def get_trajectory_subset (
     output_trajectory_format = output_trajectory_file.format
     format_set = {
         'inputs': {
-            'input_structure_filename': None if input_structure_format == None else { input_structure_format },
-            'input_trajectory_filename': { input_trajectory_format }
+            'input_structure_filename': None if input_structure_format == None else {input_structure_format},
+            'input_trajectory_filename': {input_trajectory_format}
         },
         'outputs': {
-            'output_trajectory_filename': { output_trajectory_format }
+            'output_trajectory_filename': {output_trajectory_format}
         }
     }
     # Get a suitable function to do the job

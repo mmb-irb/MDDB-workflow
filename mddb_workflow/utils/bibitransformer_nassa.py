@@ -39,7 +39,8 @@ class BiBiTransformer(TransformerMixin):
     def fit(self, X):
         """Fits both models to the same data.
 
-        :param X: array of shape (n_samples, n_features)"""
+        :param X: array of shape (n_samples, n_features)
+        """
         self.X = X
         self.models = tuple(map(
             lambda model: model.fit(X),
@@ -58,7 +59,8 @@ class BiBiTransformer(TransformerMixin):
 
         :param X: array of shape (n_samples, n_features)
 
-        :return: Dictionary with distribution information."""
+        :return: Dictionary with distribution information.
+        """
         bics = []
         means = []
         variances = []
@@ -74,7 +76,7 @@ class BiBiTransformer(TransformerMixin):
             weights.append(w)
 
         # bayes factor criteria for normality
-        uninormal, binormal, insuf_ev, p = self.bayes_factor_criteria(bics[0],bics[1])
+        uninormal, binormal, insuf_ev, p = self.bayes_factor_criteria(bics[0], bics[1])
         if binormal:
             maxm = np.argmax(means[1])
             minm = np.argmin(means[1])
@@ -109,8 +111,7 @@ class BiBiTransformer(TransformerMixin):
         return info
 
     def bayes_factor_criteria(self, bics0, bics1):
-        """
-        Determine uninormality, bimodality and insufficient evidence parameters from Bayes Factor.
+        """Determine uninormality, bimodality and insufficient evidence parameters from Bayes Factor.
 
         :param bics0: BIC value for 1-component model
         :param bics1: BIC value for 2-component model
@@ -137,7 +138,8 @@ class BiBiTransformer(TransformerMixin):
         :param means: array with values of means for both fitted models.
         :param vars: array with values of variances for both fitted models.
 
-        :return: unimodal boolean value."""
+        :return: unimodal boolean value.
+        """
         r = vars[0] / vars[1]
 
         # separation factor

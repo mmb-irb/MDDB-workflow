@@ -134,7 +134,7 @@ def report_inchi_failure(failure: InChIFailure, structure: 'Structure', structur
     names = ', '.join(f'{name} x{count}' for name, count in name_counts.items())
     labels = ', '.join(residue.label for residue in residues[:MAX_LISTED_RESIDUES])
     if len(residues) > MAX_LISTED_RESIDUES: labels += ', ...'
-    classes = ', '.join(sorted({ residue.classification for residue in residues }))
+    classes = ', '.join(sorted({residue.classification for residue in residues}))
     # Write a VMD script for the user to see the molecule
     molecule_atoms = Selection(sorted(atom.index for atom in atoms))
     commands = [

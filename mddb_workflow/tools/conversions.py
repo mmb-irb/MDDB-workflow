@@ -18,7 +18,7 @@ from mddb_workflow.utils.structures import Structure
 # These functions must have 'input_structure_filename' and 'output_structure_filename' keywords
 # These functions must have the 'format_sets' property
 # These functions may have the 'input_trajectory_filename' keyword
-structure_converting_functions = [ get_structure, get_structure_alone, vmd_to_pdb ]
+structure_converting_functions = [get_structure, get_structure_alone, vmd_to_pdb]
 
 # Set functions to performe trajectory conversions
 # These functions must have 'input_trajectory_filename' and 'output_trajectory_filepath' keywords
@@ -26,19 +26,19 @@ structure_converting_functions = [ get_structure, get_structure_alone, vmd_to_pd
 trajectory_converting_functions = [
     mdt_merge_and_convert_trajectories,
     gmx_merge_and_convert_trajectories,
-    mdt_merge_and_convert_trajectories_alternative, # This should only be used in mdcrd to xtc/trr
+    mdt_merge_and_convert_trajectories_alternative,  # This should only be used in mdcrd to xtc/trr
     vmd_merge_and_convert_trajectories,
     mdt_merge_and_convert_trajectories_unefficient
 ]
 
-def convert (
-    input_structure_filepath :  Optional[str] = '',
-    output_structure_filepath : Optional[str] = '',
-    input_trajectory_filepaths :  Optional[list[str]] = [],
-    output_trajectory_filepath : Optional[str] = ''
+
+def convert(
+    input_structure_filepath:  Optional[str] = '',
+    output_structure_filepath: Optional[str] = '',
+    input_trajectory_filepaths:  Optional[list[str]] = [],
+    output_trajectory_filepath: Optional[str] = ''
 ):
-    """
-    Handle conversions of different structure and trajectory formats.
+    """Handle conversions of different structure and trajectory formats.
     Merge multiple input trajectories into one single output trajectory.
     Inputs are the original strucutre and/or trajectory files and the list of possible output filenames.
     Only one of each group of output filenames will be generated (if possible).
@@ -58,17 +58,17 @@ def convert (
     # Note that this step automatically raise input errors if any extension is not recognized
     input_structure_file = File(input_structure_filepath)
     output_structure_file = File(output_structure_filepath)
-    input_trajectory_files = [ File(path) for path in input_trajectory_filepaths ]
+    input_trajectory_files = [File(path) for path in input_trajectory_filepaths]
     output_trajectory_file = File(output_trajectory_filepath)
 
     # Check input files to exist
-    input_files = [ input_structure_file ] + input_trajectory_files
+    input_files = [input_structure_file] + input_trajectory_files
     for input_file in input_files:
         if input_file and not input_file.exists:
             raise InputError('Missing input file ' + input_file.path)
 
     # Check all input trajectory formats are the same
-    input_trajectory_formats = set([ trajectory_file.format for trajectory_file in input_trajectory_files ])
+    input_trajectory_formats = set([trajectory_file.format for trajectory_file in input_trajectory_files])
     if len(input_trajectory_formats) > 1:
         raise InputError('Input trajectories must have the same format')
 
@@ -83,7 +83,7 @@ def convert (
         input_structure_file = input_structure_file.standarize()
         symlink_files.append(input_structure_file)
     if trajectory_sample and trajectory_sample.extension != trajectory_sample.format:
-        input_trajectory_files = [ trajectory_file.standarize() for trajectory_file in input_trajectory_files ]
+        input_trajectory_files = [trajectory_file.standarize() for trajectory_file in input_trajectory_files]
         symlink_files += input_trajectory_files
         trajectory_sample = input_trajectory_files[0]
 
@@ -95,7 +95,7 @@ def convert (
 
     # Convert the structure
     # Do it inside a function just to return as soon as we are done
-    def convert_structure ():
+    def convert_structure():
         # If there is no output filename it means we have nothing to do here
         if not output_structure_file: return
         # If the input and output names match then we are done
@@ -139,11 +139,11 @@ def convert (
         # Choose the right conversion function according to input and output formats
         request_format_set = {
             'inputs': {
-                'input_structure_filename': { input_structure_format },
-                'input_trajectory_filename': { input_trajectory_format }
+                'input_structure_filename': {input_structure_format},
+                'input_trajectory_filename': {input_trajectory_format}
             },
             'outputs': {
-                'output_structure_filename': { converted_structure_format }
+                'output_structure_filename': {converted_structure_format}
             }
         }
         suitable = next(get_format_set_suitable_function(
@@ -194,7 +194,7 @@ def convert (
 
     convert_structure()
 
-    def convert_trajectory ():
+    def convert_trajectory():
         # If there is no output filename it means we have nothing to do here
         if not output_trajectory_file: return
         # If the input and output names match then we are done
@@ -209,11 +209,11 @@ def convert (
         # Choose the right conversion function according to input and output formats
         request_format_set = {
             'inputs': {
-                'input_structure_filename': { input_structure_format },
-                'input_trajectory_filenames': { input_trajectory_format }
+                'input_structure_filename': {input_structure_format},
+                'input_trajectory_filenames': {input_trajectory_format}
             },
             'outputs': {
-                'output_trajectory_filename': { output_trajectory_format }
+                'output_trajectory_filename': {output_trajectory_format}
             }
         }
         suitable = next(get_format_set_suitable_function(
@@ -234,7 +234,7 @@ def convert (
         # Get the input structure expected format
         expected_input_structure_formats = formats['inputs'].get('input_structure_filename', False)
         # Get the absolute paths of input trajectory files
-        trajectory_filepaths = [ trajectory_file.path for trajectory_file in input_trajectory_files ]
+        trajectory_filepaths = [trajectory_file.path for trajectory_file in input_trajectory_files]
         # If the function expects any fromat then pass the structure
         if expected_input_structure_formats:
             converting_function(

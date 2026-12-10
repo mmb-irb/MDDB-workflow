@@ -21,7 +21,7 @@ def clusters_analysis(
     interactions: list,
     structure: 'Structure',
     pbc_selection: 'Selection',
-    cg_selection : 'Selection',
+    cg_selection: 'Selection',
     output_directory: str,
     # False for ensembles (frames without temporal order), where TICA is not applicable
     is_time_dependent: bool,
@@ -53,7 +53,8 @@ def clusters_analysis(
     max_clustering_components: int = 10,
 ):
     """Run the cluster analysis using HDBSCAN on Cartesian coordinates reduced with PCA,
-    followed by TICA when frames are a time series."""
+    followed by TICA when frames are a time series.
+    """
     runs = []
 
     parsed_overall_selection = structure.select(overall_selection)
@@ -324,7 +325,8 @@ def clusters_analysis(
 def tica(features: np.ndarray, lag: int) -> tuple[np.ndarray, np.ndarray]:
     """Project frames onto their slowest collective motions (TICA).
     Frames must be consecutive in time. Returns all components sorted from slowest to fastest,
-    together with their eigenvalues (autocorrelation at the given lag)."""
+    together with their eigenvalues (autocorrelation at the given lag).
+    """
     n_frames, n_features = features.shape
     centered = features - features.mean(axis=0)
     instant, lagged = centered[:-lag], centered[lag:]

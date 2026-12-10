@@ -4,18 +4,19 @@ from inspect import getfullargspec
 from mddb_workflow.utils.auxiliar import InputError
 from mddb_workflow.utils.type_hints import *
 
-def get_format (filename : str) -> str:
-    """ Get a filename format. """
+
+def get_format(filename: str) -> str:
+    """Get a filename format."""
     if not filename:
         return None
     return filename.split('.')[-1]
 
-def get_format_set_suitable_function (
-    available_functions : list[Callable],
-    available_request_format_sets : list[dict],
-) -> Generator[ Optional[ tuple[ Callable, dict ]], None, None ]:
-    """
-    Find a function which is suitable for any of the available request "format sets".
+
+def get_format_set_suitable_function(
+    available_functions: list[Callable],
+    available_request_format_sets: list[dict],
+) -> Generator[Optional[tuple[Callable, dict]], None, None]:
+    """Find a function which is suitable for any of the available request "format sets".
     All functions are checked for each request format set before jumping to another and they are evaluated in order.
     A function and new generated format set with formats in common are returned.
     None is returned when there is no suitable function.
@@ -71,13 +72,13 @@ def get_format_set_suitable_function (
                 if not common_outputs:
                     continue
                 # Generate a new format set with the common formats for every argument
-                common_format_set = { 'inputs': common_inputs, 'outputs': common_outputs }
+                common_format_set = {'inputs': common_inputs, 'outputs': common_outputs}
                 # Otherwise we have the function
                 yield function, common_format_set
 
-def get_common_argument_formats (required_arguments : dict, available_arguments : dict):
-    """
-    Get compatible formats between two groups of arguments.
+
+def get_common_argument_formats(required_arguments: dict, available_arguments: dict):
+    """Get compatible formats between two groups of arguments.
     All required argument formats must be fulfilled by the available argument formats.
     Arguments are defined as dictionaries with argument names as keys and sets of available formats as values.
     e.g.
@@ -102,7 +103,7 @@ def get_common_argument_formats (required_arguments : dict, available_arguments 
             common_argument_formats[required_argument] = None
             continue
         # Get the available formats for the required input
-        available_formats = available_arguments.get(required_argument, None) # DANI cuidao aquí, que igual el get no hacía falta
+        available_formats = available_arguments.get(required_argument, None)  # DANI cuidao aquí, que igual el get no hacía falta
         # If the available arguments are missing this required argument then the function is not compatible
         if available_formats == None:
             return None
@@ -115,9 +116,8 @@ def get_common_argument_formats (required_arguments : dict, available_arguments 
     return common_argument_formats
 
 
-def check_format_sets_compability (request_format_set : dict, function_format_set : dict) -> bool:
-    """
-    Check two format sets to be compatible.
+def check_format_sets_compability(request_format_set: dict, function_format_set: dict) -> bool:
+    """Check two format sets to be compatible.
     Both function and request format sets must match in their requirements.
     i.e. all function format set input arguments must be included in request format set input arguments.
     i.e. all request format set output arguments must be included in function format set output arguments.
@@ -150,12 +150,13 @@ def check_format_sets_compability (request_format_set : dict, function_format_se
                 return False
     return True
 
+
 # WARNING: This function makes only sets for those functions whose output can be reused as input of others
 # WARNING: i.e. functions which return structure/trajectory files
 # WARNING: This function should be called only when "get_format_set_suitable_function" has failed
-def get_format_set_suitable_combination (
-    available_functions : list[Callable],
-    available_request_format_sets : list[dict],
+def get_format_set_suitable_combination(
+    available_functions: list[Callable],
+    available_request_format_sets: list[dict],
 ) -> Generator[Optional[tuple[Callable, dict]], None, None]:
 
     # Try with each request format set
@@ -165,10 +166,10 @@ def get_format_set_suitable_combination (
         required_outputs = request_format_set.get('outputs', None)
 
         # For each function + format set possibility which is compatible with the required inputs, return the available outputs
-        def get_combinations (
-            current_functions : list[Callable],
-            current_function_common_inputs : list[dict],
-            available_inputs : dict,
+        def get_combinations(
+            current_functions: list[Callable],
+            current_function_common_inputs: list[dict],
+            available_inputs: dict,
         ):
             # Search functions to match formats for every required argument
             for function in available_functions:
@@ -178,11 +179,11 @@ def get_format_set_suitable_combination (
                     if not check_format_sets_compability(request_format_set, function_format_set):
                         raise ValueError('Format keys are not compatible with function ' + str(function.__name__))
                     # We add the current function to the list of functions to combine
-                    new_functions = [ *current_functions, function ]
+                    new_functions = [*current_functions, function]
                     # Check the function inputs to be fulfilled by the request inputs
                     required_inputs = function_format_set.get('inputs', None)
                     common_inputs = get_common_argument_formats(required_inputs, available_inputs)
-                    new_function_common_inputs = [ *current_function_common_inputs, common_inputs ]
+                    new_function_common_inputs = [*current_function_common_inputs, common_inputs]
                     # If any of the common format sets was empty it means formats do not match
                     if not common_inputs:
                         continue
@@ -221,15 +222,15 @@ def get_format_set_suitable_combination (
         first_available_inputs = request_format_set.get('inputs', None)
         for functions, function_common_inputs, last_common_outputs in get_combinations([], [], first_available_inputs):
             # Combine all functions into one single function
-            def combined_function (
-                input_structure_filename : Optional[str] = None,
-                input_trajectory_filenames : Optional[list[str]] = None,
-                output_structure_filename : Optional[str] = None,
-                output_trajectory_filename : Optional[str] = None
+            def combined_function(
+                input_structure_filename: Optional[str] = None,
+                input_trajectory_filenames: Optional[list[str]] = None,
+                output_structure_filename: Optional[str] = None,
+                output_trajectory_filename: Optional[str] = None
             ):
                 auxiliar_filenames = []
-                available_structure_filenames = [ input_structure_filename ]
-                available_trajectory_filenames = [ input_trajectory_filenames ] # This is a list of lists
+                available_structure_filenames = [input_structure_filename]
+                available_trajectory_filenames = [input_trajectory_filenames]  # This is a list of lists
                 current_input_structure_filename = input_structure_filename
                 current_input_trajectory_filenames = input_trajectory_filenames
                 current_output_structure_filename = None
@@ -251,7 +252,7 @@ def get_format_set_suitable_combination (
                             # Set the ouput as None if there is a structure with the desired format already
                             # Otherwise, create it using an auxiliar filename
                             already_existing_structure = next(
-                                ( structure for structure in available_structure_filenames if get_format(structure) == output_structure_format ),
+                                (structure for structure in available_structure_filenames if get_format(structure) == output_structure_format),
                                 None
                             )
                             if already_existing_structure:
@@ -270,7 +271,7 @@ def get_format_set_suitable_combination (
                             # Set the ouput as None if there are trajectories with the desired format already
                             # Otherwise, create it using an auxiliar filename
                             already_existing_trajectories = next(
-                                ( trajectories for trajectories in available_trajectory_filenames if get_format(trajectories[0]) == output_trajectory_format ),
+                                (trajectories for trajectories in available_trajectory_filenames if get_format(trajectories[0]) == output_trajectory_format),
                                 None
                             )
                             if already_existing_trajectories:
@@ -309,8 +310,8 @@ def get_format_set_suitable_combination (
                     if already_existing_trajectories:
                         current_input_trajectory_filenames = already_existing_trajectories
                     else:
-                        current_input_trajectory_filenames = [ current_output_trajectory_filename ]
-                        available_trajectory_filenames.append([ current_output_trajectory_filename ])
+                        current_input_trajectory_filenames = [current_output_trajectory_filename]
+                        available_trajectory_filenames.append([current_output_trajectory_filename])
                 # Remove auxililar files
                 for auxiliar_filename in auxiliar_filenames:
                     os.remove(auxiliar_filename)
@@ -326,48 +327,60 @@ def get_format_set_suitable_combination (
 
 
 # Structure file formats
-def is_pdb (filename : str) -> bool:
+def is_pdb(filename: str) -> bool:
     return filename[-4:] == '.pdb'
 
-def is_psf (filename : str) -> bool:
+
+def is_psf(filename: str) -> bool:
     return filename[-4:] == '.psf'
 
-def is_tpr (filename : str) -> bool:
+
+def is_tpr(filename: str) -> bool:
     return filename[-4:] == '.tpr'
 
-def is_gro (filename : str) -> bool:
+
+def is_gro(filename: str) -> bool:
     return filename[-4:] == '.gro'
 
-def is_prmtop (filename : str) -> bool:
+
+def is_prmtop(filename: str) -> bool:
     return filename[-7:] == '.prmtop'
 
-def is_top (filename : str) -> bool:
+
+def is_top(filename: str) -> bool:
     return filename[-4:] == '.top'
 
 # Trajectory file formats
 
-def is_xtc (filename : str) -> bool:
+
+def is_xtc(filename: str) -> bool:
     return filename[-4:] == '.xtc'
 
-def is_dcd (filename : str) -> bool:
+
+def is_dcd(filename: str) -> bool:
     return filename[-4:] == '.dcd'
 
-def is_netcdf (filename : str) -> bool:
+
+def is_netcdf(filename: str) -> bool:
     return filename[-3:] == '.nc'
 
-def are_xtc (filenames : list) -> bool:
-    return all([ is_xtc(filename) for filename in filenames ])
 
-def are_dcd (filenames : list) -> bool:
-    return all([ is_dcd(filename) for filename in filenames ])
+def are_xtc(filenames: list) -> bool:
+    return all([is_xtc(filename) for filename in filenames])
 
-def are_netcdf (filenames : list) -> bool:
-    return all([ is_netcdf(filename) for filename in filenames ])
+
+def are_dcd(filenames: list) -> bool:
+    return all([is_dcd(filename) for filename in filenames])
+
+
+def are_netcdf(filenames: list) -> bool:
+    return all([is_netcdf(filename) for filename in filenames])
+
 
 # Extra formats logic
 
 # Check if a file may be read by pytraj according to its format
-def is_pytraj_supported (filename : str) -> bool:
+def is_pytraj_supported(filename: str) -> bool:
     return is_prmtop(filename) or is_top(filename) or is_psf(filename)
 
 # From GitHub:
@@ -383,8 +396,9 @@ def is_pytraj_supported (filename : str) -> bool:
 #     "UNKNOWN_PARM": UNKNOWN_PARM,
 # }
 
-def get_pytraj_parm_format (filename : str) -> str:
-    """ Get the pytraj format key for the write_parm function for a specific file according to its format. """
+
+def get_pytraj_parm_format(filename: str) -> str:
+    """Get the pytraj format key for the write_parm function for a specific file according to its format."""
     if is_prmtop(filename):
         return 'AMBERPARM'
     if is_psf(filename):
@@ -394,6 +408,7 @@ def get_pytraj_parm_format (filename : str) -> str:
     if is_pdb(filename):
         return 'PDBFILE'
     raise ValueError('The file ' + filename + ' format is not supported')
+
 
 def is_amber_topology(topology_file: 'File') -> bool:
     """Check if a topology file is from Amber.

@@ -62,6 +62,7 @@ class ProjectInputs:
             supplied as raw ``-fin`` pairs.
         input_loader: Optional callback accepting the input ``File`` and
             downloading or otherwise making it available in place.
+
     """
 
     def __init__(self,
@@ -129,8 +130,8 @@ class ProjectInputs:
         if not isinstance(forced_skip_frames, dict) or not self.is_file_available: return
         # Keys may come as strings (e.g. quoted keys in the inputs file) so we convert them to integers
         file_skip_frames = self.file_inputs.get('skip_frames') or {}
-        merged_skip_frames = { int(md_index): frames for md_index, frames in file_skip_frames.items() }
-        merged_skip_frames.update({ int(md_index): frames for md_index, frames in forced_skip_frames.items() })
+        merged_skip_frames = {int(md_index): frames for md_index, frames in file_skip_frames.items()}
+        merged_skip_frames.update({int(md_index): frames for md_index, frames in forced_skip_frames.items()})
         self.forced_inputs['skip_frames'] = merged_skip_frames
 
     def apply_forced_inputs(self) -> None:

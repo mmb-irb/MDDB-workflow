@@ -16,7 +16,7 @@ def get_masses(topology_file: Union['File', Exception]) -> Optional[list[float]]
     if topology_file == MISSING_TOPOLOGY or not topology_file.exists: return None
     if topology_file.format in PYTRAJ_MASSES_FORMATS:
         topology = pt.load_topology(filename=topology_file.path)
-        return [ float(mass) for mass in topology.mass ]
+        return [float(mass) for mass in topology.mass]
     if topology_file.format == 'tpr':
         parsed_tpr = read_and_parse_tpr(topology_file.path)
         return parsed_tpr['gromacs-topology']['mass']['value']

@@ -6,7 +6,8 @@ from pathlib import Path
 from typing import List
 from mddb_workflow.utils.constants import NASSA_ANALYSES_CANALS
 
-def generate_nassa_config (
+
+def generate_nassa_config(
         folder_path: list[str],
         seq_path: str,
         output_path: str,
@@ -33,7 +34,7 @@ def generate_nassa_config (
             # We assume that the sequences are in fasta format
             # AGUS: I think we should allow for other formats as: .seq, .txt
             if sequence_file.endswith('.fasta') or sequence_file.endswith('.fa'):
-                nassa_config['sequence_files'].append(str(os.path.join(seq_path,sequence_file)))
+                nassa_config['sequence_files'].append(str(os.path.join(seq_path, sequence_file)))
                 if n_sequences and len(nassa_config['sequence_files']) == n_sequences:
                     break
     # If the output path is given, we will use it as the save path

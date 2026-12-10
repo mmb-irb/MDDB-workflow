@@ -16,25 +16,26 @@ from mddb_workflow.utils.type_hints import *
 from mddb_workflow.tools.fix_gromacs_masses import fix_gromacs_masses
 
 # Set some constants
-GROMACS_SUPPORTED_TRAJECTORY_FORMATS = { 'xtc', 'trr' }
-GROMACS_SUPPORTED_STRUCTURE_FORMATS = { 'gro', 'pdb' }
-GROMACS_SUPPORTED_INPUT_TOPOLOGY_FORMATS = { 'tpr', *GROMACS_SUPPORTED_STRUCTURE_FORMATS }
+GROMACS_SUPPORTED_TRAJECTORY_FORMATS = {'xtc', 'trr'}
+GROMACS_SUPPORTED_STRUCTURE_FORMATS = {'gro', 'pdb'}
+GROMACS_SUPPORTED_INPUT_TOPOLOGY_FORMATS = {'tpr', *GROMACS_SUPPORTED_STRUCTURE_FORMATS}
 
 GROMACS_MASSES_ERROR = r'Can not find mass in database for atom ([a-zA-Z0-9]*)'
 
+
 def run_gromacs(
-    command : str,
-    user_input : Optional[str] = None,
-    expected_output_filepath : Optional[str] = 'auto',
-    show_output_logs : bool = False,
-    show_error_logs : bool = False) -> tuple[str, str]:
-    """ Set a function to call gromacs in a more confortable and standarized way:
+    command: str,
+    user_input: Optional[str] = None,
+    expected_output_filepath: Optional[str] = 'auto',
+    show_output_logs: bool = False,
+    show_error_logs: bool = False) -> tuple[str, str]:
+    """Set a function to call gromacs in a more confortable and standarized way:
     - Standard gromacs executable, which may be provided by the user
     - Gromacs mass fixes by using a custom atommass.dat file with extended atom names
     - Hidden unnecessary output logs and grey-colored necessary ones
     - Missing output checks
-    Then return both output and error logs. """
-
+    Then return both output and error logs.
+    """
     # Set the working directory as the path for GROMACS where to look for supplementary data files
     # Here we will make a copy of the atommass.dat file
     environ["GMXLIB"] = GLOBALS["working_directory"]
@@ -47,7 +48,7 @@ def run_gromacs(
         # The -e option allows the interpretation of '\', which is critial for the make_ndx command
         # WARNING: Explicity split by whitespaces
         # WARNING: If not specified then breaklines are also removed, which is ciritcal for make_ndx
-        user_input_process = Popen([ "echo", "-e", *user_input.split(' ') ], stdout=PIPE)
+        user_input_process = Popen(["echo", "-e", *user_input.split(' ')], stdout=PIPE)
 
     # Get the time at the moment we start to run the command
     # WARNING: We must truncate this value, because the file mtime is truncated as well
@@ -59,9 +60,9 @@ def run_gromacs(
     if show_error_logs: print(GREY_HEADER)
 
     # Set the gromacs process
-    process = run([ GROMACS_EXECUTABLE, *command.split(), '-quiet' ],
-        stdin = user_input_process.stdout if user_input else None,
-        stdout = PIPE, stderr = PIPE if not show_error_logs else None)
+    process = run([GROMACS_EXECUTABLE, *command.split(), '-quiet'],
+        stdin=user_input_process.stdout if user_input else None,
+        stdout=PIPE, stderr=PIPE if not show_error_logs else None)
 
     # Get the gromacs process output
     output_logs = process.stdout.decode()
@@ -128,11 +129,12 @@ def run_gromacs(
     return output_logs, error_logs
 
 
-def get_first_frame_structure (input_structure_filename : str, input_trajectory_filename : str, output_frame_filename : str):
-    """ Get the first frame from a trajectory as a structure. """
+def get_first_frame_structure(input_structure_filename: str, input_trajectory_filename: str, output_frame_filename: str):
+    """Get the first frame from a trajectory as a structure."""
     # Run Gromacs
     run_gromacs(f'trjconv -s {input_structure_filename} -f {input_trajectory_filename} \
-                -o {output_frame_filename} -dump 0', user_input = 'System')
+                -o {output_frame_filename} -dump 0', user_input='System')
+
 
 # Set function supported formats
 get_first_frame_structure.format_sets = [
@@ -175,9 +177,11 @@ get_first_frame_structure.format_sets = [
 ]
 
 
-def get_structure (input_structure_filename : str, input_trajectory_filename : str, output_structure_filename : str):
-    """ Get the structure using the first frame getter function. """
+def get_structure(input_structure_filename: str, input_trajectory_filename: str, output_structure_filename: str):
+    """Get the structure using the first frame getter function."""
     get_first_frame_structure(input_structure_filename, input_trajectory_filename, output_structure_filename)
+
+
 get_structure.format_sets = [
     {
         'inputs': {
@@ -191,9 +195,11 @@ get_structure.format_sets = [
 ]
 
 
-def get_structure_alone (input_structure_filename : str, output_structure_filename : str):
-    """ Convert the structure using the first frame getter function (no trajectory is required). """
+def get_structure_alone(input_structure_filename: str, output_structure_filename: str):
+    """Convert the structure using the first frame getter function (no trajectory is required)."""
     get_first_frame_structure(input_structure_filename, input_structure_filename, output_structure_filename)
+
+
 get_structure_alone.format_sets = [
     {
         'inputs': {
@@ -205,13 +211,15 @@ get_structure_alone.format_sets = [
     }
 ]
 
-def get_first_frame_trajectory (input_trajectory_filepath : str, output_frame_filepath : str):
-    """ Get the first frame from a trajectory as a trajectory. """
+
+def get_first_frame_trajectory(input_trajectory_filepath: str, output_frame_filepath: str):
+    """Get the first frame from a trajectory as a trajectory."""
     # Run Gromacs
     run_gromacs(f'trjconv -f {input_trajectory_filepath} -o {output_frame_filepath} -dump 0')
 
-def merge_and_convert_trajectories (input_trajectory_filenames : list[str], output_trajectory_filename : str):
-    """ Get gromacs supported trajectories merged and converted to a different format. """
+
+def merge_and_convert_trajectories(input_trajectory_filenames: list[str], output_trajectory_filename: str):
+    """Get gromacs supported trajectories merged and converted to a different format."""
     # Get trajectory formats
     sample_trajectory = input_trajectory_filenames[0]
     sample_trajectory_file = File(sample_trajectory)
@@ -235,6 +243,7 @@ def merge_and_convert_trajectories (input_trajectory_filenames : list[str], outp
     # Remove residual files
     if exists(auxiliar_single_trajectory_filename):
         remove(auxiliar_single_trajectory_filename)
+
 
 merge_and_convert_trajectories.format_sets = [
     {
@@ -264,18 +273,18 @@ merge_and_convert_trajectories.format_sets = [
 ]
 
 
-def get_trajectory_subset (
-    input_trajectory_filename : str,
-    output_trajectory_filename : str,
-    start : int = 0,
-    end : int = None,
-    step : int = 1,
-    frames : list[int] = [],
-    skip : list[int] = []
+def get_trajectory_subset(
+    input_trajectory_filename: str,
+    output_trajectory_filename: str,
+    start: int = 0,
+    end: int = None,
+    step: int = 1,
+    frames: list[int] = [],
+    skip: list[int] = []
 ):
-    """ Get specific frames from a trajectory. """
+    """Get specific frames from a trajectory."""
     # Set a list with frame indices from
-    output_frames = frames if frames and len(frames) > 0 else [ frame for frame in range(start, end, step) if frame not in skip ]
+    output_frames = frames if frames and len(frames) > 0 else [frame for frame in range(start, end, step) if frame not in skip]
 
     # If both input and output are xtc then copy the frames directly, which is much faster
     if File(input_trajectory_filename).format == 'xtc' and File(output_trajectory_filename).format == 'xtc':
@@ -288,7 +297,7 @@ def get_trajectory_subset (
 
     # Now run gromacs trjconv command in order to extract the desired frames
     run_gromacs(f'trjconv -f {input_trajectory_filename} -o {output_trajectory_filename} \
-                -fr {auxiliar_ndx_filename}', user_input = 'System')
+                -fr {auxiliar_ndx_filename}', user_input='System')
 
     # Cleanup the auxiliar ndx file
     remove(auxiliar_ndx_filename)
@@ -306,12 +315,12 @@ get_trajectory_subset.format_sets = [
 ]
 
 
-def filter_structure (
-    input_structure_file : 'File',
-    output_structure_file : 'File',
-    input_selection : 'Selection'
+def filter_structure(
+    input_structure_file: 'File',
+    output_structure_file: 'File',
+    input_selection: 'Selection'
 ):
-    """ Filter trajectory atoms. """
+    """Filter trajectory atoms."""
     # Generate a ndx file with the desired selection
     filter_selection_name = 'filter'
     filter_index_content = input_selection.to_ndx(selection_name=filter_selection_name)
@@ -321,10 +330,11 @@ def filter_structure (
 
     # Filter the structure
     run_gromacs(f'editconf -f {input_structure_file.path} -o {output_structure_file.path} \
-                -n {filter_index_filename}', user_input = filter_selection_name)
+                -n {filter_index_filename}', user_input=filter_selection_name)
 
     # Cleanup the index file
     remove(filter_index_filename)
+
 
 filter_structure.format_sets = [
     {
@@ -338,13 +348,13 @@ filter_structure.format_sets = [
 ]
 
 
-def filter_trajectory (
-    input_structure_file : 'File',
-    input_trajectory_file : 'File',
-    output_trajectory_file : 'File',
-    input_selection : 'Selection'
+def filter_trajectory(
+    input_structure_file: 'File',
+    input_trajectory_file: 'File',
+    output_trajectory_file: 'File',
+    input_selection: 'Selection'
 ):
-    """ Filter trajectory atoms. """
+    """Filter trajectory atoms."""
     # Generate a ndx file with the desired selection
     filter_selection_name = 'filter'
     filter_index_content = input_selection.to_ndx(selection_name=filter_selection_name)
@@ -356,10 +366,11 @@ def filter_trajectory (
     # Now run gromacs trjconv command in order to extract the desired frames
     run_gromacs(f'trjconv -s {input_structure_file.path} -f {input_trajectory_file.path} \
                 -o {output_trajectory_file.path} -n {filter_index_filename}',
-                user_input = filter_selection_name)
+                user_input=filter_selection_name)
 
     # Cleanup the index file
     remove(filter_index_filename)
+
 
 filter_trajectory.format_sets = [
     {
@@ -377,8 +388,8 @@ filter_trajectory.format_sets = [
 GROMACS_SYSTEM_ATOMS_REGEX = r'System\) has[ ]+([0-9]*) elements'
 
 
-def mine_system_atoms_count (logs : str) -> int:
-    """ Mine system atoms count from gromacs logs. """
+def mine_system_atoms_count(logs: str) -> int:
+    """Mine system atoms count from gromacs logs."""
     system_atoms_match = search(GROMACS_SYSTEM_ATOMS_REGEX, logs)
     if not system_atoms_match:
         print(logs)
@@ -386,41 +397,43 @@ def mine_system_atoms_count (logs : str) -> int:
     return int(system_atoms_match[1])
 
 
-def get_tpr_atom_count (tpr_filepath : str) -> int:
-    """ Count TPR atoms. """
+def get_tpr_atom_count(tpr_filepath: str) -> int:
+    """Count TPR atoms."""
     # Make sure the filepath is valid
     if not exists(tpr_filepath):
         raise ValueError('Trying to count atoms from a topology which does not exist')
     # Run Gromacs only to see the number of atoms in the TPR
-    output_logs, error_logs = run_gromacs(f'convert-tpr -s {tpr_filepath}', user_input = "whatever")
+    output_logs, error_logs = run_gromacs(f'convert-tpr -s {tpr_filepath}', user_input="whatever")
     # Mine the number of atoms in the system from the logs
     atom_count = mine_system_atoms_count(error_logs)
     return atom_count
 
 
-def read_and_parse_tpr (tpr_filepath : str) -> dict:
-    """ Read and parse a tpr using the MDDB-specific tool from gromacs. """
+def read_and_parse_tpr(tpr_filepath: str) -> dict:
+    """Read and parse a tpr using the MDDB-specific tool from gromacs."""
     expected_output_filepath = 'siminfo.json'
-    run_gromacs(f'dump -s {tpr_filepath} --json', expected_output_filepath = expected_output_filepath)
+    run_gromacs(f'dump -s {tpr_filepath} --json', expected_output_filepath=expected_output_filepath)
     parsed_tpr = load_json(expected_output_filepath)
     remove(expected_output_filepath)
     return parsed_tpr
 
 
-def get_tpr_content (tpr_filepath : str) -> tuple[str, str]:
-    """ Read a tpr file by converting it to ASCII. """
+def get_tpr_content(tpr_filepath: str) -> tuple[str, str]:
+    """Read a tpr file by converting it to ASCII."""
     # Read the tpr file making a 'dump'
     return run_gromacs(f'dump -s {tpr_filepath}')
 
 
-def get_tpr_charges (tpr_filepath : str) -> list[float]:
-    """ Get the charge of every atom in a tpr.
+def get_tpr_charges(tpr_filepath: str) -> list[float]:
+    """Get the charge of every atom in a tpr.
     Read them from the json dump, which has one value per atom (as for bonds and masses),
-    since the plain 'gmx dump' lists the atoms of each molecule type only once (e.g. 53 charges for 12240 atoms). """
+    since the plain 'gmx dump' lists the atoms of each molecule type only once (e.g. 53 charges for 12240 atoms).
+    """
     parsed_tpr = read_and_parse_tpr(tpr_filepath)
     charges = parsed_tpr['gromacs-topology']['charge']['value']
     if len(charges) > 0: return charges
     raise RuntimeError(f'Charges extraction from tpr file "{tpr_filepath}" has failed')
+
 
 # Regular expresion to mine atom bonds
 GROMACS_TPR_ATOM_BONDS_REGEX = r"^\s*([0-9]*) type=[0-9]* \((BONDS|CONSTR|CONNBONDS)\)\s*([0-9]*)\s*([0-9]*)$"
@@ -444,8 +457,9 @@ GROMACS_TPR_SETTLE_REGEX = r"^\s*([0-9]*) type=[0-9]* \(SETTLE\)\s*([0-9]*)\s*([
 # Set the fields including vsites in the tpr dump tool
 VIRTUAL_SITE_FIELDS = ['virtual_site_1', 'virtual_site_2', 'virtual_site_3', 'virtual_site_4', 'virtual_site_n']
 
-def get_tpr_bonds (tpr_filepath : str) -> list[ tuple[int, int] ]:
-    """ Get tpr atom bonds. """
+
+def get_tpr_bonds(tpr_filepath: str) -> list[tuple[int, int]]:
+    """Get tpr atom bonds."""
     # Read and parse the TPR
     parsed_tpr = read_and_parse_tpr(tpr_filepath)
     topology = parsed_tpr['gromacs-topology']
@@ -474,24 +488,26 @@ GROMACS_DUMP_MOLTYPE_REGEX = r'^   moltype \((\d+)\):'
 GROMACS_DUMP_ATOM_RESIDUE_REGEX = r'^\s+atom\[\s*\d+\]=\{.*resind=\s*(\d+),'
 GROMACS_DUMP_RESIDUE_NUMBER_REGEX = r'^\s+residue\[\d+\]=\{name=".*", nr=(-?\d+), ic='
 
-def get_tpr_residue_numbers (tpr_filepath : str) -> tuple[np.ndarray, np.ndarray]:
-    """ Get the residue index of every atom and the number of every residue in a tpr.
+
+def get_tpr_residue_numbers(tpr_filepath: str) -> tuple[np.ndarray, np.ndarray]:
+    """Get the residue index of every atom and the number of every residue in a tpr.
     Numbers are the ones Gromacs shows for the whole system (e.g. in a gro file written from the tpr).
-    The tpr stores residues once per molecule type, so they are repeated here for every molecule. """
+    The tpr stores residues once per molecule type, so they are repeated here for every molecule.
+    """
     # Read only the topology part of the dump, which comes before coordinates
-    process = Popen([ GROMACS_EXECUTABLE, 'dump', '-s', tpr_filepath, '-quiet' ],
-        stdout = PIPE, stderr = PIPE, text = True)
+    process = Popen([GROMACS_EXECUTABLE, 'dump', '-s', tpr_filepath, '-quiet'],
+        stdout=PIPE, stderr=PIPE, text=True)
     molblocks = []
     moltypes = {}
     current_moltype = None
     for line in process.stdout:
         if line.startswith('grp[') or line.startswith('box ('): break
         if match := search(GROMACS_DUMP_MOLBLOCK_TYPE_REGEX, line):
-            molblocks.append([ int(match[1]), None ])
+            molblocks.append([int(match[1]), None])
         elif match := search(GROMACS_DUMP_MOLBLOCK_COUNT_REGEX, line):
             molblocks[-1][1] = int(match[1])
         elif match := search(GROMACS_DUMP_MOLTYPE_REGEX, line):
-            current_moltype = { 'atom_residues': [], 'residue_numbers': [] }
+            current_moltype = {'atom_residues': [], 'residue_numbers': []}
             moltypes[int(match[1])] = current_moltype
         elif current_moltype is None: continue
         elif match := search(GROMACS_DUMP_ATOM_RESIDUE_REGEX, line):
@@ -508,8 +524,8 @@ def get_tpr_residue_numbers (tpr_filepath : str) -> tuple[np.ndarray, np.ndarray
     # This is not done when the system is a single molecule
     is_single_molecule = len(molblocks) == 1 and molblocks[0][1] == 1
     renumber_limit = 0 if is_single_molecule else 1
-    last_number = max([ max(moltype['residue_numbers']) for moltype in moltypes.values()
-        if len(moltype['residue_numbers']) > renumber_limit ], default = 0)
+    last_number = max([max(moltype['residue_numbers']) for moltype in moltypes.values()
+        if len(moltype['residue_numbers']) > renumber_limit], default=0)
     atom_residues = []
     residue_numbers = []
     for moltype_index, molecule_count in molblocks:
@@ -526,17 +542,18 @@ def get_tpr_residue_numbers (tpr_filepath : str) -> tuple[np.ndarray, np.ndarray
     return np.concatenate(atom_residues), np.array(residue_numbers)
 
 
-def set_filtered_tpr_residue_numbers (
-    tpr_filepath : str,
-    atom_residues : np.ndarray,
-    residue_numbers : np.ndarray):
-    """ Overwrite residue numbers in a tpr written by 'convert-tpr -n'.
+def set_filtered_tpr_residue_numbers(
+    tpr_filepath: str,
+    atom_residues: np.ndarray,
+    residue_numbers: np.ndarray):
+    """Overwrite residue numbers in a tpr written by 'convert-tpr -n'.
     This tpr has a single molecule type with all atoms, written in binary as follows:
     - Atom count and residue count
     - One record per atom (32 bytes, or 48 in double precision) which ends with its residue index and element number
     - 3 name indices per atom (name, type and type B)
     - One record per residue (9 bytes): name index, number and insertion code
-    We find this block by checking the counts and the residue index of every atom, then write the numbers. """
+    We find this block by checking the counts and the residue index of every atom, then write the numbers.
+    """
     atom_count = len(atom_residues)
     residue_count = len(residue_numbers)
     with open(tpr_filepath, 'rb') as file:
@@ -563,15 +580,16 @@ def set_filtered_tpr_residue_numbers (
         file.write(data)
 
 
-def convert_tpr_with_index (
-    input_tpr_filepath : str,
-    output_tpr_filepath : str,
-    index_filepath : str,
-    group_name : str):
-    """ Filter a tpr with 'convert-tpr -n' and keep the original residue numbers.
-    convert-tpr numbers residues from 1 in the filtered tpr, so we write back the original ones after. """
+def convert_tpr_with_index(
+    input_tpr_filepath: str,
+    output_tpr_filepath: str,
+    index_filepath: str,
+    group_name: str):
+    """Filter a tpr with 'convert-tpr -n' and keep the original residue numbers.
+    convert-tpr numbers residues from 1 in the filtered tpr, so we write back the original ones after.
+    """
     run_gromacs(f'convert-tpr -s {input_tpr_filepath} -o {output_tpr_filepath} \
-                -n {index_filepath}', user_input = group_name)
+                -n {index_filepath}', user_input=group_name)
     # Get the original residue of every kept atom
     kept_atoms = np.array(read_ndx(File(index_filepath))[group_name])
     original_atom_residues, original_residue_numbers = get_tpr_residue_numbers(input_tpr_filepath)
@@ -584,14 +602,15 @@ def convert_tpr_with_index (
     set_filtered_tpr_residue_numbers(output_tpr_filepath, filtered_atom_residues, filtered_residue_numbers)
 
 
-def filter_tpr (
-    input_structure_file : 'File',
-    output_structure_file : 'File',
-    input_selection : 'Selection'
+def filter_tpr(
+    input_structure_file: 'File',
+    output_structure_file: 'File',
+    input_selection: 'Selection'
 ):
-    """ Filter topology atoms.
+    """Filter topology atoms.
     DANI: Note that a TPR file is not a structure but a topology
-    DANI: However it is important that the argument is called 'structure' for the format finder"""
+    DANI: However it is important that the argument is called 'structure' for the format finder
+    """
     # Generate a ndx file with the desired selection
     filter_selection_name = 'filter'
     filter_index_content = input_selection.to_ndx(selection_name=filter_selection_name)
@@ -606,6 +625,7 @@ def filter_tpr (
     # Cleanup the index file
     remove(filter_index_filename)
 
+
 filter_tpr.format_sets = [
     {
         'inputs': {
@@ -618,9 +638,10 @@ filter_tpr.format_sets = [
 ]
 
 
-def merge_xtc_files (current_file : str, new_file : str):
-    """ Join xtc files.
-    This is a minimal implementation of 'gmx trjcat' used in loops. """
+def merge_xtc_files(current_file: str, new_file: str):
+    """Join xtc files.
+    This is a minimal implementation of 'gmx trjcat' used in loops.
+    """
     # If the current file does nt exist then set the new file as the current file
     if not exists(current_file):
         rename(new_file, current_file)
@@ -629,8 +650,8 @@ def merge_xtc_files (current_file : str, new_file : str):
     run_gromacs(f'trjcat -f {new_file.path} {current_file} -o {current_file.path}')
 
 
-def generate_frames_ndx (frames : list[int], filename : str):
-    """ Generate a ndx file with a selection of frames. """
+def generate_frames_ndx(frames: list[int], filename: str):
+    """Generate a ndx file with a selection of frames."""
     # Add a header
     content = '[ frames ]\n'
     count = 0
@@ -649,10 +670,11 @@ def generate_frames_ndx (frames : list[int], filename : str):
     with open(filename, 'w') as file:
         file.write(content)
 
+
 # DANI: No se usa, pero me costó un rato ponerla a punto así que la conservo
 # Set a function to read and parse xpm files with a single matrix
 # Inspired in https://gromacswrapper.readthedocs.io/en/latest/_modules/gromacs/fileformats/xpm.html#XPM
-def parse_xpm (filename : str) -> list[ list[float] ]:
+def parse_xpm(filename: str) -> list[list[float]]:
     with open(filename) as file:
         # First lines include metadata such as the title, description and legend
         # Read lines until we find the start of the array
@@ -661,8 +683,8 @@ def parse_xpm (filename : str) -> list[ list[float] ]:
             metadata.append(file.readline())
         # The next line will contain the dimensions of the matrix
         # e.g. "7 7   14 1",
-        dimensions = file.readline().replace('"','').replace(',','').split()
-        x_dimension, y_dimension, entity_count, x_stride = [ int(i) for i in dimensions ]
+        dimensions = file.readline().replace('"', '').replace(',', '').split()
+        x_dimension, y_dimension, entity_count, x_stride = [int(i) for i in dimensions]
         # Next lines contain every entity definition
         # Every entity has the following:
         # - A letter which is used to refer this entity later in the matrix
@@ -676,24 +698,24 @@ def parse_xpm (filename : str) -> list[ list[float] ]:
             entity_id = line[1]
             entity_color = line[6:13]
             entity_value = line[18:].split('"')[1]
-            entities[entity_id] = { 'value': entity_value, 'color': entity_color }
+            entities[entity_id] = {'value': entity_value, 'color': entity_color}
         # Next lines are the matrix axis values
         x_axis = []
         y_axis = []
         # Every line has a maximum of 80 labels
-        x_lines = math.ceil(x_dimension / 80) # type: ignore
+        x_lines = math.ceil(x_dimension / 80)  # type: ignore
         for l in range(x_lines):
             line = file.readline()[12:-3].split()
-            x_axis += [ int(v) for v in line ]
-        y_lines = math.ceil(y_dimension / 80) # type: ignore
+            x_axis += [int(v) for v in line]
+        y_lines = math.ceil(y_dimension / 80)  # type: ignore
         for l in range(y_lines):
             line = file.readline()[12:-3].split()
-            y_axis += [ int(v) for v in line ]
+            y_axis += [int(v) for v in line]
         # Next lines are the matrix rows
         matrix = []
         for l in range(y_dimension):
             line = file.readline()[1:1+x_dimension]
-            row = [ letter for letter in line ]
+            row = [letter for letter in line]
             matrix.append(row)
         # Check the final matrix size is as expected
         if len(matrix) != y_dimension:
@@ -702,73 +724,75 @@ def parse_xpm (filename : str) -> list[ list[float] ]:
         if len(sample_row) != x_dimension:
             raise ValueError('Different number of columns than expected')
         # Return the output
-        return { 'entities': entities, 'x_axis': x_axis, 'y_axis': y_axis, 'matrix': matrix }
+        return {'entities': entities, 'x_axis': x_axis, 'y_axis': y_axis, 'matrix': matrix}
 
 
-def pdb_filter (
-    input_pdb_filepath : str,
-    output_pdb_filepath : str,
-    index_filepath : str,
-    filter_group_name : str
+def pdb_filter(
+    input_pdb_filepath: str,
+    output_pdb_filepath: str,
+    index_filepath: str,
+    filter_group_name: str
 ):
-    """ Filter atoms in a pdb file.
+    """Filter atoms in a pdb file.
     This method conserves maximum resolution and chains.
     DEPRECATED: Gromacs assigns elements when missing and the guessing logic is limited
     The structure further may fix these elements but then we see a lot of warnings which are nonsense
     """
     # Filter the PDB
     run_gromacs(f'editconf -f {input_pdb_filepath} -o {output_pdb_filepath} \
-                -n {index_filepath}', user_input = filter_group_name)
+                -n {index_filepath}', user_input=filter_group_name)
 
 
 def xtc_filter(
-    structure_filepath : str,
-    input_trajectory_filepath : str,
-    output_trajectory_filepath : str,
-    index_filepath : str,
-    filter_group_name : str
+    structure_filepath: str,
+    input_trajectory_filepath: str,
+    output_trajectory_filepath: str,
+    index_filepath: str,
+    filter_group_name: str
 ):
-    """ Filter atoms in a xtc file.
+    """Filter atoms in a xtc file.
     Note that here we do not hide the stderr.
     This is because it shows the progress.
-    Instead we color the output grey. """
+    Instead we color the output grey.
+    """
     # Filter the trajectory
     run_gromacs(f'trjconv -s {structure_filepath} -f {input_trajectory_filepath} \
-        -o {output_trajectory_filepath} -n {index_filepath}', user_input = filter_group_name)
+        -o {output_trajectory_filepath} -n {index_filepath}', user_input=filter_group_name)
 
 
 def tpr_filter(
-    input_tpr_filepath : str,
-    output_tpr_filepath : str,
-    index_filepath : str,
-    filter_group_name : str
+    input_tpr_filepath: str,
+    output_tpr_filepath: str,
+    index_filepath: str,
+    filter_group_name: str
 ):
-    """ Filter atoms in a tpr file. """
+    """Filter atoms in a tpr file."""
     # Filter the topology
     convert_tpr_with_index(input_tpr_filepath, output_tpr_filepath, index_filepath, filter_group_name)
 
 
-def make_index (input_structure_file : 'File', output_index_file : 'File', mask : str) -> str:
-    """ Create a .ndx file from a complex mask.
+def make_index(input_structure_file: 'File', output_index_file: 'File', mask: str) -> str:
+    """Create a .ndx file from a complex mask.
     e.g. no water and no ions -> !"Water"&!"Ion".
-    This will return the group name to be further used. """
+    This will return the group name to be further used.
+    """
     # Make sure the
     #if output_index_file.exists: output_index_file.remove()
     # Run Gromacs
     run_gromacs(f'make_ndx -f {input_structure_file.path} -o {output_index_file.path}',
-                user_input = f'{mask} \nq')
+                user_input=f'{mask} \nq')
     # The group name is automatically assigned by gromacs
     # It equals the mask but removing any " symbols and with a few additional changes
     # WARNING: Not all mask symbols are supported here, beware of complex masks
-    group_name = mask.replace('"','').replace('&','_&_').replace('|','_')
+    group_name = mask.replace('"', '').replace('&', '_&_').replace('|', '_')
     # Check if the group was created
     content = read_ndx(output_index_file)
     created = group_name in content
     return group_name, created
 
 
-def read_ndx (input_index_file : 'File') -> dict:
-    """ Read a .ndx file """
+def read_ndx(input_index_file: 'File') -> dict:
+    """Read a .ndx file"""
     # Make sure the file exists
     if not input_index_file.exists:
         raise RuntimeError(f'Index file {input_index_file.path} does not exist')
@@ -792,7 +816,7 @@ def read_ndx (input_index_file : 'File') -> dict:
             continue
         # If it is a line of indices then parse it to actual numbers
         # Substract 1 since gromacs indices are 1-based while we want them 0-based
-        current_group_indices += [ int(index) - 1 for index in line.split() ]
+        current_group_indices += [int(index) - 1 for index in line.split()]
     # Add last group to the final dict
     groups[current_group_name] = current_group_indices
     # Finally return the parsed content
@@ -800,15 +824,18 @@ def read_ndx (input_index_file : 'File') -> dict:
 
 
 ATOMS_LINE = r'\n# Atoms\s*([0-9]*)\n'
-def get_gmx_atom_count (mysterious_file : 'File') -> int:
-    """ Count atoms in a gromacs supported file. """
+
+
+def get_gmx_atom_count(mysterious_file: 'File') -> int:
+    """Count atoms in a gromacs supported file."""
     output_logs, error_logs =  run_gromacs(f'check -f {mysterious_file.path}')
     search_results = search(ATOMS_LINE, error_logs)
     if not search_results: raise ValueError('Failed to mine atoms')
     return int(search_results[1])
 
-def get_gmx_trajectory_atom_count (mysterious_file : 'File') -> int:
-    """ Count atoms in a gromacs supported trajectory file. Check only the first frame. """
+
+def get_gmx_trajectory_atom_count(mysterious_file: 'File') -> int:
+    """Count atoms in a gromacs supported trajectory file. Check only the first frame."""
     # Generate a trajectory with inle the first sample
     first_frame_sample_filepath = get_auxiliar_filepath(f'.first_frame.{mysterious_file.extension}')
     first_frame_sample_file = File(first_frame_sample_filepath)
@@ -862,7 +889,8 @@ _XTC_MAX_UNCOMPRESSED_ATOMS = 9
 # XDR integers are 32 bits big-endian
 _XTC_INT = struct.Struct('>i')
 
-def _skip_xtc_coordinates (f) -> bool:
+
+def _skip_xtc_coordinates(f) -> bool:
     """Move the file cursor from right after the box to the start of the next frame.
     Return False if the file ends before.
 
@@ -880,6 +908,7 @@ def _skip_xtc_coordinates (f) -> bool:
     ncoord_bytes = struct.unpack('>i', raw)[0]
     f.seek(((ncoord_bytes + 3) // 4) * 4, 1)
     return True
+
 
 def get_xtc_frame_count(xtc_path: str, verbose: bool = True) -> int:
     """Count the number of frames in an XTC file without loading coordinates.
@@ -904,15 +933,18 @@ def get_xtc_frame_count(xtc_path: str, verbose: bool = True) -> int:
     if verbose: print(f' Frames: {count}')
     return count
 
+
 # Set the workflow task to read frames
-def count_xtc_frames (trajectory_file : 'File') -> int:
+def count_xtc_frames(trajectory_file: 'File') -> int:
     return get_xtc_frame_count(xtc_path=trajectory_file.path)
 
+
 # Byte offsets within a frame, counting from the magic number
-_XTC_COORDINATES_OFFSET = 4 + _XTC_PRE_BOX + 4 # magic + header + repeated natoms
+_XTC_COORDINATES_OFFSET = 4 + _XTC_PRE_BOX + 4  # magic + header + repeated natoms
 _XTC_NCOORD_BYTES_OFFSET = _XTC_COORDINATES_OFFSET + _XTC_COMPRESSED_HEADER
 
-def _get_xtc_frame_end (mapped_file : mmap.mmap, start : int) -> Optional[int]:
+
+def _get_xtc_frame_end(mapped_file: mmap.mmap, start: int) -> Optional[int]:
     """Get the byte where the frame starting at a given byte ends in a memory mapped XTC file.
     If the file ends before the frame does, return a byte after the end of the file.
     Return None if there is no frame starting there, i.e. the data is not valid.
@@ -930,7 +962,8 @@ def _get_xtc_frame_end (mapped_file : mmap.mmap, start : int) -> Optional[int]:
     ncoord_bytes = _XTC_INT.unpack_from(mapped_file, start + _XTC_NCOORD_BYTES_OFFSET)[0]
     return start + _XTC_NCOORD_BYTES_OFFSET + 4 + ((ncoord_bytes + 3) // 4) * 4
 
-def get_xtc_first_frame_size (xtc_path : str) -> tuple[int, int]:
+
+def get_xtc_first_frame_size(xtc_path: str) -> tuple[int, int]:
     """Get the number of atoms and the size in bytes of the first frame of an XTC file."""
     with open(xtc_path, 'rb') as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as mapped_file:
         frame_end = _get_xtc_frame_end(mapped_file, 0)
@@ -939,12 +972,14 @@ def get_xtc_first_frame_size (xtc_path : str) -> tuple[int, int]:
         natoms = _XTC_INT.unpack_from(mapped_file, 4)[0]
     return natoms, frame_end
 
-def _is_incomplete_xtc_frame (mapped_file : mmap.mmap, start : int) -> bool:
+
+def _is_incomplete_xtc_frame(mapped_file: mmap.mmap, start: int) -> bool:
     """Check if the data from a given byte to the end of a memory mapped XTC file is a frame cut before its end."""
     end = _get_xtc_frame_end(mapped_file, start)
     return end is not None and end > len(mapped_file)
 
-def _iterate_xtc_frame_bounds (mapped_file : mmap.mmap) -> Generator[tuple[int, int], None, None]:
+
+def _iterate_xtc_frame_bounds(mapped_file: mmap.mmap) -> Generator[tuple[int, int], None, None]:
     """Yield the start and end byte of every frame in a memory mapped XTC file.
     Stop at the first incomplete or corrupted frame.
 
@@ -959,7 +994,8 @@ def _iterate_xtc_frame_bounds (mapped_file : mmap.mmap) -> Generator[tuple[int, 
         yield start, end
         start = end
 
-def count_complete_xtc_frames (xtc_path : str) -> tuple[int, bool]:
+
+def count_complete_xtc_frames(xtc_path: str) -> tuple[int, bool]:
     """Count the complete frames in an XTC file and check if it ends with an incomplete frame.
     This may happen if the simulation or a file transfer was interrupted.
     Raise an error if there is not valid data after the complete frames, since the file is then corrupted.
@@ -978,11 +1014,12 @@ def count_complete_xtc_frames (xtc_path : str) -> tuple[int, bool]:
     raise RuntimeError(f'Trajectory {xtc_path} is corrupted: after {complete_frames} complete frames (byte {end}) '
         f'there is not valid data ({size - end} remaining bytes)')
 
-def copy_xtc_frames (
-    input_xtc_path : str,
-    output_xtc_path : str,
-    frames : Callable[[int], bool] | list[int],
-    allow_incomplete_last_frame : bool = False,
+
+def copy_xtc_frames(
+    input_xtc_path: str,
+    output_xtc_path: str,
+    frames: Callable[[int], bool] | list[int],
+    allow_incomplete_last_frame: bool = False,
 ) -> int:
     """Write a new XTC file with a selection of frames from another XTC file.
 
@@ -1038,6 +1075,7 @@ def copy_xtc_frames (
     rename(auxiliar_output_path, output_xtc_path)
     return written_frames
 
+
 # ---- Box shape classification (Claude) -----------------------------------------------------------------
 #
 # The same periodic box can be written with different sets of box vectors.
@@ -1078,7 +1116,8 @@ _OCTAHEDRAL_ANGLE = float(np.degrees(np.arccos(1 / 3)))
 # Number of frames classified at once, to limit memory usage (~50 MB per chunk)
 _BOX_SHAPE_CHUNK_SIZE = 2000
 
-def get_box_shapes (box_matrices : np.ndarray) -> list[str]:
+
+def get_box_shapes(box_matrices: np.ndarray) -> list[str]:
     """Classify the shape of many periodic boxes given their box matrices (n_boxes, 3, 3), rows are box vectors.
 
     Returns a list with one of 'cubic', 'orthogonal', 'hexagonal', 'dodecahedral', 'octahedral'
@@ -1094,14 +1133,16 @@ def get_box_shapes (box_matrices : np.ndarray) -> list[str]:
         shapes += _classify_box_shapes(box_matrices[start : start + _BOX_SHAPE_CHUNK_SIZE])
     return shapes
 
-def get_box_shape (box_matrix : np.ndarray) -> str:
+
+def get_box_shape(box_matrix: np.ndarray) -> str:
     """Classify the shape of a single periodic box given its box matrix (rows are box vectors).
 
     Made by Claude.
     """
     return get_box_shapes(box_matrix)[0]
 
-def _classify_box_shapes (box_matrices : np.ndarray) -> list[str]:
+
+def _classify_box_shapes(box_matrices: np.ndarray) -> list[str]:
     """Classify a chunk of box matrices (n_boxes, 3, 3). Used by get_box_shapes.
 
     Made by Claude.
@@ -1133,15 +1174,15 @@ def _classify_box_shapes (box_matrices : np.ndarray) -> list[str]:
     # Get lengths and folded angles
     # angles[:, k] is the angle between the two translations other than k
     shortest_lengths = np.linalg.norm(shortest, axis=2)                                  # (n_boxes, 3)
-    def folded_angle (i, j):
+    def folded_angle(i, j):
         cosine = np.abs(np.sum(shortest[:, i] * shortest[:, j], axis=1)) \
             / (shortest_lengths[:, i] * shortest_lengths[:, j])
         return np.degrees(np.arccos(np.minimum(cosine, 1.0)))
     angles = np.stack([folded_angle(1, 2), folded_angle(0, 2), folded_angle(0, 1)], axis=1)
-    def equal_lengths (i, j):
+    def equal_lengths(i, j):
         a, b = shortest_lengths[:, i], shortest_lengths[:, j]
         return np.abs(a - b) <= _BOX_SHAPE_LENGTH_TOLERANCE * np.maximum(a, b)
-    def angle_is (angle, target):
+    def angle_is(angle, target):
         return np.abs(angle - target) <= _BOX_SHAPE_ANGLE_TOLERANCE
     all_lengths_equal = equal_lengths(0, 1) & equal_lengths(1, 2) & equal_lengths(0, 2)
     # Check every shape
@@ -1163,6 +1204,7 @@ def _classify_box_shapes (box_matrices : np.ndarray) -> list[str]:
         ['triclinic', 'cubic', 'orthogonal', 'dodecahedral', 'octahedral', 'hexagonal'],
         default='triclinic')
     return shapes.tolist()
+
 
 def get_xtc_simulation_box(
     xtc_path: str, verbose: bool = True,
