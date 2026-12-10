@@ -89,10 +89,12 @@ class Loader:
                 'Also make sure you have the SSH tunnel properly configured in your ~/.ssh/config\n'
                 'There should be a line similar to "LocalForward <port> 127.0.0.1:27017"')
 
-    # Make the SSH connection so we can access the node database
-    # WARNING: Note that this function will only open a SSH connection
-    # WARNING: the tunnel configuration must be in your ~/.ssh/config
     def open_ssh_connection(self) -> bool:
+        """Make the SSH connection so we can access the node database.
+
+        WARNING: Note that this function will only open a SSH connection
+        WARNING: the tunnel configuration must be in your ~/.ssh/config
+        """
         # Run the SSH command and keep it alive
         print(f'Opening SSH connection to "{self.ssh_hostname}" for the loader...')
         # WARNING: stdin=PIPE prevents the terminal from becoming a zombi
@@ -153,27 +155,31 @@ class Loader:
             print('  Exceeded timeout')
             return False
 
-    # Close the SSH connection once we are done with the loader
-    # Note that this is not really necessary: the SSH connection is closed anyway when the workflow ends
-    # We do it just to close it in a controlled way and as soon as it is no longer used
     def close_ssh_connection(self):
+        """Close the SSH connection once we are done with the loader.
+
+        Note that this is not really necessary: the SSH connection is closed anyway when the workflow ends
+        We do it just to close it in a controlled way and as soon as it is no longer used
+        """
         if self.ssh_process is None: return
         print(f'Closing SSH connection to "{self.ssh_hostname}"')
         self.ssh_process.terminate()
         self.ssh_process.wait()
         self.ssh_process = None
 
-    # Set the loader environment variables before calling the loader
-    # Note that at this point we have already checked that the configuration fields exist
     def set_environment(self):
+        """Set the loader environment variables before calling the loader.
+
+        Note that at this point we have already checked that the configuration fields exist
+        """
         for field in LOADER_ENV_FIELDS:
             caps_field = field.upper()
             field_value = getattr(self, field)
             if field_value is None: field_value = ""
             environ[caps_field] = field_value
 
-    # Make sure the loader is connected and has access to the database
     def has_database_access(self) -> bool:
+        """Make sure the loader is connected and has access to the database."""
         print('Checking the loader has database access...')
         # Set the environmental variables before calling the loader
         self.set_environment()
@@ -189,16 +195,18 @@ class Loader:
         print(check_errors)
         return False
 
-    # Load a directory
-    # Optionally load only some files (-i), as paths or wildcards relative to the target directory
-    # Optionally load all files but some (-e), with the same format
-    # Optionally skip the main trajectory, all files or all analyses
-    # Optionally load only some MD directories
-    # Optionally skip the update of the option counters, which may be done at the end with the count function
     def load(self, target_directory: str, overwrite: bool = False,
         include: list[str] | None = None, exclude: list[str] | None = None,
         skip_trajectories: bool = False, skip_files: bool = False, skip_analyses: bool = False,
         md_directories: list[str] | None = None, skip_counters: bool = False) -> bool:
+        """Load a directory.
+
+        Optionally load only some files (-i), as paths or wildcards relative to the target directory
+        Optionally load all files but some (-e), with the same format
+        Optionally skip the main trajectory, all files or all analyses
+        Optionally load only some MD directories
+        Optionally skip the update of the option counters, which may be done at the end with the count function
+        """
         print(f'Running loader to load directory {target_directory}')
         # Set the environmental variables before calling the loader
         self.set_environment()
@@ -226,9 +234,11 @@ class Loader:
             return False
         return True
 
-    # Update the option counters from scratch
-    # This is useful after loading many projects with the skip_counters option
     def count(self) -> bool:
+        """Update the option counters from scratch.
+
+        This is useful after loading many projects with the skip_counters option
+        """
         print('Updating the option counters')
         # Set the environmental variables before calling the loader
         self.set_environment()

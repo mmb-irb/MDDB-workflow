@@ -841,8 +841,11 @@ class MD:
         return self._topology_filepath
     topology_filepath = property(get_topology_filepath, None, None, "Topology file path (read only)")
 
-    # The trajectory output may also change depending on if we are using a sample of a remote trajectory
     def get_trajectory_filepath(self) -> str:
+        """Get the trajectory file path.
+
+        The trajectory output may also change depending on if we are using a sample of a remote trajectory
+        """
         if self.project.sample_trajectory: return self.pathify(TRAJECTORY_SAMPLE_FILENAME)
         return self.pathify(TRAJECTORY_FILENAME)
 
@@ -864,9 +867,11 @@ class MD:
     fit = property(processing_input_getter('fit'), None, None, "Set if the trajectory is to be fitted (read only)")
     translation = property(processing_input_getter('translation'), None, None, "Translation for the imaging process (read only)")
 
-    # Numbers of frames to be excluded from the beginning and from the end of the trajectory
-    # Note that it is None when there is nothing to skip so the processing is not run again in old projects
     def get_input_skip_frames(self) -> Optional[tuple[int, int]]:
+        """Get the numbers of frames to be excluded from the beginning and from the end of the trajectory.
+
+        Note that it is None when there is nothing to skip so the processing is not run again in old projects
+        """
         return self.project.skip_frames.get(self.index)
     input_skip_frames = property(get_input_skip_frames, None, None, "Numbers of initial and final frames to be excluded from the processed trajectory (read only)")
 
@@ -2487,8 +2492,11 @@ class Project:
         return [md.charges for md in self.mds]
     md_charges = property(get_md_charges, None, None, "Atom charges from each MD (read only)")
 
-    # Note that the PBC selection may be different in every MD so there is no project PBC selection
     def get_md_pbc_selections(self) -> list['Selection']:
+        """Get the PBC selection of every MD.
+
+        Note that the PBC selection may be different in every MD so there is no project PBC selection
+        """
         return [None if md is REMOVED_MD else md.pbc_selection for md in self.mds]
     md_pbc_selections = property(get_md_pbc_selections, None, None, "Periodic boundary conditions atom selection from each MD (read only)")
 

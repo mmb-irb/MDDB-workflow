@@ -585,9 +585,8 @@ class Residue:
     chain_index = property(get_chain_index, set_chain_index, None,
                            "The residue chain index according to parent structure chains")
 
-    # The residue chain
-    # If chain is set then make changes in all the structure to make this change coherent
     def get_chain(self) -> Optional['Chain']:
+        """Get the residue chain."""
         # If there is not strucutre yet then it means the residue is set before the structure
         # In this case it is not possible to get related chain in the structure
         if not self.structure or self.chain_index == None:
@@ -595,6 +594,10 @@ class Residue:
         # Get the chain in the structure according to the chain index
         return self.structure.chains[self.chain_index]
     def set_chain(self, new_chain: Union['Chain', str]):
+        """Set the residue chain.
+
+        If chain is set then make changes in all the structure to make this change coherent
+        """
         # In case the chain is just a string we must find/create the corresponding chain
         if type(new_chain) == str:
             # Get the residue structure
@@ -1074,11 +1077,14 @@ class Chain:
         self._index = index
     index = property(get_index, set_index, None, "The residue index according to parent structure residues (read only)")
 
-    # If residue indices are set then make changes in all the structure to make this change coherent
-    # The residue indices according to parent structure residues for residues in this chain
     def get_residue_indices(self) -> list[int]:
+        """Get the residue indices according to parent structure residues for residues in this chain."""
         return self._residue_indices
     def set_residue_indices(self, new_residue_indices: list[int]):
+        """Set the residue indices.
+
+        If residue indices are set then make changes in all the structure to make this change coherent
+        """
         # If there is not strucutre yet it means the chain is beeing set before the structure
         # We just save residue indices and wait for the structure to be set
         if not self.structure:

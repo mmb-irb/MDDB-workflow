@@ -65,9 +65,12 @@ class FileHandler(Operations):
     # Got from https://github.com/skorokithakis/python-fuse-sample/blob/master/passthrough.py
     stat_keys = 'st_atime', 'st_ctime', 'st_mtime', 'st_gid', 'st_uid', 'st_mode', 'st_nlink', 'st_size'
 
-    # This must be implemented, although there is a default function
-    # FUSE relies in this function a lot and not implementing it properly leads to silent errors
     def getattr(self, path, fh=None):
+        """Get the attributes of the mounted file.
+
+        This must be implemented, although there is a default function
+        FUSE relies in this function a lot and not implementing it properly leads to silent errors
+        """
         # Get the stat of current directory to get time and id values
         dot_st = os.lstat('.')
         # Example regular file:
@@ -96,27 +99,30 @@ class FileHandler(Operations):
     # File methods
     # ============
 
-    # Open the URL request
     def open(self, path: str, flags) -> int:
+        """Open the URL request."""
         # Lazy load content if not already fetched
         if self._response is None:
             self._fetch_file_content()
         # Return a file descriptor (dummy in this case)
         return 0
 
-    # Read length is set automatically by FUSE
-    # This length is calculated from the getattr 'st_size' value
-    # However the length is not the exact value of st_size, but the first multiple of 4096 which exceeds its value
-    # Also length has a maximum value: 131072, experimentally observed
-    # When the maximum value is not enought to cover the length the read function is called several times
-    # Each time with different offset value
     def read(self, path: str, length: int, offset: int, fh: int) -> str:
+        """Read length bytes of the URL content from offset.
+
+        Read length is set automatically by FUSE
+        This length is calculated from the getattr 'st_size' value
+        However the length is not the exact value of st_size, but the first multiple of 4096 which exceeds its value
+        Also length has a maximum value: 131072, experimentally observed
+        When the maximum value is not enough to cover the length the read function is called several times
+        Each time with different offset value
+        """
         if self._response is None:
             self._fetch_file_content()
         return self._response.content[offset:offset + length]
 
-    # Close the URL request
     def destroy(self, path: str):
+        """Close the URL request."""
         if self._response:
             self._response.close()
 

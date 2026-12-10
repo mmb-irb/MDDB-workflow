@@ -37,8 +37,8 @@ class Topology:
         self._raw_content = None
         self._flag_summary = None
 
-    # Read topology file content
     def read_raw_content(self):
+        """Read topology file content."""
         # If we already read the content then return it
         if self._raw_content: return self._raw_content
         # TPR topologies are not readable as they are, since they are in binary format
@@ -52,9 +52,11 @@ class Topology:
         return self._raw_content
     raw_content = property(read_raw_content, None, None, "Topology file content (read only)")
 
-    # Amber topologies only
-    # Set a summary with all the available falgs and their lines
     def get_flag_summary(self) -> dict:
+        """Get a summary with all the available flags and their lines.
+
+        Amber topologies only
+        """
         # If we already made the summary then return it
         if self._flag_summary: return self._flag_summary
         # Otherwise build the summary
@@ -85,17 +87,19 @@ class Topology:
         return self._flag_summary
     flag_summary = property(get_flag_summary, None, None, "Amber topologies only. Flags summary and lines (read only)")
 
-    # Amber topologies only
-    # Mine values under a specific flag
-    # Available flags: TITLE, POINTERS, ATOM_NAME, CHARGE, ATOMIC_NUMBER, MASS, ATOM_TYPE_INDEX,
-    #   NUMBER_EXCLUDED_ATOMS, NONBONDED_PARM_INDEX, RESIDUE_LABEL, RESIDUE_POINTER, BOND_FORCE_CONSTANT,
-    #   BOND_EQUIL_VALUE, ANGLE_FORCE_CONSTANT, ANGLE_EQUIL_VALUE, DIHEDRAL_FORCE_CONSTANT,
-    #   DIHEDRAL_PERIODICITY, DIHEDRAL_PHASE, SCEE_SCALE_FACTOR, SCNB_SCALE_FACTOR, SOLTY,
-    #   LENNARD_JONES_ACOEF, LENNARD_JONES_BCOEF, BONDS_INC_HYDROGEN, BONDS_WITHOUT_HYDROGEN,
-    #   ANGLES_INC_HYDROGEN, ANGLES_WITHOUT_HYDROGEN, DIHEDRALS_INC_HYDROGEN, DIHEDRALS_WITHOUT_HYDROGEN,
-    #   EXCLUDED_ATOMS_LIST, HBOND_ACOEF, HBOND_BCOEF, HBCUT, AMBER_ATOM_TYPE, TREE_CHAIN_CLASSIFICATION,
-    #   JOIN_ARRAY, IROTAT, RADIUS_SET, RADII, SCREEN, IPOL
     def mine_amber_flag(self, flag: str) -> list:
+        """Mine values under a specific flag.
+
+        Amber topologies only
+        Available flags: TITLE, POINTERS, ATOM_NAME, CHARGE, ATOMIC_NUMBER, MASS, ATOM_TYPE_INDEX,
+          NUMBER_EXCLUDED_ATOMS, NONBONDED_PARM_INDEX, RESIDUE_LABEL, RESIDUE_POINTER, BOND_FORCE_CONSTANT,
+          BOND_EQUIL_VALUE, ANGLE_FORCE_CONSTANT, ANGLE_EQUIL_VALUE, DIHEDRAL_FORCE_CONSTANT,
+          DIHEDRAL_PERIODICITY, DIHEDRAL_PHASE, SCEE_SCALE_FACTOR, SCNB_SCALE_FACTOR, SOLTY,
+          LENNARD_JONES_ACOEF, LENNARD_JONES_BCOEF, BONDS_INC_HYDROGEN, BONDS_WITHOUT_HYDROGEN,
+          ANGLES_INC_HYDROGEN, ANGLES_WITHOUT_HYDROGEN, DIHEDRALS_INC_HYDROGEN, DIHEDRALS_WITHOUT_HYDROGEN,
+          EXCLUDED_ATOMS_LIST, HBOND_ACOEF, HBOND_BCOEF, HBCUT, AMBER_ATOM_TYPE, TREE_CHAIN_CLASSIFICATION,
+          JOIN_ARRAY, IROTAT, RADIUS_SET, RADII, SCREEN, IPOL
+        """
         # Find the lines to be read
         summary = self.flag_summary[flag]
         # Get the type of data in the flag content
@@ -117,9 +121,11 @@ class Topology:
             else: values += [flag_type(value) for value in string_values]
         return values
 
-    # Get the simulation box vectors in Ångstroms (rows of the box matrix)
-    # Return None if the topology has no box
     def get_box(self) -> Optional[np.ndarray]:
+        """Get the simulation box vectors in Ångstroms (rows of the box matrix).
+
+        Return None if the topology has no box
+        """
         if self.format == 'prmtop': return self._get_box_amber()
         if self.format == 'tpr': return self._get_box_tpr()
         return None
@@ -148,8 +154,8 @@ class Topology:
         if not np.any(box): return None
         return box
 
-    # Get dihedrals data in a standarized format
     def get_dihedrals_data(self) -> list[dict]:
+        """Get dihedrals data in a standardized format."""
         if self.format == 'prmtop': return self._get_dihedrals_data_amber()
         raise ValueError(f'Reading dihedrals data is not supported in {self.format} topologies')
 
