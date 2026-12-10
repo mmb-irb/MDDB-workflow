@@ -704,16 +704,16 @@ def parse_xpm(filename: str) -> list[list[float]]:
         y_axis = []
         # Every line has a maximum of 80 labels
         x_lines = math.ceil(x_dimension / 80)  # type: ignore
-        for l in range(x_lines):
+        for _ in range(x_lines):
             line = file.readline()[12:-3].split()
             x_axis += [int(v) for v in line]
         y_lines = math.ceil(y_dimension / 80)  # type: ignore
-        for l in range(y_lines):
+        for _ in range(y_lines):
             line = file.readline()[12:-3].split()
             y_axis += [int(v) for v in line]
         # Next lines are the matrix rows
         matrix = []
-        for l in range(y_dimension):
+        for _ in range(y_dimension):
             line = file.readline()[1:1+x_dimension]
             row = [letter for letter in line]
             matrix.append(row)

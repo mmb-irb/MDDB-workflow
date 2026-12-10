@@ -696,14 +696,14 @@ def align(ref_sequence: str, new_sequence: str, verbose: bool = False) -> Option
     # Match each residue
     aligned_mapping = []
     aligned_index = 0
-    for l, letter in enumerate(aligned_sequence):
+    for position, letter in enumerate(aligned_sequence):
         # Guions are skipped
         if letter == '-':
             continue
         # Get the current residue of the new sequence
         equivalent_letter = new_sequence[aligned_index]
         if not letter == equivalent_letter:
-            raise RuntimeError(f'Something was wrong at position {l} :S')
+            raise RuntimeError(f'Something was wrong at position {position} :S')
         # 'X' residues cannot be mapped since reference sequences should never have any 'X'
         if letter == 'X':
             aligned_mapping.append(None)
@@ -711,7 +711,7 @@ def align(ref_sequence: str, new_sequence: str, verbose: bool = False) -> Option
             continue
         # Otherwise add the equivalent aligned index to the mapping
         # WARNING: Add +1 since uniprot residue counts start at 1, not 0
-        aligned_mapping.append(l + 1)
+        aligned_mapping.append(position + 1)
         aligned_index += 1
 
     return aligned_mapping, normalized_score

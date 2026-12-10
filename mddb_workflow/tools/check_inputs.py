@@ -213,15 +213,15 @@ def check_and_fix_psf(input_topology_file: 'File', output_topology_file: 'File')
     # Keep track of if a problem was found
     problem = False
     # Iterate lines in the file conetent
-    for l, line in enumerate(psf_content):
+    for line_index, line in enumerate(psf_content):
         # We only care about headers
         if not re.search(PSF_HEADER_PATTERN, line): continue
         # Make sure the line previous to a header is an empty line
-        last_line = psf_content[l-1]
+        last_line = psf_content[line_index-1]
         if last_line == EMPTY_LINE: continue
         # Otherwise we must fix it
         problem = True
-        psf_content.insert(l, EMPTY_LINE)
+        psf_content.insert(line_index, EMPTY_LINE)
     # If a problem was found then write a new fixed topology
     if not problem: return False
     # Write the fixed content to  a new topology file
