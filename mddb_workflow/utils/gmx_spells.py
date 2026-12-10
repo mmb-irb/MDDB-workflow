@@ -828,7 +828,7 @@ ATOMS_LINE = r'\n# Atoms\s*([0-9]*)\n'
 
 def get_gmx_atom_count(mysterious_file: 'File') -> int:
     """Count atoms in a gromacs supported file."""
-    output_logs, error_logs =  run_gromacs(f'check -f {mysterious_file.path}')
+    output_logs, error_logs = run_gromacs(f'check -f {mysterious_file.path}')
     search_results = search(ATOMS_LINE, error_logs)
     if not search_results: raise ValueError('Failed to mine atoms')
     return int(search_results[1])

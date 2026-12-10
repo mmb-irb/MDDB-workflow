@@ -882,7 +882,7 @@ def flow_files_backbone(files, info_dict):
     npop, epop, wpop, spop = sugar_puckering(puckering_files)
     info_dict['avg_res']['backbone']['puckering']['north'] = npop.T.values.tolist()
     info_dict['avg_res']['backbone']['puckering']['east'] = epop.T.values.tolist()
-    info_dict['avg_res']['backbone']['puckering']['west'] =  wpop.T.values.tolist()
+    info_dict['avg_res']['backbone']['puckering']['west'] = wpop.T.values.tolist()
     info_dict['avg_res']['backbone']['puckering']['south'] = spop.T.values.tolist()
     # Call function to perform computations regarding Canonical Alpha Gamma
     canon = canonical_alphagamma(canonicalg_files)
