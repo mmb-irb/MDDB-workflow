@@ -79,7 +79,7 @@ class FileHandler(Operations):
         # Set a size bigger than the expected response, no matter how much bigger
         # DANI: Intenté muchas formas de que la size fuese nula o infinita para que no haya limite, pero no pude
         # DANI: Prové a cambiar el st_mode para convertir el punto de montaje en ostras cosas, pero solo puede ser file
-        #stat['st_size'] = sys.maxsize
+        # stat['st_size'] = sys.maxsize
         st['st_size'] = self._get_file_size()
         # Set a custom mode for FUSE to treat it as a file with infinite size
         # To see the actual meaningful value of st_mode you have to do 'oct(st_mode)'

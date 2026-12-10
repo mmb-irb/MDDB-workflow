@@ -347,7 +347,7 @@ def hydrogen_bonds(
                     bit_count += 1
                     # If the current byte is full then write it to the output file
                     if bit_count == 8:
-                        #print(current_byte + ' -> ' + str(int(current_byte, 2)))
+                        # print(current_byte + ' -> ' + str(int(current_byte, 2)))
                         file.write(pack('<B', int(current_byte, 2)))
                         current_byte = ''
                         bit_count = 0
@@ -375,7 +375,7 @@ def hydrogen_bonds(
     compress_dat_to_bin(output_dat_file)
     print("Dat file compressed to bin file, removing original dat file...")
     # Remove the original dat file
-    #os.remove(output_dat_file)
+    # os.remove(output_dat_file)
 
 
 def terminal_execution(
@@ -444,7 +444,7 @@ def terminal_execution(
     ]
     instructions2 = ["\n".join(instructions2)]
     cmd2 = " ".join(instructions2)
-    #logs = subprocess.run(instructions,stderr=subprocess.PIPE).stderr.decode()
+    # logs = subprocess.run(instructions,stderr=subprocess.PIPE).stderr.decode()
     print(' Running canals')
     process = subprocess.Popen(cmd2, stdout=subprocess.PIPE, stderr=subprocess.PIPE, shell=True, executable=os.getenv('SHELL', '/bin/sh'))
 
@@ -538,7 +538,7 @@ def send_files(sequence: str, frames_limit: int, output_directory: str):
     information_dictionary2 = flow_files_backbone(files_backbones, information_dictionary1)
 
     # Call function to distribut all files and compute Time Series in all of them
-    #info_dictionary = flow_files_timeseries(files_averages,files_allbackbones,information_dictionary2,frames_limit)
+    # info_dictionary = flow_files_timeseries(files_averages,files_allbackbones,information_dictionary2,frames_limit)
     return information_dictionary2  # Return the dictionary to convert it to a json
 
 
@@ -568,7 +568,7 @@ def get_stiffness(sequence, files, info_dict, frames_limit):
     return info_dict
 
 
-# AGUS: estas tres funciones siguientes son una copia de NASSA pero modificada para este caso ya que NASSA
+# AGUS: estas tres funciones siguientes son una copia de NASSA pero modificada para este caso ya que NASSA
 # AGUS: funciona para todas las secuencias o MD al mismo tiempo y el WF para cada proyecto/MD
 # AGUS: además, ahora se define por defecto el nombre de la unidad como hexámero
 def transform(data, unit_name='hexamer'):
@@ -592,7 +592,7 @@ def transform(data, unit_name='hexamer'):
         }
         results["constants"].update(constants_serializable)
 
-    # AGUS: aquí se hace un cambio en la estructura del diccionario de stiffness para que sea más fácil de manejar en front end
+    # AGUS: aquí se hace un cambio en la estructura del diccionario de stiffness para que sea más fácil de manejar en front end
     stiffness_by_coord = {}
     for item in results["stiffness"]:
         for key, value in item.items():
@@ -625,10 +625,10 @@ def get_stiffness_seq(
     print(f"start: {start}, end: {end}")
     for i in range(start, end):
         hexamer = sequence.get_subunit(i)
-        #ic_hexamer = sequence.inverse_complement(hexamer)
+        # ic_hexamer = sequence.inverse_complement(hexamer)
         cols_dict = {coord: series_dict[coord][i+1]
                         for coord in series_dict.keys()}
-        #print(f"cols_dict: {cols_dict}")
+        # print(f"cols_dict: {cols_dict}")
         stiffness_diag, cte, cov_df = get_subunit_stiffness(
             cols_dict,
             coordinates)
@@ -639,9 +639,9 @@ def get_stiffness_seq(
         #     stiffness_diag,
         #     [np.prod(stiffness_diag), np.sum(stiffness_diag)])
         results["covariances"][hexamer] = cov_df
-        #results["covariances"][ic_hexamer] = cov_df
+        # results["covariances"][ic_hexamer] = cov_df
         results["constants"][hexamer] = cte
-        #results["constants"][ic_hexamer] = cte
+        # results["constants"][ic_hexamer] = cte
     # build stiffness table
     columns = [sequence.unit_name] + coordinates + ["product", "sum"]
     results["stiffness"] = pd.DataFrame.from_dict(
@@ -691,7 +691,7 @@ def get_subunit_stiffness(
 
     cov_df = pd.DataFrame(cv, columns=coordinates, index=coordinates)
     stiff = np.linalg.inv(cv) * KT
-    #print(stiff)
+    # print(stiff)
     # Added two new variables: ChiC and ChiW -> 8 (for PENTAMERS) => in NASSA (here only for hexamers)
     if (6 % 2) == 0:
         last_row = [SH_av, SL_av, RS_av, TL_av, RL_av, TW_av]  # , CW_av, CC_av]

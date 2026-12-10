@@ -237,7 +237,7 @@ def get_trajectory_subset(
     # WARNING: It fixes an error (ValueError: unitcell angle < 0) which happens sometimes
     # WARNING: It fixes an error (ValueError: Only rectilinear boxes can be saved to mdcrd files) which happens sometimes
     # DANI: Esto es azaroso: a veces funciona y a veces no
-    #print(reduced_trajectory)
+    # print(reduced_trajectory)
 
     # This is necessary sometimes to avoid the following error:
     #     ValueError: Only rectilinear boxes can be saved to mdcrd files
@@ -247,8 +247,8 @@ def get_trajectory_subset(
     # mdtb subset -is structure.stripped.pdb -it structure.stripped.mdcrd -ot test.mdcrd -start 2 -end 17 -step 3
     # DANI: Va bien que esto esté desactivado, así cuando falle podré compartir la trayectoria que da problemas a los de mdtraj:
     # https://github.com/mdtraj/mdtraj/issues/1730
-    #reduced_trajectory.unitcell_lengths = [0,0,0]
-    #reduced_trajectory.unitcell_angles = [90,90,90]
+    # reduced_trajectory.unitcell_lengths = [0,0,0]
+    # reduced_trajectory.unitcell_angles = [90,90,90]
 
     # Write reduced trajectory to output file
     reduced_trajectory.save(output_trajectory_filename)

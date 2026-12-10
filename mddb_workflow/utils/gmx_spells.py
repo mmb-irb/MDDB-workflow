@@ -777,7 +777,7 @@ def make_index(input_structure_file: 'File', output_index_file: 'File', mask: st
     This will return the group name to be further used.
     """
     # Make sure the
-    #if output_index_file.exists: output_index_file.remove()
+    # if output_index_file.exists: output_index_file.remove()
     # Run Gromacs
     run_gromacs(f'make_ndx -f {input_structure_file.path} -o {output_index_file.path}',
                 user_input=f'{mask} \nq')

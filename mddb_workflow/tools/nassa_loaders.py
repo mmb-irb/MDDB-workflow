@@ -38,8 +38,8 @@ def load_sequence2(sequence, unit_len, unit_name='hexamer'):
     :param int unit_len: length of subunit to be analyzed.
     :returns: NASequence object for loaded sequence.
     """
-    #assert isinstance(seqfile, str) or isinstance(seqfile, pathlib.Path)
-    #sequences = pathlib.Path(seqfile).read_text().split()
+    # assert isinstance(seqfile, str) or isinstance(seqfile, pathlib.Path)
+    # sequences = pathlib.Path(seqfile).read_text().split()
     sequences = [sequence]
     if len(sequences) == 1:
         sequences.append(reverse_sequence(sequence))
@@ -89,10 +89,10 @@ def load_serfile(ser_file, tail=True, n_lines=None):
     :returns pandas.DataFrame: .ser file converted into a pandas.DataFrame table
     """
     if tail:
-        #with open(ser_file, "r") as f:
+        # with open(ser_file, "r") as f:
             # read last line of file, get index number for that line
         #    total_lines = int(deque(f, 1)[0].split()[0])
-        #extra_kwargs = dict(skiprows=total_lines - n_lines)
+        # extra_kwargs = dict(skiprows=total_lines - n_lines)
         with open(ser_file, "r") as f:
             total_lines_str = deque(f, 1)[0].split()[0]
             total_lines = int(total_lines_str) if total_lines_str.isdigit() else None

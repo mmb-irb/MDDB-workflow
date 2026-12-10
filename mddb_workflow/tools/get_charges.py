@@ -43,7 +43,7 @@ def get_charges(topology_file: Union['File', Exception],
     elif topology_file.is_pytraj_supported():
         charges = get_topology_charges(topology_file.path)
         # DANI: De momento ya no generaré más charges.txt ahora que las cargas estan en la topologia json
-        #generate_raw_energies_file(charges)
+        # generate_raw_energies_file(charges)
     elif topology_file.format == 'tpr':
         charges = get_tpr_charges(topology_file.path)
     else:

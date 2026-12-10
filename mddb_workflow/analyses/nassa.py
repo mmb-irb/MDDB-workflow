@@ -45,7 +45,7 @@ class BasePairCorrelation(Base):
         extracted["sequences"] = sequences
         self.logger.info(f"loaded {len(sequences)} sequences")
 
-        #Iterate over the different parameters: shift, twist, roll, slide, tilt, rise
+        # Iterate over the different parameters: shift, twist, roll, slide, tilt, rise
         bpcorr_coordiantes = NASSA_ANALYSES_CANALS['bpcorr']
         for bpcorr_coord in bpcorr_coordiantes:
             for coord in self.coordinate_info.keys():
@@ -946,12 +946,12 @@ class StiffnessDistributions(Base):
 
 
 # Run the NASSA analysis pipeline giving the name of the analysis and the configuration file.
-# The overwrite flag could be used to overwrite the output folder if it already exists.
+# The overwrite flag could be used to overwrite the output folder if it already exists.
 def run_nassa(analysis_name: str,
               config_archive: dict,
               overwrite_nassa: bool = False):
     """Run the NASSA analysis pipeline."""
-    # Dictionary with the available NASSA analyses and their corresponding classes
+    # Dictionary with the available NASSA analyses and their corresponding classes
     analyses = {
         "bpcorr": BasePairCorrelation,
         "bconf": BConformations,

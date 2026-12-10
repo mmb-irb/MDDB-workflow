@@ -132,7 +132,7 @@ def pca(
         projections.append([float(v) for v in frame_projections])
 
     # DANI: Usa esto para generar una estructura (pdb) que te permita visualizar las trajectory projections
-    #trajectory_projection[0].save_pdb('pca.trajectory_projection_structure.pdb')
+    # trajectory_projection[0].save_pdb('pca.trajectory_projection_structure.pdb')
 
     # Set the output dict
     data = {

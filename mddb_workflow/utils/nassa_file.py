@@ -47,18 +47,18 @@ def generate_nassa_config(
     # If the unit length is given, we will use it as the unit length
     if unit_len:
         nassa_config['unit_len'] = unit_len
-    # We will create the configuration file asuming that the coordinates are in the same path as the configuration file (helical_parameters folder)
+    # We will create the configuration file asuming that the coordinates are in the same path as the configuration file (helical_parameters folder)
     # The path given as argument -m must be the base path of the helical_parameters folder or the folder where the coordinates are
     # AGUS: habría que explorar más casos, no sé si será siempre así
-    #actual_path = os.path.abspath(folder_path)
-    #print('actual_path: ', actual_path)
+    # actual_path = os.path.abspath(folder_path)
+    # print('actual_path: ', actual_path)
     actual_path = getcwd()
 
     for path in folder_path:
         md_path = os.path.join(actual_path, path)
         if os.path.exists(os.path.join(md_path, 'helical')):
             # If canals + curves have previously been calculated, we will use these outputs
-            # We will create a list of the different .ser archives that we have interest in according to the values of NASSA_ANALYSES_CANALS
+            # We will create a list of the different .ser archives that we have interest in according to the values of NASSA_ANALYSES_CANALS
             coordinates = []
             [coordinates.extend(value) for value in NASSA_ANALYSES_CANALS.values()]
             coordinates = list(set(coordinates))
@@ -93,7 +93,7 @@ def generate_nassa_config(
                                     if len(nassa_config['coordinate_info'][coordinate]) == n_sequences:
                                         break
 
-    # Sometimes, the number of .ser archives could be less than the whole sequence files, so we will filter the sequence files that have a .ser archive and sort them
+    # Sometimes, the number of .ser archives could be less than the whole sequence files, so we will filter the sequence files that have a .ser archive and sort them
     num_archives = None
     for coordinate, archives in nassa_config['coordinate_info'].items():
         count = len(archives)

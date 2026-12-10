@@ -442,7 +442,7 @@ def get_screenshot(
                 file.write('draw color ' + color + '\n')
                 file.write('draw line {' + tuple_to_vmd(ref_right_point) + '} {' + tuple_to_vmd(ref_left_point) + '}\n')
             # Draw the rotated axes
-            #display_vector(first_rotated_x_axis, 'orange')
+            # display_vector(first_rotated_x_axis, 'orange')
             display_vector(rotated_x_axis, 'red')
             display_vector(rotated_y_axis, 'green')
             # Draw projected point ranges

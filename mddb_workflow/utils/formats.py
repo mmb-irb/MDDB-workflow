@@ -193,7 +193,7 @@ def get_format_set_suitable_combination(
                     # If any of the common format sets was not empty then we have found a successful combination
                     if common_outputs:
                         # Use this print to display which functions are selected
-                        #print([ cf.__name__ + ' from ' + cf.__module__ for cf in new_functions ])
+                        # print([ cf.__name__ + ' from ' + cf.__module__ for cf in new_functions ])
                         yield new_functions, new_function_common_inputs, common_outputs
                     # If we have no common outputs yet we must make another jump
                     # Merge current available inputs with the current function available outputs

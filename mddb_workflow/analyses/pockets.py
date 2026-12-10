@@ -536,7 +536,7 @@ def pockets(
         output = {
             'name': pocket_name,
             'volumes': list(map(float, descriptors_data['pock_volume'])),
-            #'vertices': vertices,
+            # 'vertices': vertices,
             'atoms': atoms,
         }
 

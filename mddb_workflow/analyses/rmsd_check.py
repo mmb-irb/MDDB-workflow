@@ -77,7 +77,7 @@ def check_trajectory_integrity(
     mercy: list[str],
     trust: list[str],
     register: 'Register',
-    #time_length : float,
+    # time_length : float,
     check_selection: str,
     # DANI: He visto saltos 'correctos' pasar de 6
     # DANI: He visto saltos 'incorrectos' no bajar de 10
@@ -812,7 +812,7 @@ def check_trajectory_integrity_per_residue(
     mercy: list[str],
     trust: list[str],
     register: 'Register',
-    #time_length : float,
+    # time_length : float,
     check_selection: str,
     # DANI: He visto saltos 'correctos' pasar de 11
     # DANI: He visto saltos 'incorrectos' no bajar de 14

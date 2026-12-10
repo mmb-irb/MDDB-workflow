@@ -223,7 +223,7 @@ class Topology:
                 dihedrals_data[atom_indices] = dihedral_data
             # Add current dihedral term
             dihedral_data['terms'].append({
-                #'index': dihedral_index,
+                # 'index': dihedral_index,
                 'force': force_constant,
                 'period': periodicity,
                 'phase': phase,

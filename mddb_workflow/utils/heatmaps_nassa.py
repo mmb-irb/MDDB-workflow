@@ -39,7 +39,7 @@ def get_axes(subunit_len, base):
         nucleotide_order = [b.join(f) for f in yaxis for b in xaxis]
 
     elif subunit_len == 5:
-        #xaxis = f"G A C {base}".split()
+        # xaxis = f"G A C {base}".split()
         xaxis = []
         yaxis = []
         nucl = ['A', 'C', 'G', base]
@@ -47,7 +47,7 @@ def get_axes(subunit_len, base):
         for i in nucleotide_order:
             xaxis.append(i[1:-1])
             yaxis.append(i[0] + "..." + i[-1:])
-            #yaxis.append(i[:2] + "_" + i[-2:])
+            # yaxis.append(i[:2] + "_" + i[-2:])
         yaxis = list(set(xaxis))
 
     elif subunit_len == 6:
