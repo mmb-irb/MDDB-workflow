@@ -38,11 +38,11 @@ def rich_display_dataframe(df, row_limit=None, title="Dataframe", only_return=Fa
         title (str, optional): title of the table. Defaults to "Dataframe".
         only_return (bool, optional): if True, return table without printing
 
-    Raises:
-        NotRenderableError: if dataframe cannot be rendered
-
     Returns:
         rich.table.Table: rich table
+
+    Raises:
+        NotRenderableError: if dataframe cannot be rendered
 
     """
     from rich import print
