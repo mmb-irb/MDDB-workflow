@@ -218,7 +218,10 @@ def process_input_files(
         if not skipped_trajectory_file.exists:
             skip_start = get_current_time()
             if first_frames: print(f' * Skipping the first {first_frames} frames')
-            frames = lambda frame: frame >= first_frames
+
+            def skip_first_frames(frame):
+                return frame >= first_frames
+            frames = skip_first_frames
             if last_frames:
                 # An incomplete last frame counts as a frame, so it can be skipped
                 complete_frames, incomplete_last_frame = count_complete_xtc_frames(converted_trajectory_file.path)

@@ -159,8 +159,10 @@ def image_and_fit(
         must_translate = translation != [0, 0, 0]
         if must_translate: print(f'  Translation: {translation[0]} {translation[1]} {translation[2]} nm')
         atom_residues = np.array([atom.residue_index for atom in structure.atoms])
-        prepare_first_frame = lambda positions, box_vectors: place_first_frame(
-            positions, box_vectors, atom_residues, center_selection.atom_indices, must_translate)
+
+        def prepare_first_frame(positions, box_vectors):
+            return place_first_frame(positions, box_vectors, atom_residues, center_selection.atom_indices, must_translate)
+
         # Input and output trajectories may be the same file so we write an intermediate file
         no_jump_trajectory_file = output_trajectory_file.get_prefixed_file('nojump.')
         no_jump(latest_trajectory, no_jump_trajectory_file, atom_groups,

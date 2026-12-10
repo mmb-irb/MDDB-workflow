@@ -3099,7 +3099,9 @@ class Structure:
             if fix_residues:
                 print('        Splitted residues will be merged')
                 # Set a function to sort atoms and residues by index
-                by_index = lambda v: v._index
+
+                def by_index(v):
+                    return v._index
                 # Merge splitted residues
                 # WARNING: Merging residues without sorting atoms is possible, but this would be lost after exporting to pdb
                 for splitted_residues in overall_splitted_residues:
