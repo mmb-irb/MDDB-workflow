@@ -145,7 +145,7 @@ def pca(
     save_json({'data': data}, output_analysis_filepath)
 
 
-# Given an array with numbers, get the index of the value which is closer
 def get_closer_value_index(list: list, value: float) -> int:
+    """Get the index of the list value which is the closest to the given value."""
     distances = [abs(value-v) for v in list]
     return min(range(len(distances)), key=distances.__getitem__)

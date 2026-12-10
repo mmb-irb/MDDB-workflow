@@ -672,9 +672,11 @@ def generate_frames_ndx(frames: list[int], filename: str):
 
 
 # DANI: No se usa, pero me costó un rato ponerla a punto así que la conservo
-# Set a function to read and parse xpm files with a single matrix
-# Inspired in https://gromacswrapper.readthedocs.io/en/latest/_modules/gromacs/fileformats/xpm.html#XPM
 def parse_xpm(filename: str) -> list[list[float]]:
+    """Read and parse xpm files with a single matrix.
+
+    Inspired in https://gromacswrapper.readthedocs.io/en/latest/_modules/gromacs/fileformats/xpm.html#XPM
+    """
     with open(filename) as file:
         # First lines include metadata such as the title, description and legend
         # Read lines until we find the start of the array

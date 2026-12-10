@@ -6,12 +6,15 @@
 #   10.0000000    0.3536768
 #   20.0000000    0.3509805
 
-# Columns is a list with the name of each column
-# It returns a dict with as many entries as columns specifided
-# Each entry has the column name as key and the mined data (list) as value
-# WARNING: If the xvg file has less columns than specified then the leftover entries will have empty lists
-# WARNING: If the xvg file has more columns than specified then it will fail
 def xvg_parse(filename: str, columns: list) -> dict:
+    """Parse an xvg file into one list of values per column.
+
+    Columns is a list with the name of each column
+    It returns a dict with as many entries as columns specified
+    Each entry has the column name as key and the mined data (list) as value
+    WARNING: If the xvg file has less columns than specified then the leftover entries will have empty lists
+    WARNING: If the xvg file has more columns than specified then it will fail
+    """
     data = [[] for column in columns]
     # Read the specified file line per line
     with open(filename, 'r') as file:

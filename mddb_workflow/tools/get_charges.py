@@ -51,12 +51,13 @@ def get_charges(topology_file: Union['File', Exception],
     return charges
 
 
-# Given a topology which includes charges
-# Extract those charges and save them in a list to be returned
-# Use different tools, since ones may fail where others success
-# Note that this not a matter of the format only, but also of the format version
-# There are different versions of .top files, for instance
 def get_topology_charges(topology_filename: str) -> list:
+    """Extract the charges of a topology which includes charges and return them in a list.
+
+    Use different tools, since ones may fail where others success
+    Note that this not a matter of the format only, but also of the format version
+    There are different versions of .top files, for instance
+    """
     try:
         topology_charges = get_topology_charges_pytraj(topology_filename)
     except Exception as err:
@@ -66,11 +67,13 @@ def get_topology_charges(topology_filename: str) -> list:
     return topology_charges
 
 
-# Get topology charges using pytraj
-# Supported formats (tested): prmtop, top, psf (standard psf, not from DESRES)
-# Supported formats (not tested): mol2, cif, sdf
-# Non supported formats: mae, tpr, pdb (has no charges)
 def get_topology_charges_pytraj(topology_filename: str) -> list:
+    """Get topology charges using pytraj.
+
+    Supported formats (tested): prmtop, top, psf (standard psf, not from DESRES)
+    Supported formats (not tested): mol2, cif, sdf
+    Non supported formats: mae, tpr, pdb (has no charges)
+    """
     topology = pt.load_topology(filename=topology_filename)
     # WARNING: We must convert this numpy ndarray to a normal list
     # Otherwise the search by index is extremly ineficient
@@ -78,24 +81,23 @@ def get_topology_charges_pytraj(topology_filename: str) -> list:
     return topology_charges
 
 
-# Get topology charges using mdanalysis
 def get_topology_charges_mdanalysis(topology_filename: str) -> list:
+    """Get topology charges using mdanalysis."""
     parser = TOPParser(topology_filename)
     topology = parser.parse()
     charges = list(topology.charges.values)
     return charges
 
 
-# Write the raw charges file from a list of charges
 def generate_raw_energies_file(charges: list, filename: str = RAW_CHARGES_FILENAME):
+    """Write the raw charges file from a list of charges."""
     with open(filename, 'w') as file:
         for charge in charges:
             file.write("{:.6f}".format(charge) + '\n')
 
 
-# Given a raw file with listed charges
-# Extract those charges and save them in a list to be returned
 def get_raw_charges(topology_filename: str) -> list:
+    """Extract the charges listed in a raw file and return them in a list."""
     charges = []
     with open(topology_filename, 'r') as file:
         lines = file.readlines()
@@ -104,9 +106,11 @@ def get_raw_charges(topology_filename: str) -> list:
     return charges
 
 
-# Given a tpr file, extract charges in a list
-# Try 2 different methods and 1 of them should work
 def get_tpr_charges(topology_filename: str) -> list:
+    """Extract the charges of a tpr file in a list.
+
+    Try 2 different methods and 1 of them should work
+    """
     try:
         charges = get_tpr_charges_mdanalysis(topology_filename)
     except Exception as err:
@@ -115,8 +119,11 @@ def get_tpr_charges(topology_filename: str) -> list:
     return charges
 
 
-# This works for the old tpr format (tested in 112)
 def get_tpr_charges_mdanalysis(topology_filename: str) -> list:
+    """Get tpr charges using mdanalysis.
+
+    This works for the old tpr format (tested in 112)
+    """
     parser = TPRParser(topology_filename)
     topology = parser.parse()
     charges = [float(charge) for charge in topology.charges.values]

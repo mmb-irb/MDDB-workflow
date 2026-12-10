@@ -213,14 +213,15 @@ def filter_atoms(
         output_topology_file.set_symlink_to(input_topology_file)
 
 
-# Set a function to filter the standard topology file
-# WARNING: This function has not been checked in depth to work properly
 def standard_topology_filter(
     input_topology_file: 'File',
     reference_structure: 'Structure',
     parsed_filter_selection: 'Selection',
     output_topology_file: 'File'):
+    """Filter the standard topology file.
 
+    WARNING: This function has not been checked in depth to work properly
+    """
     # Load the topology
     topology = None
     with open(input_topology_file.path, 'r') as file:

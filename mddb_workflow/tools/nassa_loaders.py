@@ -60,8 +60,8 @@ def load_sequence2(sequence, unit_len, unit_name='hexamer'):
     return nucleic_acid
 
 
-# This function is used to reverse the sequence and obtain the inverse complement.
 def reverse_sequence(sequence, DNA=True):
+    """Reverse the sequence and obtain the inverse complement."""
     if DNA:  # If DNA flag is tru we want to compute the inverse using T instead of U
         A_base = "T"
     else:  # Now it is RNA so we want to convert T to U

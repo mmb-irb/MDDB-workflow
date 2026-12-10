@@ -11,7 +11,6 @@ from mddb_workflow.utils.type_hints import *
 subset_functions = [gmx_get_trajectory_subset, mdt_get_trajectory_subset]
 
 
-# Get specific frames from a trajectory
 def get_trajectory_subset(
     input_structure_file: 'File',
     input_trajectory_file: 'File',
@@ -22,6 +21,7 @@ def get_trajectory_subset(
     frames: list[int] = [],
     skip: list[int] = [],
 ):
+    """Get specific frames from a trajectory."""
     # If there is no end set then the end as the last frame of the simulation
     if end == None:
         end = get_frames_count(input_structure_file, input_trajectory_file)

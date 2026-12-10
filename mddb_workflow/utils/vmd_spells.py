@@ -754,8 +754,8 @@ def get_interface_atom_indices(
 VMD_VERSION_LOG = r'^Info\) VMD for [A-Z0-9]*, version ([0-9*].[0-9*].[0-9*])'
 
 
-# Get the VMD version
 def get_vmd_version() -> Version:
+    """Get the VMD version."""
     # Run VMD
     logs = run(["vmd", "--help"], stdout=PIPE, stderr=PIPE).stdout.decode()
     # Mine atom count from VMD logs

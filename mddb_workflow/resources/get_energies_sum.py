@@ -9,13 +9,13 @@ if len(argv) < 2:
 target_filepaths = argv[1:]
 
 
-# Set a function to round numbers to cents
 def rount_to_cents(value: float) -> float:
+    """Round numbers to cents."""
     return round(value * 100) / 100
 
 
-# Mine cmip output pdb files, sum their energies and log the result
 def mine_cmip_output(target_filepath: str):
+    """Mine cmip output pdb files, sum their energies and log the result."""
     atom_energies = []
     with open(target_filepath, 'r') as file:
         lines = list(file)

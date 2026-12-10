@@ -28,8 +28,8 @@ if TYPE_CHECKING:
 # But the real problem was that writting in the enviornment was not allowed
 # Otherwise the container could not be shared between different user in a cluster
 
-# Make a copy of our custom masses file wherever GROMACS is to be run
 def fix_gromacs_masses():
+    """Make a copy of our custom masses file wherever GROMACS is to be run."""
     # Get the path where we must have the fixed masses
     # Note that this path may change further
     working_directory = GLOBALS["working_directory"]
@@ -71,11 +71,12 @@ ANY_RESIDUE_NAME = '???'
 MWF_HEADER = '; MWF extension\n'
 
 
-# Extend masses in the gromacs file
-# New masses is a list of tuples with 3 values: residue name (optional), atom name, mass
-# The function is smart enought to not repeat values
 def extend_gromacs_masses(new_masses: set[tuple]):
+    """Extend masses in the gromacs file.
 
+    New masses is a list of tuples with 3 values: residue name (optional), atom name, mass
+    The function is smart enough to not repeat values
+    """
     # Get the local custom masses file
     local_custom_masses_filepath = get_auxiliar_filepath(GROMACS_MASSES_FILENAME)
     local_custom_masses_file = File(local_custom_masses_filepath)
@@ -116,9 +117,11 @@ def extend_gromacs_masses(new_masses: set[tuple]):
             file.write(f'{residue_name} {atom_name} {mass}\n')
 
 
-# Add a fake mass for every residue and atom name in a selection
-# This is meant for atoms which are not real atoms, so gromacs can not guess their masses (e.g. coarse grain beads, dummy atoms)
 def add_fake_gromacs_masses(structure: 'Structure', selection: 'Selection', mass: float, verbose: bool = False):
+    """Add a fake mass for every residue and atom name in a selection.
+
+    This is meant for atoms which are not real atoms, so gromacs can not guess their masses (e.g. coarse grain beads, dummy atoms)
+    """
     if not selection: return
     fake_masses = set()
     for atom_index in selection.atom_indices:

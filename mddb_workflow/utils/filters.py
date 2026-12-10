@@ -23,7 +23,6 @@ trajectory_filtering_functions = [filter_trajectory]
 AUXILIAR_PDB_FILE = File('.auxiliar.pdb')
 
 
-# Handle filterings of different structure and trajectory formats
 def filter_atoms(
     input_structure_file:  Optional['File'] = None,
     output_structure_file: Optional['File'] = None,
@@ -32,7 +31,7 @@ def filter_atoms(
     selection_string: Optional[str] = None,
     selection_syntax: str = 'vmd'
 ):
-
+    """Handle filterings of different structure and trajectory formats."""
     # If we have no output at all then there is nothing to do
     if not output_structure_file and not output_trajectory_file:
         raise InputError('No output structure neither output trajectory was specified')

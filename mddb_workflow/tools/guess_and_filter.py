@@ -23,14 +23,16 @@ GROMACS_MASKS = {
 }
 
 
-# Given a topology file and a specific atom number, find an atom selection which matches the number
-# Try different typical atom selections and if none matches then surrender
-# Note that we have not a structure yet at this point to play with so we must use topology-specific tools
 def guess_and_filter_topology(
     input_topology_file: 'File',
     output_topology_file: 'File',
     target_atom_count: int,
     verbose: bool = True) -> bool:
+    """Find an atom selection in a topology file which matches a specific atom number.
+
+    Try different typical atom selections and if none matches then surrender
+    Note that we have not a structure yet at this point to play with so we must use topology-specific tools
+    """
     if verbose:
         print(f'Trying to guess topology selection to match {target_atom_count} atoms')
     # Amber topologies and others
@@ -119,13 +121,15 @@ def _select_water_and_counter_ions(pt_topology) -> tuple[set[int], list[int]]:
     return water_atoms, counter_ion_atoms
 
 
-# Given a structure file with more atoms than the trajectory, find an atom selection which matches the number
-# Try different typical atom selections and if none matches then surrender
 def guess_and_filter_structure(
     input_structure_file: 'File',
     output_structure_file: 'File',
     target_atom_count: int,
     verbose: bool = True) -> bool:
+    """Find an atom selection in a structure file with more atoms than the trajectory which matches the number.
+
+    Try different typical atom selections and if none matches then surrender
+    """
     if not input_structure_file.is_pytraj_supported():
         raise ValueError(f'The "guess and filter" tool does not support {input_structure_file.format} structures yet')
     if verbose:

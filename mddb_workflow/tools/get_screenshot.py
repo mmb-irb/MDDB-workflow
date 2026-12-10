@@ -514,14 +514,16 @@ def transparent_from_backgrounds(over_white: Image.Image, over_black: Image.Imag
     return Image.fromarray((rgba * 255).round().astype(np.uint8), 'RGBA')
 
 
-# Set a function to write a tuple of numbers (point coorinates) as VMD expect these value: a string separated by space
 def tuple_to_vmd(point: tuple) -> str:
+    """Write a tuple of numbers (point coordinates) as VMD expects these values: a string separated by spaces."""
     return str(point[0]) + ' ' + str(point[1]) + ' ' + str(point[2])
 
 
-# Return the rotated vector
-# https://stackoverflow.com/questions/6802577/rotation-of-3d-vector
 def rotate_vector(vector: tuple, angle: float, axis: tuple) -> tuple:
+    """Return the rotated vector.
+
+    https://stackoverflow.com/questions/6802577/rotation-of-3d-vector
+    """
     radians = math.radians(angle)
     axis = np.asarray(axis)
     axis = axis / math.sqrt(np.dot(axis, axis))
@@ -535,8 +537,8 @@ def rotate_vector(vector: tuple, angle: float, axis: tuple) -> tuple:
     return np.dot(rotation_matrix, vector)
 
 
-# Calculate the distance between two atoms
 def calculate_distance(first_coordinates: tuple, second_coordinates: tuple, dimensions: list[str]) -> float:
+    """Calculate the distance between two atoms."""
     squared_distances_sum = 0
     for dimension, i in {'x': 0, 'y': 1, 'z': 2}.items():
         if dimension not in dimensions:
@@ -545,8 +547,8 @@ def calculate_distance(first_coordinates: tuple, second_coordinates: tuple, dime
     return math.sqrt(squared_distances_sum)
 
 
-# Set a function to gen a new point from a point and vector
 def point_adds_vector(point: tuple, vector: tuple) -> tuple:
+    """Generate a new point from a point and a vector."""
     return tuple([point[d] + vector[d] for d in range(3)])
 
 

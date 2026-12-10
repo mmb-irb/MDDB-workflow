@@ -65,9 +65,6 @@ is_terminal = sys.stdout.isatty()
 # For this reason now we comptue RMSD jumps along the whole trajectory and check that the biggest jump is not an outlier
 # The outlier is defined according to how many times the standard deviation far from the mean is a value
 
-# Look for sudden raises of RMSd values from one frame to another
-# To do so, we check the RMSD of every frame using its previous frame as reference
-# This was allowed thanks to people from MDtraj https://github.com/mdtraj/mdtraj/issues/1966
 def check_trajectory_integrity(
     input_structure_filename: str,
     input_trajectory_filename: str,
@@ -89,7 +86,11 @@ def check_trajectory_integrity(
     md_index: int,
     skipped_frames: int,
     skipped_last_frames: int = 0) -> bool:
+    """Look for sudden raises of RMSD values from one frame to another.
 
+    To do so, we check the RMSD of every frame using its previous frame as reference
+    This was allowed thanks to people from MDtraj https://github.com/mdtraj/mdtraj/issues/1966
+    """
     # Skip the test if we trust
     if TRAJECTORY_INTEGRITY_FLAG in trust:
         return True
@@ -802,8 +803,6 @@ def display_rmsd_jumps_graph(data: list, title: str):
     plt.show()
 
 
-# Compute every residue RMSD to check if there are sudden jumps along the trajectory
-# HARDCODE: This function is not fully implemented but enabled manually for specific cases
 def check_trajectory_integrity_per_residue(
     input_structure_filename: str,
     input_trajectory_filename: str,
@@ -817,7 +816,10 @@ def check_trajectory_integrity_per_residue(
     # DANI: He visto saltos 'correctos' pasar de 11
     # DANI: He visto saltos 'incorrectos' no bajar de 14
     standard_deviations_cutoff: float):
+    """Compute every residue RMSD to check if there are sudden jumps along the trajectory.
 
+    HARDCODE: This function is not fully implemented but enabled manually for specific cases
+    """
     # HARDCODE: The default value does not work for a single residue
     standard_deviations_cutoff = 12
 

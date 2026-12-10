@@ -1023,11 +1023,13 @@ def pdb_to_uniprot(pdb_id: str) -> list[str | NoReferableException]:
     return uniprot_ids
 
 
-# This function is used by the generate_metadata script
-# 1. Get structure sequences
-# 2. Calculate which reference domains are covered by the previous sequence
-# 3. In case it is a covid spike, align the previous sequence against all saved variants (they are in 'resources')
 def get_sequence_metadata(structure: 'Structure', protein_references_file: 'File', residue_map: dict) -> dict:
+    """Get the sequence metadata, used by the generate_metadata script.
+
+    1. Get structure sequences
+    2. Calculate which reference domains are covered by the previous sequence
+    3. In case it is a covid spike, align the previous sequence against all saved variants (they are in 'resources')
+    """
     # Mine sequences from the structure
     sequences = []
     # Classify sequences according to if they belong to protein or nucleic sequences

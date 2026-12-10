@@ -200,7 +200,6 @@ def helical_parameters(
     save_json(dictionary_information, output_analysis_filepath)
 
 
-# Function to execute cpptraj and calculate .dat file (Hydrogen Bonds)
 def hydrogen_bonds(
     topology_file: 'File',
     trajectory_file: 'File',
@@ -208,6 +207,7 @@ def hydrogen_bonds(
     output_directory: str,
     structure_file: 'File',
 ):
+    """Execute cpptraj and calculate the .dat file (Hydrogen Bonds)."""
     # This analysis is done using cpptraj and its done by two steps
     # 1. Crate the cpptraj.in file to generate the dry trajectory (cpptraj_dry.inpcrd)
     # parm_path = f"/orozco/projects/ABCix/ProductionFiles"
@@ -535,8 +535,8 @@ def send_files(sequence: str, frames_limit: int, output_directory: str):
     return information_dictionary2  # Return the dictionary to convert it to a json
 
 
-# Function to compute the stiffness
 def get_stiffness(sequence, files, info_dict, frames_limit):
+    """Compute the stiffness."""
     # Create and object (as NASSA does) to store the sequence and the corresponding .ser info so then we can calculate the stiffness
     extracted = {}
     # First parse the sequence to obtain the NucleicAcid object as NASSA wf does
@@ -705,8 +705,8 @@ def get_subunit_stiffness(
     return stiff_diag, cte, cov_df
 
 
-# Function to check whether the file is from one block or another regarding Helical parameters, the value of baselen could change
 def checking(helpar_name):
+    """Check whether the file is from one block or another regarding Helical parameters, the value of baselen could change."""
     # get base length and unit from helical parameter name
     if helpar_name.lower() in hp_basepairs:
         baselen = 1
@@ -715,8 +715,8 @@ def checking(helpar_name):
     return baselen
 
 
-# Function to check whether the file is from one block or another regarding Helical parameters, the value of baselen could change
 def checking2(helpar_name):
+    """Check whether the file is from one block or another regarding Helical parameters, the value of baselen could change."""
     # get base length and unit from helical parameter name
     if helpar_name.lower() in hp_singlebases:
         baselen = 0
@@ -763,8 +763,8 @@ def read_series(input_serfile, usecols=None):
 # AVERAGES FUNCTION TO COMPUTE THE AVERAGE OF THE FOLLOWING BLOCKS REGARDING THE HELICAL PARAMETERS
 # GROOVES, INTRA BASE PAIR, INTER BASE PAIR, AXIS BASE PAIR
 
-# FUNCTION TO CONTROL FLOW OF FILES THAT ENTERS THE FUNCTION TO BE ANALYZED IN ORDER TO COMPUTE AVERAGE (MEAN AND STANDARD DEVIATION)
 def flow_files_average(files, info_dict, sequence):
+    """Control the flow of files that enter the function to be analyzed in order to compute the average (mean and standard deviation)."""
     for file in files:  # Iterate over all files that must be analyzed
         word = file.split('.')
         helpword = word[0].split('_')[-1].lower()
@@ -815,8 +815,8 @@ def flow_files_average(files, info_dict, sequence):
     return info_dict  # Return dictionary with all information computed (averages and standard deviation)
 
 
-# Compute average and standard deviation
 def average_std(dataf, baselen, sequence):
+    """Compute average and standard deviation."""
     # For hexamers, baselen has to be 2
     baselen = 2
     # discard first and last base(pairs) from sequence
@@ -890,8 +890,8 @@ def flow_files_backbone(files, info_dict):
 
 # SUGAR PUCKERING
 
-# READ FILES AND CORRECT ANGLES
 def sugar_puckering(pcukfiles):
+    """Read files and correct angles."""
     for file in pcukfiles:  # Iterate over all files
         if file[-5:] == "C.ser":
             phasec = file
@@ -910,15 +910,15 @@ def sugar_puckering(pcukfiles):
     return cpuck(phasec, phasew)
 
 
-# Correct angles values as we dont want negative angles measurements
 def fix_angles(dataset):
+    """Correct angles values as we don't want negative angles measurements."""
     values = np.where(dataset < 0, dataset + 360, dataset)
     dataset = pd.DataFrame(values)
     return dataset
 
 
-# Compute sugar puckering, using 2 files phaseC and phaseW
 def cpuck(phaseC, phaseW):
+    """Compute sugar puckering, using 2 files phaseC and phaseW."""
     separator_df = pd.DataFrame({"-": np.nan}, index=range(1, len(phaseC)))
     phase = pd.concat([
         phaseW,
@@ -936,8 +936,8 @@ def cpuck(phaseC, phaseW):
 
 # CANONICAL ALPHA/GAMMA
 
-# READ FILES AND CORRECT ANGLES REGARDING CANICAL ALPHA GAMMA
 def canonical_alphagamma(canonfiles):
+    """Read files and correct angles regarding canonical alpha gamma."""
     for file in canonfiles:
         if file[-7:] == "haC.ser":
             alphac = file
@@ -968,16 +968,16 @@ def canonical_alphagamma(canonfiles):
     return check_alpgamm(alphac, gammac, alphaw, gammaw)
 
 
-# Correct angles values as we dont want negative angles measurements and more than 360 degrees
 def fix_angles2(dataset):
+    """Correct angles values as we don't want negative angles measurements and more than 360 degrees."""
     values = np.where(dataset < 0, dataset + 360, dataset)
     values = np.where(values > 360, values - 360, values)
     dataset = pd.DataFrame(values)
     return dataset
 
 
-# Compute canonical populations using 4 different files alphaC, gammaC, alphaW and gammaW
 def check_alpgamm(alphaC, gammaC, alphaW, gammaW):
+    """Compute canonical populations using 4 different files alphaC, gammaC, alphaW and gammaW."""
     separator_df = pd.DataFrame({"-": np.nan}, index=range(len(gammaW)))
     gamma = pd.concat([
         gammaW,
@@ -1032,8 +1032,8 @@ def bi_populations(bfiles):
     return BI, BII
 
 
-# Compute difference between epsil and zeta
 def angles_diff_ze(epsilC, zetaC, epsilW, zetaW):
+    """Compute difference between epsil and zeta."""
     # concatenate zeta and epsil arrays
     separator_df = pd.DataFrame({"-": np.nan}, index=range(len(zetaW)))
     zeta = pd.concat([
@@ -1052,8 +1052,8 @@ def angles_diff_ze(epsilC, zetaC, epsilW, zetaW):
     return diff_epsil_zeta
 
 
-# Compute BI and BII populations
 def bi_pop(diff_epsil_zeta):
+    """Compute BI and BII populations."""
     BI = (diff_epsil_zeta < 0).sum(axis=0) * 100 / len(diff_epsil_zeta)
     BII = 100 - BI
     return BI, BII
@@ -1061,8 +1061,8 @@ def bi_pop(diff_epsil_zeta):
 
 # TIME SERIES
 
-# Function to distribute all .ser files in order to compute later Time Series
 def flow_files_timeseries(files_average, files_backbone, info_dict, frames_limit):
+    """Distribute all .ser files in order to compute later Time Series."""
     for file in files_average:  # Iterate over all files that must be analyzed
         word = file.split('.')
         helpword = word[0].split('_')[-1].lower()
@@ -1104,8 +1104,8 @@ def flow_files_timeseries(files_average, files_backbone, info_dict, frames_limit
     return info_dict
 
 
-# Function to compute Time Series for each files that flow_files_timeseries() passes
 def time_series(file, word, reduced_trajectory_frames_limit):
+    """Compute Time Series for each file that flow_files_timeseries() passes."""
     sequence = "GCTTTTAGCGGTTGAACGGC"
     baselen, hp_unit = checking2(word)
     ser_data = read_series(file)

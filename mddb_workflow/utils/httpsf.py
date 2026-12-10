@@ -129,8 +129,8 @@ class FileHandler(Operations):
     # User should never try to write this file so these cases are not handled
 
 
-# Mount a fake file which returns an url content when read
 def mount(url: str, mountpoint: str):
+    """Mount a fake file which returns an url content when read."""
     # Create a fake file to be opened in case it does not exists yet
     handler = FileHandler(url)
     # Create the mount point in case it does not exist yet

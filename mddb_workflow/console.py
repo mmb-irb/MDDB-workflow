@@ -1048,9 +1048,11 @@ for flags, kwargs in view_shared_args:
     ds_view.add_argument(*flags, **kwargs)
 
 
-# Common query parser for dataset subcommands
-# Some subcommands use only some states by default
 def make_query_parser(default_state: list[str] = []) -> ArgumentParser:
+    """Make the common query parser for dataset subcommands.
+
+    Some subcommands use only some states by default
+    """
     parser = ArgumentParser(add_help=False)
     parser.add_argument("-p", "--query_path", nargs='*', default=['*'], help=ds_help['get_dataframe']['query_path'])
     parser.add_argument("-st", "--query_state", nargs='*', default=default_state, help=ds_help['get_dataframe']['query_state'])

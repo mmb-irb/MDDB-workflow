@@ -151,14 +151,16 @@ def check_format_sets_compability(request_format_set: dict, function_format_set:
     return True
 
 
-# WARNING: This function makes only sets for those functions whose output can be reused as input of others
-# WARNING: i.e. functions which return structure/trajectory files
-# WARNING: This function should be called only when "get_format_set_suitable_function" has failed
 def get_format_set_suitable_combination(
     available_functions: list[Callable],
     available_request_format_sets: list[dict],
 ) -> Generator[Optional[tuple[Callable, dict]], None, None]:
+    """Get suitable combinations of functions and request format sets.
 
+    WARNING: This function makes only sets for those functions whose output can be reused as input of others
+    WARNING: i.e. functions which return structure/trajectory files
+    WARNING: This function should be called only when "get_format_set_suitable_function" has failed
+    """
     # Try with each request format set
     for request_format_set in available_request_format_sets:
 
@@ -379,8 +381,8 @@ def are_netcdf(filenames: list) -> bool:
 
 # Extra formats logic
 
-# Check if a file may be read by pytraj according to its format
 def is_pytraj_supported(filename: str) -> bool:
+    """Check if a file may be read by pytraj according to its format."""
     return is_prmtop(filename) or is_top(filename) or is_psf(filename)
 
 # From GitHub:

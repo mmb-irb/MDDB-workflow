@@ -12,11 +12,13 @@ BIN_FLAG = 'gridfs'
 BIN_MISSING_VALUE = 2 ** 32 - 1
 
 
-# Group sorted indices in ranges of consecutive values
-# Ranges are [first, last] pairs where both values are included
-# Indices with no consecutive neighbours are kept as they are
-# e.g. [1, 2, 3, 7, 9, 10] -> [[1, 3], 7, [9, 10]]
 def get_index_ranges(sorted_indices: list[int]) -> list[int | list[int]]:
+    """Group sorted indices in ranges of consecutive values.
+
+    Ranges are [first, last] pairs where both values are included
+    Indices with no consecutive neighbours are kept as they are
+    e.g. [1, 2, 3, 7, 9, 10] -> [[1, 3], 7, [9, 10]]
+    """
     ranges = []
     for index in sorted_indices:
         if len(ranges) > 0 and ranges[-1][1] == index - 1:
@@ -26,10 +28,12 @@ def get_index_ranges(sorted_indices: list[int]) -> list[int | list[int]]:
     return [first if first == last else [first, last] for first, last in ranges]
 
 
-# Format selections in a database-efficient format
-# Parse selections to ranges of chain, residue and atom indices thus making the dict as light as possible
-# Alternatively the formatted selection may be the string 'all'
 def format_selection(structure: 'Structure', selection: 'Selection') -> dict | str:
+    """Format selections in a database-efficient format.
+
+    Parse selections to ranges of chain, residue and atom indices thus making the dict as light as possible
+    Alternatively the formatted selection may be the string 'all'
+    """
     if not selection: raise ValueError('Trying to format empty selection')
     if len(selection) == structure.atom_count: return 'all'
     atom_indices = set(selection.atom_indices)

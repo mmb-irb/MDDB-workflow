@@ -23,13 +23,15 @@ mdtraj_supported_structure_formats = {
 mdtraj_supported_trajectory_formats = {'dcd', 'xtc', 'trr', 'nc', 'h5', 'binpos', 'mdcrd', 'xyz', 'pdb'}
 
 
-# Use mdtraj 'mdconvert' command-line script (there is no python version for this tool apparently)
-# Multiple files may be selected with bash syntax
 def merge_and_convert_trajectories(
     input_trajectory_filenames: list[str],
     output_trajectory_filename: str
     ):
+    """Merge and convert trajectories with the mdtraj 'mdconvert' command-line script.
 
+    There is no python version for this tool apparently
+    Multiple files may be selected with bash syntax
+    """
     # Run MDtraj
     print(GREY_HEADER, end='\r')
     process = run([
@@ -61,15 +63,16 @@ merge_and_convert_trajectories.format_sets = [
 ]
 
 
-# Merge and convert trajectories without the mdconvert command
-# WARNING: This process is slow since we must iterate and merge each frame
-# WARNING: This process is restricted to trr/xtc output files given the merger
 def merge_and_convert_trajectories_alternative(
     input_structure_filename: str,
     input_trajectory_filenames: list[str],
     output_trajectory_filename: str
     ):
+    """Merge and convert trajectories without the mdconvert command.
 
+    WARNING: This process is slow since we must iterate and merge each frame
+    WARNING: This process is restricted to trr/xtc output files given the merger
+    """
     # Assert we have input values
     if not input_structure_filename:
         raise InputError('Missing input structure filenames')
@@ -125,16 +128,18 @@ merge_and_convert_trajectories_alternative.format_sets = [
 ]
 
 
-# Merge and convert trajectories without the mdconvert command
-# WARNING: Note that this process is not memory efficient so beware the size of trajectories to be converted
-# DEPRECATED: This function was meant to convert trajectories to mdcrd, which is not supported by mdconvert
-# DEPRECATED: However the export to mdcrd in mdtraj does not allow to remove the periodic box, which may be a problem
-# DEPRECTAED: Use VMD instead
 def merge_and_convert_trajectories_unefficient(
     input_structure_filename: str,
     input_trajectory_filenames: list[str],
     output_trajectory_filename: str,
 ):
+    """Merge and convert trajectories without the mdconvert command.
+
+    WARNING: Note that this process is not memory efficient so beware the size of trajectories to be converted
+    DEPRECATED: This function was meant to convert trajectories to mdcrd, which is not supported by mdconvert
+    DEPRECATED: However the export to mdcrd in mdtraj does not allow to remove the periodic box, which may be a problem
+    DEPRECATED: Use VMD instead
+    """
     print('WARNING: You are using a not memory efficient tool. If the trajectory is too big your system may not hold it.')
     # Load all trajectories together
     sample_trajectory = input_trajectory_filenames[0]
@@ -166,8 +171,6 @@ merge_and_convert_trajectories_unefficient.format_sets = [
 ]
 
 
-# Get specific frames from a trajectory
-# WARNING: This function is time unefficient
 def get_trajectory_subset(
     input_structure_filename: str,
     input_trajectory_filename: str,
@@ -178,7 +181,10 @@ def get_trajectory_subset(
     frames: list[int] = [],
     skip: list[int] = [],
 ):
+    """Get specific frames from a trajectory.
 
+    WARNING: This function is time inefficient
+    """
     # Load the trajectory frame by frame and get only the desired frames
     if input_structure_filename:
         trajectory = mdt.iterload(input_trajectory_filename, top=input_structure_filename, chunk=1)
@@ -276,12 +282,12 @@ get_trajectory_subset.format_sets = [
 ]
 
 
-# Get first frame from a trajectory
 def get_first_frame(
     input_structure_filename: str,
     input_trajectory_filename: str,
     output_frame_filename: str,
 ):
+    """Get first frame from a trajectory."""
     get_trajectory_subset(input_structure_filename, input_trajectory_filename, output_frame_filename, 0)
 
 
@@ -309,14 +315,16 @@ single_frame_getter_format_sets = [
 get_first_frame.format_sets = single_frame_getter_format_sets
 
 
-# Split a trajectory which is actually a merge of independent trajectories back to the original pieces
-# Run an RMSD analysis to guess where the pieces are
-# The cutoff sets the minimum RMSD change to consider it is a different trajectory
 def split_merged_trajectories(
     input_structure_filename: str,
     input_trajectory_filename: str,
     sudden_jump_cutoff: float = 0.2,
     output_trajectory_prefix: str = 'split'):
+    """Split a trajectory which is actually a merge of independent trajectories back to the original pieces.
+
+    Run an RMSD analysis to guess where the pieces are
+    The cutoff sets the minimum RMSD change to consider it is a different trajectory
+    """
     # Get the input trajectory format
     input_trajectory_file = File(input_trajectory_filename)
     input_trajectory_format = input_trajectory_file.format
@@ -351,15 +359,16 @@ def split_merged_trajectories(
         trajectory_split.save(split_filename)
 
 
-# Sort atoms in a trajectory file by sorting its coordinates
-# A new atom indices list is expected in order to do the sorting
 def sort_trajectory_atoms(
     input_structure_file: 'File',
     input_trajectory_file: 'File',
     output_trajectory_file: 'File',
     new_atom_indices: list[int]
 ):
+    """Sort atoms in a trajectory file by sorting its coordinates.
 
+    A new atom indices list is expected in order to do the sorting
+    """
     # Load the topology, which is used further
     topology = mdt.load_topology(input_structure_file.path)
 
@@ -402,9 +411,11 @@ def sort_trajectory_atoms(
             writer.write(xyz[:, new_atom_indices], time=time, step=step, box=box)
 
 
-# Get a frame in MDtraj
-# Most specifically, get a trajectry with a single frame
 def get_frame(structure_file: 'File', trajectory_file: 'File', frame: int) -> 'mdt.Trajectory':
+    """Get a frame in MDtraj.
+
+    Most specifically, get a trajectory with a single frame
+    """
     # Read the trajectory until we get the desired frame
     trajectory = mdt.iterload(trajectory_file.path, top=structure_file.path, chunk=1)
     # Iterate frames until we get the one we want

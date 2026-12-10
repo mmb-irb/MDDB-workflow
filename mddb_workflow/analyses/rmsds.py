@@ -156,16 +156,13 @@ def rmsds(
     return global_rmsd
 
 
-# RMSD
-#
-# Perform the RMSd analysis
 def rmsd(
     reference_filepath: str,
     trajectory_filepath: str,
     selection: 'Selection',  # This selection will never be empty, since this is checked previously
     output_analysis_filepath: str,
     skip_mass_weighting: bool = False):
-
+    """Perform the RMSD analysis."""
     # Convert the selection to a ndx file gromacs can read
     selection_name = 'rmsd_selection'
     ndx_selection = selection.to_ndx(selection_name)

@@ -8,9 +8,6 @@ import os
 import pytraj as pt
 
 
-# Build a generator which returns frames along the trajectory in pdb format
-# The frames limit is the maximum number of frames to be iterated
-# Note that the number of frames iterated may be less than the specified number
 def get_pdb_frames(
     structure: 'Structure',
     trajectory_filepath: str,
@@ -19,6 +16,11 @@ def get_pdb_frames(
     output_frames_prefix: str = 'frame',
     pbar_bool: bool = False,
 ) -> tuple[Generator[str, None, None], int, int]:
+    """Build a generator which returns frames along the trajectory in pdb format.
+
+    The frames limit is the maximum number of frames to be iterated
+    Note that the number of frames iterated may be less than the specified number
+    """
     # WARNING: Do not set a pytraj iterload trajectory and read its 'n_frames' to get the snapshots
     # WARNING: Trying to read the number o frames of a xtc trajectory will read the whole trajectory
     # WARNING: This may be a lot of time for a huge trajectory. Use the snapshots input instead
@@ -101,9 +103,6 @@ def get_coordinate_frames(
     return frames_generator(), frames_step, frames_count
 
 
-# Build a generator which returns frames at the start of the trajectory in pdb format
-# The frames limit is the maximum number of frames to be iterated
-# Note that the number of frames iterated may be less than the specified number
 def get_starting_pdb_frames(
     structure: 'Structure',
     trajectory_filepath: str,
@@ -112,7 +111,11 @@ def get_starting_pdb_frames(
     output_frames_prefix: str = 'frame',
     pbar_bool: bool = False,
 ) -> Generator[str, None, None]:
+    """Build a generator which returns frames at the start of the trajectory in pdb format.
 
+    The frames limit is the maximum number of frames to be iterated
+    Note that the number of frames iterated may be less than the specified number
+    """
     # In case we are missing a frames limit set the limit as the number os snapshots
     if frames_limit == None:
         frames_limit = snapshots
@@ -159,14 +162,15 @@ def get_starting_pdb_frames(
     return frames_generator()
 
 
-# Get a specific trajectory frame in pdb format
-# Return the name of the generated file
 def get_pdb_frame(
     topology_filename: str,
     trajectory_filepath: str,
     frame: int
 ) -> str:
+    """Get a specific trajectory frame in pdb format.
 
+    Return the name of the generated file
+    """
     # Load the trajectory using pytraj
     trajectory = get_pytraj_trajectory(topology_filename, trajectory_filepath)
     trajectory_frame = trajectory[frame:frame+1]
