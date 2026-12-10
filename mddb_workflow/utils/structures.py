@@ -1911,6 +1911,7 @@ class Structure:
 
         Args:
             trust (bool): If 'trust' is set as False then we impose elements according to what we can guess from the atom name.
+            show_warnings (bool): Warn about suspicious, modified and added elements.
 
         Returns:
             bool:
