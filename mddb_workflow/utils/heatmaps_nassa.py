@@ -101,7 +101,7 @@ def reorder_labels_rotated_plot(df, subunit_name, tetramer_order):
         df1 = merged_df
 
     if subunit_name == 'pentamer':
-        centre = len(merged_df[subunit_name][1])%2
+        centre = len(merged_df[subunit_name][1]) % 2
         merged_df['xaxis'] = merged_df[subunit_name].apply(lambda x: x[1:-1])
         merged_df['yaxis'] = merged_df[subunit_name].apply(lambda x: x[0]+"..."+x[-1:])
         merged_df = merged_df.sort_values(by=['yaxis', 'xaxis'], ascending=True)
@@ -185,7 +185,7 @@ def reorder_labels_straight_plot(df, subunit_name, tetramer_order):
         df = merged_df
 
     if subunit_name == 'pentamer':
-        centre = len(merged_df[subunit_name][1])%2
+        centre = len(merged_df[subunit_name][1]) % 2
         merged_df['yaxis'] = merged_df[subunit_name].apply(lambda x: x[1:-1])
         merged_df['xaxis'] = merged_df[subunit_name].apply(lambda x: x[0]+"..."+x[-1:])
 
