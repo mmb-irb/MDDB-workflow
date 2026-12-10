@@ -1,3 +1,4 @@
+"""Standardize, check and analyze molecular dynamics projects to be loaded in MDDB."""
 import os
 import sys
 import subprocess
