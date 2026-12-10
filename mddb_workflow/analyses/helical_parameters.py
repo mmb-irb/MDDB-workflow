@@ -620,8 +620,8 @@ def get_stiffness_seq(
     coordinates = list(series_dict.keys())
     results = {"stiffness": {}, "covariances": {}, "constants": {}}
     diagonals = {}
-    start = sequence.flanksize  # + 2
-    end = sequence.size - (sequence.baselen + sequence.flanksize - 1)  # +2
+    start = sequence.flanksize  # + 2
+    end = sequence.size - (sequence.baselen + sequence.flanksize - 1)  # +2
     print(f"start: {start}, end: {end}")
     for i in range(start, end):
         hexamer = sequence.get_subunit(i)
@@ -694,7 +694,7 @@ def get_subunit_stiffness(
     #print(stiff)
     # Added two new variables: ChiC and ChiW -> 8 (for PENTAMERS) => in NASSA (here only for hexamers)
     if (6 % 2) == 0:
-        last_row = [SH_av, SL_av, RS_av, TL_av, RL_av, TW_av]  #, CW_av, CC_av]
+        last_row = [SH_av, SL_av, RS_av, TL_av, RL_av, TW_av]  # , CW_av, CC_av]
         stiff = np.append(stiff, last_row).reshape(7, 6)
     # elif (self.unit_len % 2) == 1:
     #     last_row = [SH_av, SL_av, RS_av, TL_av, RL_av, TW_av, CW_av, CC_av]

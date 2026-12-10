@@ -864,7 +864,7 @@ class StiffnessDistributions(Base):
         stiff = np.linalg.inv(cv) * KT
         # Added two new variables: ChiC and ChiW -> 8 (for PENTAMERS)
         if (self.unit_len % 2) == 0:
-            last_row = [SH_av, SL_av, RS_av, TL_av, RL_av, TW_av]  #, CW_av, CC_av]
+            last_row = [SH_av, SL_av, RS_av, TL_av, RL_av, TW_av]  # , CW_av, CC_av]
             stiff = np.append(stiff, last_row).reshape(7, 6)
         elif (self.unit_len % 2) == 1:
             last_row = [SH_av, SL_av, RS_av, TL_av, RL_av, TW_av, CW_av, CC_av]
