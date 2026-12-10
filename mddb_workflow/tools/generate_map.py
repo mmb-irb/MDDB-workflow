@@ -12,6 +12,7 @@ from mddb_workflow.utils.constants import REFERENCE_SEQUENCE_FLAG, NO_REFERABLE_
 from mddb_workflow.utils.constants import PROTEIN_RESIDUE_LETTERS, PROTEIN_REFERENCE_VERSION
 from mddb_workflow.utils.file import File
 from mddb_workflow.utils.blast import run_blastp
+from mddb_workflow.resources.covid_variants import covid_spike_variants
 from mddb_workflow.utils.type_hints import *
 
 
@@ -1025,10 +1026,7 @@ def pdb_to_uniprot(pdb_id: str) -> list[str | NoReferableException]:
 # This function is used by the generate_metadata script
 # 1. Get structure sequences
 # 2. Calculate which reference domains are covered by the previous sequence
-# 3. In case it is a covid spike, align the previous sequence against all saved variants (they are in 'utils')
-from mddb_workflow.resources.covid_variants import covid_spike_variants
-
-
+# 3. In case it is a covid spike, align the previous sequence against all saved variants (they are in 'resources')
 def get_sequence_metadata(structure: 'Structure', protein_references_file: 'File', residue_map: dict) -> dict:
     # Mine sequences from the structure
     sequences = []

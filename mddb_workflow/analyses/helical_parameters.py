@@ -12,12 +12,11 @@ from warnings import warn
 from mddb_workflow.utils.auxiliar import save_json, InputError, EnvironmentError, ToolError
 from mddb_workflow.utils.constants import OUTPUT_HELICAL_PARAMETERS_FILENAME
 from mddb_workflow.utils.type_hints import *
+from mddb_workflow.tools.nassa_loaders import load_sequence2
+from mddb_workflow.tools.nassa_loaders import load_serfile
 
 # Set the name of the PDB given to Curves+
 CURVES_STRUCTURE_FILENAME = '.curves_structure.pdb'
-
-from mddb_workflow.tools.nassa_loaders import load_sequence2
-from mddb_workflow.tools.nassa_loaders import load_serfile
 
 conda_prefix = os.environ['CONDA_PREFIX']
 # If this path does not exist then it means curves is not installed
