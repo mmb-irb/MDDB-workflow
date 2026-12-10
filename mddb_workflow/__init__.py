@@ -15,7 +15,8 @@ lg = RDLogger.logger()
 lg.setLevel(RDLogger.ERROR)
 
 name = "mddb_workflow"
-__all__ = ["analyses", "core", "resources", "tools", "utils"]
+# These are subpackages, which 'from mddb_workflow import *' imports, so they are not undefined
+__all__ = ["analyses", "core", "resources", "tools", "utils"]  # noqa: F822
 
 try:
     from importlib.metadata import version
