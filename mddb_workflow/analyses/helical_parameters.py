@@ -652,6 +652,7 @@ def get_subunit_stiffness(
         scaling=[1, 1, 1, 10.6, 10.6, 10.6],
         KT=0.592186827):
     import numpy.ma as ma
+
     def circ_avg(xarr, degrees=True):
         n = len(xarr)
         if degrees:

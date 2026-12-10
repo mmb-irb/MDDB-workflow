@@ -99,6 +99,7 @@ def get_cached_function(function: Callable, cache: Cache) -> Callable:
     be executed normally and the output will be stored in cache.
     """
     cache_key = function.__name__
+
     def cached_function(*inputs):
         # Get all input cksums
         current_result = {}

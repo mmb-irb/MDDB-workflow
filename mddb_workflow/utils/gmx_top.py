@@ -294,6 +294,7 @@ def filter_gromacs_topology(
     output = []
     defined = set()
     written = set()
+
     def add_variants(names):
         for name in names:
             if name in written: continue

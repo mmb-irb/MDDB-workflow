@@ -247,10 +247,12 @@ def clusters_analysis(
         # Screenshots need all atoms, so their frames are read one by one from the trajectory file
         # and superposed to the first frame on the selected atoms, as done with the features
         trajectory_reader = mdt.open(trajectory_file.path)
+
         def load_full_frame(frame: int) -> 'mdt.Trajectory':
             trajectory_reader.seek(frame)
             return trajectory_reader.read_as_traj(full_topology, n_frames=1)
         reference_frame = load_full_frame(0)
+
         def load_superposed_coordinates(frame: int) -> np.ndarray:
             full_frame = load_full_frame(frame)
             full_frame.superpose(reference_frame, 0, atom_indices=atom_indices)

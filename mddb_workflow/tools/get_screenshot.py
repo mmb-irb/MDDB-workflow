@@ -434,6 +434,7 @@ def get_screenshot(
             # Draw the center
             file.write('draw sphere {' + tuple_to_vmd(vmd_center_coordinates) + '} radius 5\n')
             # Set a function to display vectors
+
             def display_vector(vector: tuple, color: str):
                 ref_right_vector = multiply_vector(vector, 100)
                 ref_right_point = point_adds_vector(vmd_center_coordinates, ref_right_vector)

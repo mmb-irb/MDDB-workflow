@@ -384,6 +384,7 @@ def structure_corrector(
             frame_coords = np.array([atom.coords for atom in Structure.from_pdb_file(frame_filename).atoms])
             remove(frame_filename)
             # Keep atoms instead of indices, since atoms may be sorted further
+
             def to_atom_bonds(bonds: list[tuple[int, int]]) -> list[tuple['Atom', 'Atom', float]]:
                 return [(structure.atoms[a], structure.atoms[b], float(np.linalg.norm(frame_coords[a] - frame_coords[b])))
                     for a, b in bonds]
@@ -394,6 +395,7 @@ def structure_corrector(
             # The failing atom along with the atoms it is bonded to and the atoms it should be bonded to
             clash_atoms = [structure.atoms[index] for index in sorted({atom_index, *actual_bonds, *expected_bonds})]
             must_be_killed = STABLE_BONDS_FLAG not in mercy
+
             def report_stable_bonds():
                 description = ('The main PDB structure is a default structure and it would be considered to have wrong bonds if they were predicted as previously stated.\n'
                     f'The most failing atom is {failing_atom.label}, with the same wrong bonds in {clash_frames} of {checked_frames} checked frames.'
@@ -405,6 +407,7 @@ def structure_corrector(
                     for atom_a, atom_b, distance in bonds:
                         description += f'\n  {atom_a.label} — {atom_b.label} ({distance:.2f} Å)'
                 # Atom indices are read now, once atoms are sorted
+
                 def to_index_pairs(bonds: list[tuple['Atom', 'Atom', float]]) -> list[tuple[int, int]]:
                     return [tuple(sorted((atom_a.index, atom_b.index))) for atom_a, atom_b, _ in bonds]
                 missing_pairs, unexpected_pairs = to_index_pairs(missing_atom_bonds), to_index_pairs(unexpected_atom_bonds)
@@ -573,6 +576,7 @@ def structure_corrector(
             # Carbons with a single bond are usually methyl groups whose hydrogens were absorbed in a united atom force field
             single_bond_carbons = any(atom.element == 'C' and len(bonded_atoms) == 1 for atom, bonded_atoms in atom_bonded_atoms)
             must_be_killed = COHERENT_BONDS_FLAG not in mercy
+
             def report_coherent_bonds():
                 description = f'{len(incoherent_atoms)} atoms have a wrong number of bonds:'
                 MAX_REPORTED_ATOMS = 5

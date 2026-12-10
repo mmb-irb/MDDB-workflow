@@ -782,6 +782,7 @@ def retry_request(func=None, *, retry_not_found: bool = False,
     """
     if func is None: return lambda func: retry_request(func, retry_not_found=retry_not_found,
         max_retries=max_retries, retry_delay=retry_delay)
+
     @wraps(func)
     def wrapper(*args, **kwargs):
         attempt = 0

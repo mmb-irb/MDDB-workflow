@@ -207,6 +207,7 @@ def pockets(
     # Set a function to get the value of a given 'x, y, z' grid point
     # Grid points are disposed first in 'z' order, then 'y', and finally 'x'
     xl, yl, zl = dimensions
+
     def get_index(x: int, y: int, z: int) -> int:
         index = x*yl*zl + y*zl + z
         return index
@@ -214,6 +215,7 @@ def pockets(
     # Get the coordinates of the colliding points
     # Set the x, y and z index limit (i.e. the limit - 1)
     xil, yil, zil = (xl-1, yl-1, zl-1)
+
     def get_colliding_points(point: tuple) -> list:
         x, y, z = point[0], point[1], point[2]
         colliding_points = [

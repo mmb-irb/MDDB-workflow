@@ -259,6 +259,7 @@ def sort_input_files(input_filepaths: list[str]) -> tuple[File | None, File | No
             raise InputError(f'{structure_file.path} is a trajectory. Pass also a structure, e.g. mwf view structure.cif {structure_file.path}')
         return structure_file, None
     first_file, second_file = input_files
+
     def is_valid(structure_file: File, trajectory_file: File) -> bool:
         return structure_file.format in supported_structure_formats and trajectory_file.format in vmd_supported_trajectory_formats
     if is_valid(first_file, second_file): return first_file, second_file

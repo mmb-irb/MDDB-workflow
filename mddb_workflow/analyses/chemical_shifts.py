@@ -189,11 +189,13 @@ def chemical_shifts(
         if type(values) != list: values = [values]
         return values
     # Split values according to the original trajectory frame they belong to
+
     def split_values(values: list[float]) -> list[list[float]]:
         splits = [[] for _ in range(nsteps)]
         for reduced_frame, value in enumerate(values):
             splits[reduced_frame * reduced_step // step].append(value)
         return splits
+
     def round_value(value: float) -> float:
         return round(value, OUTPUT_DECIMALS)
     chemical_shift_averages = []

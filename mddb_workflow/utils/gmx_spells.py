@@ -1174,14 +1174,17 @@ def _classify_box_shapes(box_matrices: np.ndarray) -> list[str]:
     # Get lengths and folded angles
     # angles[:, k] is the angle between the two translations other than k
     shortest_lengths = np.linalg.norm(shortest, axis=2)                                  # (n_boxes, 3)
+
     def folded_angle(i, j):
         cosine = np.abs(np.sum(shortest[:, i] * shortest[:, j], axis=1)) \
             / (shortest_lengths[:, i] * shortest_lengths[:, j])
         return np.degrees(np.arccos(np.minimum(cosine, 1.0)))
     angles = np.stack([folded_angle(1, 2), folded_angle(0, 2), folded_angle(0, 1)], axis=1)
+
     def equal_lengths(i, j):
         a, b = shortest_lengths[:, i], shortest_lengths[:, j]
         return np.abs(a - b) <= _BOX_SHAPE_LENGTH_TOLERANCE * np.maximum(a, b)
+
     def angle_is(angle, target):
         return np.abs(angle - target) <= _BOX_SHAPE_ANGLE_TOLERANCE
     all_lengths_equal = equal_lengths(0, 1) & equal_lengths(1, 2) & equal_lengths(0, 2)

@@ -1014,6 +1014,7 @@ class MD:
     def selection_getter(name: str, parse: Callable[['MD', 'Structure'], 'Selection']):
         """Get the getter of an input selection, which is parsed with the processed structure the first time."""
         attribute = f'_{name}_selection'
+
         def getter(self: 'MD') -> 'Selection':
             # If we already have a stored value then return it
             if getattr(self, attribute) is not MISSING_VALUE:
@@ -1030,6 +1031,7 @@ class MD:
     def residues_getter(name: str, label: str):
         """Get the getter of the indices of residues with atoms in an input selection."""
         attribute = f'_{name}_residues'
+
         def getter(self: 'MD') -> list[int]:
             # If we already have a stored value then return it
             if getattr(self, attribute) is not MISSING_VALUE:
@@ -2284,6 +2286,7 @@ class Project:
         The key makes values comparable (e.g. residue indices in any order).
         """
         attribute = f'_{name}'
+
         def getter(self: 'Project'):
             # If we already have a stored value then return it
             if getattr(self, attribute) is not MISSING_VALUE:

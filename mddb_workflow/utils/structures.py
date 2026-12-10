@@ -773,6 +773,7 @@ class Residue:
         # These carbon atoms must be connected only to hydrogen in addition to 1-2 carbon
         # These carbons must not be bonded in a cycle so check atoms not be repeated in the series
         bonded_fatty_atoms = []
+
         def get_bonded_fatty_atoms_recursive(current_atom: Atom, previous_atom: Optional[Atom] = None) -> bool:
             # Iterate over the input atom bonded atoms
             for bonded_atom in current_atom.get_bonded_atoms():
@@ -1679,6 +1680,7 @@ class Structure:
         field_indices = get_mmcif_atom_field_indices(mmcif_content)
         # Set the fields to be read, which depend on the notation
         # If an author field is missing then the label field is used
+
         def get_field_index(label_field: str, author_field: str) -> int:
             if author_notation and author_field in field_indices: return field_indices[author_field]
             return field_indices[label_field]
@@ -3125,6 +3127,7 @@ class Structure:
                 del self.bonds
                 # Prepare the trajectory atom sorter which must be returned
                 # Include atom indices already so the user has to provide only the structure and trajectory filepaths
+
                 def trajectory_atom_sorter(
                     input_structure_file: 'File',
                     input_trajectory_file: 'File',
@@ -3775,6 +3778,7 @@ def filter_mmcif_model(mmcif_content: str, model: int, field_indices: dict[str, 
     atom_number_index = field_indices['id']
     model_index = field_indices.get('pdbx_PDB_model_num', None)
     # Check if a line has atom data
+
     def is_atom_line(values: list[str]) -> bool:
         if len(values) != field_count or values[0] not in MMCIF_ATOM_HEADERS: return False
         # WARNING: The atom header is not safe enought
@@ -3782,6 +3786,7 @@ def filter_mmcif_model(mmcif_content: str, model: int, field_indices: dict[str, 
         # To make it a bit safer we check that the atom number is present as well, although we don't need it
         return values[atom_number_index].isnumeric()
     # Get the model number of an atom line
+
     def get_model_number(values: list[str]) -> int:
         if model_index is None: return 1
         # In a few rare cases the model may be '?' (e.g. 1DOW, 1DQJ)

@@ -397,6 +397,7 @@ class Database:
         # Calculate how many pages we will need to have the whole content
         expected_projects_count = first_response['filteredCount']
         n_pages = ceil(expected_projects_count/page_limit)
+
         def generate_accessions() -> Generator[str, None, None]:
             yielded_projects_count = 0
             for project in first_response['projects']:
