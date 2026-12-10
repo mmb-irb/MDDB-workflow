@@ -27,7 +27,7 @@ def get_format_set_suitable_function(
     Consider request format sets as 'available input' and 'required output'.
     Both inputs and outputs are dictionaries where keys are function arguments and values are sets of supported formats.
     Alternatively, an argument may have None as value to represent unnecessary requirements or missing availabilities.
-    
+
     An example is shown below:
     {
         'inputs': {
