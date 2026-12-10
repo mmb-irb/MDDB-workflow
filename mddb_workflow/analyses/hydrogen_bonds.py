@@ -168,7 +168,7 @@ def hydrogen_bonds(
             # hb.key example: "ASN15_OD1-LEU373_N-H"
             # matchObj = re.match( r'\w{3}(\d*)_(.*)-\w{3}(\d*)_(.*)-(.*)', hb.key, re.M|re.I)
             # hb.key example: "ASN_15@OD1-LEU_373@N-H"
-            matchObj = re.match(r'\w*_(\d*)@(.*)-\w*_(\d*)@(.*)-(.*)', key, re.M|re.I)
+            matchObj = re.match(r'\w*_(\d*)@(.*)-\w*_(\d*)@(.*)-(.*)', key, re.M | re.I)
             if matchObj is None: continue
             # Mine all data from the parsed results
             acceptor_resnum = int(matchObj.group(1))
