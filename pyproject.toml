@@ -12,6 +12,9 @@ dev = [
     "pytest",
     "pytest-cov",
     "genbadge[all]",
+    # Linters are pinned so the CI lint job and local runs report the same findings
+    "ruff==0.17.5",
+    "pyrefly==1.5.1",
 ]
 docs = [
     "sphinx",
