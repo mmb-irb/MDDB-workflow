@@ -11,7 +11,7 @@ from mddb_workflow.utils.nucleicacid import NucleicAcid
 
 
 def get_axes(subunit_len, base):
-    '''Create the correct labels according to the lenght of the subunit'''
+    """Create the correct labels according to the lenght of the subunit"""
     yaxis = [
         f"{base}{base}",
         f"{base}C",
@@ -64,7 +64,7 @@ def get_axes(subunit_len, base):
 
 
 def reorder_labels_rotated_plot(df, subunit_name, tetramer_order):
-    '''For the rotated plot: reorder the nucleotides labels matching them to their according values of the dataframe.'''
+    """For the rotated plot: reorder the nucleotides labels matching them to their according values of the dataframe."""
     if subunit_name == 'tetramer':
         sorted_index = dict(zip(tetramer_order, range(len(tetramer_order))))
         df["subunit_rank"] = df[subunit_name].map(sorted_index)
@@ -148,7 +148,7 @@ def reorder_labels_rotated_plot(df, subunit_name, tetramer_order):
 
 
 def reorder_labels_straight_plot(df, subunit_name, tetramer_order):
-    '''For the straight plot: reorder the nucleotides labels matching them to their according values of the dataframe.'''
+    """For the straight plot: reorder the nucleotides labels matching them to their according values of the dataframe."""
     if subunit_name == 'tetramer':
         sorted_index = dict(zip(tetramer_order, range(len(tetramer_order))))
         df["subunit_rank"] = df[subunit_name].map(sorted_index)

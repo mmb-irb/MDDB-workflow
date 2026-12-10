@@ -3504,7 +3504,7 @@ class Structure:
         return any(atom.element == CG_ATOM_ELEMENT for atom in self.atoms)
 
     def force_classifications(self, classifications: dict[str, 'Selection']):
-        "Apply a set of forced residue classifications."
+        """Apply a set of forced residue classifications."""
         for classification, selection in classifications.items():
             selection_residues = self.get_selection_residues(selection)
             for residue in selection_residues:
