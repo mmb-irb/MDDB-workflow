@@ -42,8 +42,8 @@ LOADER_ENV_FIELDS = [
 CONFIG_ENV_FIELDS = ['ssh_hostname', *LOADER_ENV_FIELDS]
 
 
-# Tool to handle the the MDDB loader from the MDDB workflow
 class Loader:
+    """Handle the MDDB loader from the MDDB workflow."""
 
     def __init__(self, loader_directory: str, target_node: str):
         # Save input parameter(s)

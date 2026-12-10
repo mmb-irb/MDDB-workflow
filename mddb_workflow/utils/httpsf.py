@@ -24,8 +24,9 @@ not_implememnted_fuse_functions = ['fgetattr', 'readlink', 'opendir', 'readdir',
     'flock', 'fallocate', 'copy_file_range', 'lseek']
 
 
-# FUSE implementation for a single file
 class FileHandler(Operations):
+    """FUSE implementation for a single file."""
+
     def __init__(self, url: str):
         print("Initializing API Virtual File System...")
         self.url = url

@@ -25,9 +25,11 @@ AMBER_FLAG_FORMAT_TYPES = {
 }
 
 
-# Unified class to read topologies of multiple formats
-# This class relies in other readers and reads what others do not reach
 class Topology:
+    """Unified class to read topologies of multiple formats.
+    This class relies in other readers and reads what others do not reach.
+    """
+
     def __init__(self, file: 'File'):
         self.file = file
         self.format = file.format

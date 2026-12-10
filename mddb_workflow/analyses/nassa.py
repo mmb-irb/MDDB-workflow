@@ -736,6 +736,7 @@ class CoordinateDistributions(Base):
 
 # STIFFNESS ANALYSIS
 class StiffnessDistributions(Base):
+    """Execution plan and methods for stiffness analyses."""
 
     def __init__(
             self,

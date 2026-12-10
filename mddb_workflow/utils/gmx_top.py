@@ -37,6 +37,7 @@ class External:
 
 @dataclass
 class MoleculeType:
+    """A molecule type definition of a Gromacs topology."""
     name: str | None
     # The whole definition, starting at its [ moleculetype ] line
     lines: list[str] = field(default_factory=list)
