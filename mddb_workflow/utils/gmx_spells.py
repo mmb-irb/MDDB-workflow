@@ -880,7 +880,7 @@ def get_gmx_trajectory_atom_count(mysterious_file: 'File') -> int:
 _XTC_MAGIC = 1995
 # Byte offsets within a frame (after the 4-byte magic):
 #   natoms(4) + step(4) + time(4) + box(36) = 48  → box starts at byte 12 of this block
-_XTC_PRE_BOX    = 48    # bytes to read after magic: covers natoms/step/time/box
+_XTC_PRE_BOX = 48    # bytes to read after magic: covers natoms/step/time/box
 _XTC_BOX_OFFSET = 12    # offset of box within that 48-byte block
 # Compressed block header before ncoord_bytes: precision(4) + minint(12) + maxint(12) + smallidx(4)
 _XTC_COMPRESSED_HEADER = 32

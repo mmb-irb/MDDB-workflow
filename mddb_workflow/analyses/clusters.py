@@ -202,7 +202,7 @@ def clusters_analysis(
         # – noise between cluster A and cluster A:       excursion frames from A
         # – leading / trailing noise:                    excursion of the bordering cluster
         transition_frame_map = {}   # (c_from, c_to) -> [[frame_indices], ...] one sublist per event
-        excursion_frame_map  = {}   # c_cluster      -> [[frame_indices], ...] one sublist per event
+        excursion_frame_map = {}   # c_cluster      -> [[frame_indices], ...] one sublist per event
 
         i = 0
         while i < traj.n_frames:
@@ -217,10 +217,10 @@ def clusters_analysis(
             # Nearest non-noise cluster before and after the segment
             seg_start = noise_segment[0]
             before_lbl = next((labels[j] for j in range(seg_start - 1, -1, -1) if labels[j] != -1), None)
-            after_lbl  = next((labels[j] for j in range(i, traj.n_frames)       if labels[j] != -1), None)
+            after_lbl = next((labels[j] for j in range(i, traj.n_frames)       if labels[j] != -1), None)
             # Resolve to cluster indices (fall back to whichever side exists)
             before_c = label_to_idx[before_lbl] if before_lbl is not None else None
-            after_c  = label_to_idx[after_lbl]  if after_lbl  is not None else None
+            after_c = label_to_idx[after_lbl]  if after_lbl  is not None else None
             anchor_c = before_c if before_c is not None else after_c
             if before_c is not None and after_c is not None and before_c != after_c:
                 key = (before_c, after_c)

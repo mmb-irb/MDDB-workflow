@@ -53,7 +53,7 @@ SUSPICIOUS_SINGLE_RESIDUE_CHAINS = 10
 SUSPICIOUS_CHAINS_PER_RESIDUE = 0.5
 
 # Set letters to be found in alphanumerical bases
-hexadecimal_letters    = set(AVAILABLE_CAPS[:6] + AVAILABLE_LOWS[:6])
+hexadecimal_letters = set(AVAILABLE_CAPS[:6] + AVAILABLE_LOWS[:6])
 alphanumerical_letters = set(AVAILABLE_CAPS[6:] + AVAILABLE_LOWS[6:])
 # Residue numbers which do not fit in 4 decimal characters are written in hexadecimal from 10000 (2710) on,
 # while lower numbers stay decimal (VMD and generate_pdb do so)
