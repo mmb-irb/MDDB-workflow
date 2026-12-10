@@ -464,6 +464,54 @@ SUPPORTED_ELEMENTS = {
     *SUPPORTED_ION_ELEMENTS
 }
 
+# SIRAH coarse grained force field residue names (SIRAH 2.4, March 2026)
+# Names were mined on 2026-12-10 from the SIRAH residue libraries (.lib) and CGCONV maps shipped in AmberTools 26 (dat/SIRAH)
+# The documentation (https://sirahff.github.io/documentation/FAQ.html) has no full list of residue names
+# Some SIRAH residues are left out on purpose:
+# - Free nucleotides (ATX, ADX, AMX, GTX, GDX, GMX, CMX for ATP, ADP, AMP, GTP, GDP, cGMP and cAMP) are not nucleic acids
+# - Glycans (Af0, AM0, BL0, BM0, BY0...) since there is no list of carbohydrate names yet
+#   Note that AMX is both a glycan and AMP
+# Amino acid names are a prefix plus a code: 's' (in the chain), 'n' (N-terminal), 'c' (C-terminal),
+# 'a' (acetylated N-terminal) and 'm' (amidated C-terminal)
+# Codes are the one letter code with some variants: Dh and Eh (neutral ASP and GLU), X (CYS in a disulfide bond),
+# Z (CYS thiolate), Hd, He and Hp (HIS protonation states), and post-translational modifications:
+# Cp (palmitoylated CYS), Ka (acetylated LYS), Km (methylated LYS), Mo (oxidized MET),
+# Sp, Tp and Yp (phosphorylated SER, THR and TYR) and Yo (oxidized TYR)
+SIRAH_PROTEIN_RESIDUE_PREFIXES = ['s', 'n', 'c', 'a', 'm']
+SIRAH_PROTEIN_RESIDUE_CODE_LETTERS = {
+    'A': 'A', 'R': 'R', 'N': 'N', 'D': 'D', 'Dh': 'D', 'C': 'C', 'X': 'C', 'Z': 'C', 'Cp': 'C',
+    'Q': 'Q', 'E': 'E', 'Eh': 'E', 'G': 'G', 'Hd': 'H', 'He': 'H', 'Hp': 'H', 'I': 'I', 'L': 'L',
+    'K': 'K', 'Ka': 'K', 'Km': 'K', 'M': 'M', 'Mo': 'M', 'F': 'F', 'P': 'P', 'S': 'S', 'Sp': 'S',
+    'T': 'T', 'Tp': 'T', 'W': 'W', 'Y': 'Y', 'Yp': 'Y', 'Yo': 'Y', 'V': 'V',
+}
+SIRAH_PROTEIN_RESIDUE_NAME_LETTERS = {
+    prefix + code: letter
+    for prefix in SIRAH_PROTEIN_RESIDUE_PREFIXES
+    for code, letter in SIRAH_PROTEIN_RESIDUE_CODE_LETTERS.items()
+}
+# DNA names are the base plus X (or W in the ccdna library), and 3 or 5 for terminal residues
+# Note that SIRAH has no RNA
+SIRAH_DNA_RESIDUE_NAME_LETTERS = {
+    'DAX': 'A', 'AX3': 'A', 'AX5': 'A', 'AW3': 'A', 'AW5': 'A',
+    'DTX': 'T', 'TX3': 'T', 'TX5': 'T', 'TW3': 'T', 'TW5': 'T',
+    'DGX': 'G', 'GX3': 'G', 'GX5': 'G', 'GW3': 'G', 'GW5': 'G',
+    'DCX': 'C', 'CX3': 'C', 'CX5': 'C', 'CW3': 'C', 'CW5': 'C',
+}
+# Whole lipids (fatty lipids, sphingomyelins and ceramides)
+# Lipids split in head and tail residues (xPC, xPE, xPS, xPA, xMY, xOL) are not included,
+# since every piece would be counted as a whole lipid in the membrane analyses
+# Note that head and tail beads of SIRAH lipids are not recognised (see cg_lipids), since they do not follow Martini names
+SIRAH_FATTY_RESIDUE_NAMES = {'CMM', 'CPP', 'CPO', 'EPO', 'SPO', 'GPO', 'CSL', 'CZP', 'CZS', 'HZS'}
+# Cholesterol
+SIRAH_STEROID_RESIDUE_NAMES = {'KK'}
+# WT4 is the coarse grained water and WLS the supra coarse grained solvent
+SIRAH_SOLVENT_RESIDUE_NAMES = {'WT4', 'WLS'}
+# Ions are single bead residues with the same residue and bead name
+# Counter ion names are upper case, as they are compared after setting all letters upper
+SIRAH_COUNTER_CATION_ATOM_NAMES = {'KW', 'NAW'}
+SIRAH_COUNTER_ANION_ATOM_NAMES = {'CLW'}
+SIRAH_ION_RESIDUE_NAMES = {'KW', 'NaW', 'ClW', 'CaX', 'MgX', 'ZnX'}
+
 # Set a dictionaries with all residue names and their equivalent letters
 # Amino acids
 PROTEIN_RESIDUE_NAME_LETTERS = {
@@ -543,6 +591,7 @@ PROTEIN_RESIDUE_NAME_LETTERS = {
     'VAL': 'V',
     'VALN': 'V',
     'VALC': 'V',
+    **SIRAH_PROTEIN_RESIDUE_NAME_LETTERS,
 }
 # Get all aminoacid possible letters together
 PROTEIN_RESIDUE_LETTERS = set([*PROTEIN_RESIDUE_NAME_LETTERS.values(), 'X'])
@@ -589,6 +638,7 @@ DNA_RESIDUE_NAME_LETTERS = {
     'DGE': 'G',
     'DTD': 'T',
     'DTE': 'T',
+    **SIRAH_DNA_RESIDUE_NAME_LETTERS,
 }
 RNA_RESIDUE_NAME_LETTERS = {
     'RA': 'A',
@@ -665,17 +715,18 @@ FATTY_RESIDUE_NAMES = {
     # Martini 3 lipids of the LNP-endosome systems
     "SAPC", "SDPC", "PLPC", "PLPE", "PDPE", "SAPE", "SDPI", "XSM", "OSM",
     # Ionizable lipid DLin-MC3-DMA, neutral and protonated
-    "MC3", "MC3H"
+    "MC3", "MC3H",
+    *SIRAH_FATTY_RESIDUE_NAMES
 }
-STEROID_RESIDUE_NAMES = {"CHL", "CHL1", "CHOL", "DCHOL"}
+STEROID_RESIDUE_NAMES = {"CHL", "CHL1", "CHOL", "DCHOL", *SIRAH_STEROID_RESIDUE_NAMES}
 LIPIDS_RESIDUE_NAMES = FATTY_RESIDUE_NAMES.union(STEROID_RESIDUE_NAMES)
 
 # Set typical residue names to guess what residues are
-STANDARD_SOLVENT_RESIDUE_NAMES = {'SOL', 'WAT', 'HOH', 'TIP', 'TP3', 'SWM4', 'W'}
+STANDARD_SOLVENT_RESIDUE_NAMES = {'SOL', 'WAT', 'HOH', 'TIP', 'TP3', 'SWM4', 'W', *SIRAH_SOLVENT_RESIDUE_NAMES}
 # WARNING: Note that standard names also include + and - symbols
 # Use functions such as Structure.select_counter_ions instead of checking if the set includes a name
-STANDARD_COUNTER_CATION_ATOM_NAMES = {'K', 'NA', 'SOD', 'POT'}
-STANDARD_COUNTER_ANION_ATOM_NAMES = {'CL', 'CLA'}
+STANDARD_COUNTER_CATION_ATOM_NAMES = {'K', 'NA', 'SOD', 'POT', *SIRAH_COUNTER_CATION_ATOM_NAMES}
+STANDARD_COUNTER_ANION_ATOM_NAMES = {'CL', 'CLA', *SIRAH_COUNTER_ANION_ATOM_NAMES}
 STANDARD_COUNTER_ION_ATOM_NAMES = STANDARD_COUNTER_CATION_ATOM_NAMES.union(STANDARD_COUNTER_ANION_ATOM_NAMES)
 # Patterns which must match the whole atom name (re.fullmatch), so 'DM.*' matches DM1, DM2...
 # WARNING: 'DM*' with re.match would match any name starting with D (e.g. the D2A beads of Martini unsaturated tails)

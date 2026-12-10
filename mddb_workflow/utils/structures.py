@@ -23,6 +23,7 @@ from mddb_workflow.utils.constants import STANDARD_DUMMY_ATOM_NAMES, DUMMY_ATOM_
 from mddb_workflow.utils.constants import PROTEIN_RESIDUE_NAME_LETTERS, NUCLEIC_RESIDUE_NAME_LETTERS
 from mddb_workflow.utils.constants import DNA_RESIDUE_NAME_LETTERS, RNA_RESIDUE_NAME_LETTERS
 from mddb_workflow.utils.constants import FATTY_RESIDUE_NAMES, STEROID_RESIDUE_NAMES
+from mddb_workflow.utils.constants import SIRAH_ION_RESIDUE_NAMES
 from mddb_workflow.utils.constants import AVAILABLE_CAPS, AVAILABLE_LOWS, AVAILABLE_LETTERS
 from mddb_workflow.tools.cg_lipids import coarse_grain_lipid_classification
 from mddb_workflow.utils.type_hints import *
@@ -832,7 +833,7 @@ class Residue:
             return 'fatty'
         if self.name in STEROID_RESIDUE_NAMES:
             return 'steroid'
-        if self.name in STANDARD_COUNTER_ION_ATOM_NAMES:
+        if self.name in STANDARD_COUNTER_ION_ATOM_NAMES or self.name in SIRAH_ION_RESIDUE_NAMES:
             return 'ion'
         if self.name in STANDARD_SOLVENT_RESIDUE_NAMES:
             return 'solvent'
