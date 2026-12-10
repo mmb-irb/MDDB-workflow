@@ -713,8 +713,8 @@ class Residue:
         # In our case we accept OC1 and OC2 or OT1 and OT2 instead of O for terminal residues
         # Also in our case the residue must be bonded to other residues
         atom_names = set([atom.name for atom in self.atoms])
-        if (not is_single_residue and all((name in atom_names) for name in ['C', 'N', 'CA']) and \
-            ('O' in atom_names or {'OC1', 'OC2'} <= atom_names or {'OT1', 'OT2'} <= atom_names or \
+        if (not is_single_residue and all((name in atom_names) for name in ['C', 'N', 'CA']) and
+            ('O' in atom_names or {'OC1', 'OC2'} <= atom_names or {'OT1', 'OT2'} <= atom_names or
             {'O1', 'O2'} <= atom_names)):
             self._classification = 'protein'
             return self._classification
@@ -2014,8 +2014,8 @@ class Structure:
         # If there are more chains than letters then we can not rename them
         if len(chain_names) > len(AVAILABLE_LETTERS):
             if not accept_limitations:
-                raise InputError(f'There are {len(chain_names)} chains in the structure but the PDB format supports only' + \
-                    f' {len(AVAILABLE_LETTERS)} chains (one letter per chain).\n' + \
+                raise InputError(f'There are {len(chain_names)} chains in the structure but the PDB format supports only' +
+                    f' {len(AVAILABLE_LETTERS)} chains (one letter per chain).\n' +
                     '  Use the mmCIF format instead, or accept the PDB limitations and then all chains will be named "X".')
             return {chain_name: 'X' for chain_name in chain_names}
         used_chain_names = set(chain_names_map.values())
@@ -2033,7 +2033,7 @@ class Structure:
             chain_names_map[chain_name] = shorten_chain_name
         # Warn the user about the chain renaming
         if show_warnings:
-            warn(f'Chain names with more than 1 character (e.g. "{long_chain_names[0]}")' + \
+            warn(f'Chain names with more than 1 character (e.g. "{long_chain_names[0]}")' +
             ' are not supported in PDB format. Chains will be renamed to fit in.')
             for chain_name in long_chain_names:
                 print(f' Chain {chain_name} will be renamed as {chain_names_map[chain_name]}')

@@ -102,13 +102,13 @@ def run_gromacs(
             # If we recognize the error and can provide any clue then this is the moment
             error_match = findall(GROMACS_MASSES_ERROR, error_logs) if error_logs else None
             if error_match:
-                warn(f'We are missing the masses for some atoms: {", ".join(error_match)}\n' + \
-                    '  Are they dummy atoms?\n' + \
-                    '  If so, please select them using the "dummy_selection" input field.\n' + \
-                    '  Dummy atoms will be considered to have mass = 0.\n' + \
-                    '  Are they Coarse Grain (CG) beads?\n' + \
-                    '  If so, please select them using the "cg_selection" input field.\n' + \
-                    '  Coarse Grain beads will be considered to have mass = 1.\n' + \
+                warn(f'We are missing the masses for some atoms: {", ".join(error_match)}\n' +
+                    '  Are they dummy atoms?\n' +
+                    '  If so, please select them using the "dummy_selection" input field.\n' +
+                    '  Dummy atoms will be considered to have mass = 0.\n' +
+                    '  Are they Coarse Grain (CG) beads?\n' +
+                    '  If so, please select them using the "cg_selection" input field.\n' +
+                    '  Coarse Grain beads will be considered to have mass = 1.\n' +
                     f'  If you want to set custom masses for these atoms then please edit the {GROMACS_MASSES_FILENAME} file in the project directory.')
             # If we don't know the error then simply output all the logs
             else:
