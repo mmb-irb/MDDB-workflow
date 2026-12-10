@@ -1,3 +1,9 @@
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from mddb_workflow.utils.structures import Structure
+    from mddb_workflow.utils.selections import Selection
+
+
 # Count different type of atoms and residues in the structure
 def get_atom_counts(structure: 'Structure', lipids_selection: 'Selection') -> tuple:
 

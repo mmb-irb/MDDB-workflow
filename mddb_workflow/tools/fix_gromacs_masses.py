@@ -2,6 +2,10 @@ from mddb_workflow.utils.auxiliar import get_auxiliar_filepath
 from mddb_workflow.utils.constants import GROMACS_MASSES_FILENAME, GROMACS_CUSTOM_MASSES_FILEPATH
 from mddb_workflow.utils.constants import GLOBALS
 from mddb_workflow.utils.file import File
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from mddb_workflow.utils.structures import Structure
+    from mddb_workflow.utils.selections import Selection
 
 
 # Replace the default GROMACS masses file (atommass.dat) by our custom masses file
