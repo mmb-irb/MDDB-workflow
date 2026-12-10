@@ -182,7 +182,7 @@ def get_screenshot(
         # Now into tuple
         second_point = tuple(second_point)
 
-        ### TRIGONOMETRY TO COMPUTE THE ANGLE WE NEED TO ROTATE
+        # TRIGONOMETRY TO COMPUTE THE ANGLE WE NEED TO ROTATE
 
         # FIRST ROTATION
         # Looking at the x-z plane, consider we have a rectangle triangle where the segment between the

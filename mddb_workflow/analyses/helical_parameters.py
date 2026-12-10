@@ -894,7 +894,7 @@ def flow_files_backbone(files, info_dict):
     return info_dict
 
 
-######## SUGAR PUCKERING
+# SUGAR PUCKERING
 
 # READ FILES AND CORRECT ANGLES
 def sugar_puckering(pcukfiles):
@@ -940,7 +940,7 @@ def cpuck(phaseC, phaseW):
     return Npop, Epop, Wpop, Spop
 
 
-######## CANONICAL ALPHA/GAMMA
+# CANONICAL ALPHA/GAMMA
 
 # READ FILES AND CORRECT ANGLES REGARDING CANICAL ALPHA GAMMA
 def canonical_alphagamma(canonfiles):
@@ -1065,7 +1065,7 @@ def bi_pop(diff_epsil_zeta):
     return BI, BII
 
 
-######## TIME SERIES
+# TIME SERIES
 
 # Function to distribute all .ser files in order to compute later Time Series
 def flow_files_timeseries(files_average, files_backbone, info_dict, frames_limit):
