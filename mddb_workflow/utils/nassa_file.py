@@ -26,7 +26,7 @@ def generate_nassa_config(
                     'sequence_files': [],
                     'coordinate_info': {}
                 }
-                # If the sequence path is given, we will use it as the base path to search the sequences
+    # If the sequence path is given, we will use it as the base path to search the sequences
     if seq_path:
         # As the base path of sequences is given, we will search for the sequences in the given path and create a list of them
         seq_path = os.path.abspath(seq_path)
