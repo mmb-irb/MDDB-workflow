@@ -323,8 +323,7 @@ class BConformations(Base):
 
 # COORDINATE CORRELATION ANALYSIS
 class CoordinateCorrelation(Base):
-    """Execution plan and methods for correlation analyses
-    """
+    """Execution plan and methods for correlation analyses"""
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
