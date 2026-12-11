@@ -203,6 +203,7 @@ class flag_or_auto_action (Action):
     """Custom argparse action to accept a flag alone or with 'auto' (e.g. image and fit)."""
 
     def __call__(self, parser, namespace, values, option_string=None):
+        """Set True for a flag with no value, or the automatic flag."""
         if values is None:
             setattr(namespace, self.dest, True)
             return
@@ -215,6 +216,7 @@ class translation_action (Action):
     """Custom argparse action to accept either 'auto' or 3 numbers."""
 
     def __call__(self, parser, namespace, values, option_string=None):
+        """Set the translation from 3 numbers (x y z), or the automatic flag."""
         if values == [AUTOMATIC_FLAG]:
             setattr(namespace, self.dest, AUTOMATIC_FLAG)
             return

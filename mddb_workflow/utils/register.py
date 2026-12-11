@@ -54,6 +54,7 @@ class Register:
         return str(self.to_dict())
 
     def to_dict(self) -> dict:
+        """Get the register values as a dict."""
         # Set a dictionary with the current values
         dictionary = {
             'call': self.call,

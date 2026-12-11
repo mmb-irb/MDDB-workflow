@@ -158,6 +158,7 @@ class Atom:
         """
         return self._residue_index
     def set_residue_index(self, new_residue_index: int):
+        """Set the atom residue index, moving the atom to the new residue."""
         # If the new residue index is the current residue index then do nothing
         # WARNING: It is important to stop this here or it could delete a residue which is not to be deleted
         if new_residue_index == self.residue_index:
@@ -202,6 +203,7 @@ class Atom:
             return None
         return self.residue.chain_index
     def set_chain_index(self, new_chain_index: int):
+        """Set the atom chain index, moving the atom to the new chain."""
         # If the new chain index is the current chain index do nothing
         # WARNING: It is important to stop this here or it could delete a chain which is not to be deleted
         if new_chain_index == self.chain_index: return
@@ -231,6 +233,7 @@ class Atom:
         # Get the chain in the structure according to the chain index
         return self.structure.chains[self.chain_index]
     def set_chain(self, new_chain: Union['Chain', str]):
+        """Set the atom chain, given the chain or its name."""
         # In case the chain is just a string we must find/create the corresponding chain
         if type(new_chain) == str:
             # Get the residue structure
@@ -279,6 +282,7 @@ class Atom:
         return Selection([self.index])
 
     def clone(self) -> 'Atom':
+        """Copy the atom name, element and coordinates into a new atom."""
         return Atom(self.name, self.element, self.coords)
 
     def copy(self) -> 'Atom':
@@ -475,6 +479,7 @@ class Residue:
         """
         return self._index
     def set_index(self, index):
+        """Set the residue index, updating its atoms and chain."""
         # Update residue atoms
         for atom in self.atoms:
             atom._residue_index = index
@@ -492,6 +497,7 @@ class Residue:
         """
         return self._atom_indices
     def set_atom_indices(self, new_atom_indices: list[int]):
+        """Set the residue atom indices, updating the atoms."""
         # If there is not strucutre yet it means the residue is beeing set before the structure
         # We just save atom indices and wait for the structure to be set
         if not self.structure:
@@ -521,6 +527,7 @@ class Residue:
         atoms = self.structure.atoms
         return [atoms[atom_index] for atom_index in self.atom_indices]
     def set_atoms(self, new_atoms: list['Atom']):
+        """Set the residue atoms, which must be in the structure already."""
         # Find indices for new atoms and set their indices as the new atom indices
         # Note that atoms must be set in the structure already
         new_atom_indices = []
@@ -564,6 +571,7 @@ class Residue:
         # If chain index is set then make changes in all the structure to make this change coherent
         return self._chain_index
     def set_chain_index(self, new_chain_index: int):
+        """Set the residue chain index, moving the residue to the new chain."""
         # If the new chain index is the current chain index do nothing
         # WARNING: It is important to stop this here or it could delete a chain which is not to be deleted
         if new_chain_index == self.chain_index:
@@ -640,6 +648,7 @@ class Residue:
         return False
 
     def is_missing_any_bonds(self) -> bool:
+        """Check if any residue atom has missing bonds."""
         return any(atom.bonds == MISSING_BONDS for atom in self.atoms)
 
     def is_coherent(self) -> bool:
@@ -883,6 +892,7 @@ class Residue:
         return Selection(self.atom_indices)
 
     def clone(self) -> 'Residue':
+        """Copy the residue name, number, icode and classification into a new residue."""
         cloned_residue = Residue(self.name, self.number, self.icode)
         # Keep the original classification, it may have been forced
         cloned_residue._classification = self._classification
@@ -1228,6 +1238,7 @@ class Chain:
         return Selection(self.atom_indices)
 
     def clone(self) -> 'Chain':
+        """Copy the chain name into a new chain."""
         return Chain(self.name)
 
     def copy(self) -> 'Chain':
@@ -1243,6 +1254,7 @@ class Chain:
         return any(atom.element == CG_ATOM_ELEMENT for atom in self.atoms)
 
     def is_missing_any_bonds(self) -> bool:
+        """Check if any chain atom has missing bonds."""
         return any(atom.bonds == MISSING_BONDS for atom in self.atoms)
 
     def find_residue(self, number: int, icode: str = '', name: str = None) -> Optional['Residue']:
@@ -2355,6 +2367,7 @@ class Structure:
         return Selection([atom.index for atom in self.atoms if atom.element == DUMMY_ATOM_ELEMENT])
 
     def select_missing_bonds(self) -> 'Selection':
+        """Select the atoms with missing bonds."""
         return Selection([index for index, bonds in enumerate(self.bonds) if bonds == MISSING_BONDS])
 
     def select_cartoon(self, include_terminals: bool = False) -> 'Selection':
@@ -3246,6 +3259,7 @@ class Structure:
         return repeated_atoms_count > 0
 
     def is_missing_any_bonds(self) -> bool:
+        """Check if any atom has missing bonds."""
         return any(bond == MISSING_BONDS for bond in self.bonds)
 
     def select_missing_any_bonds(self) -> 'Selection':

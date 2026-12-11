@@ -113,6 +113,7 @@ class NoReferableException (Exception):
     def __str__(self): return f'No referable sequence {self.sequence}'
     def __repr__(self): return self.__str__()
     def get_sequence(self) -> str:
+        """Get the sequence which has no reference."""
         return self.args[0]
     sequence = property(get_sequence, None, None, 'Aminoacids sequence')
 
@@ -398,6 +399,7 @@ class StatusLineStream:
         self.at_line_start = True
 
     def write(self, text: str) -> int:
+        """Write text, keeping the status line below it."""
         if self.status_shown:
             self.stream.write('\r' + ERASE_LINE)
             self.status_shown = False
@@ -410,6 +412,7 @@ class StatusLineStream:
         return written
 
     def set_status(self, text: str):
+        """Show a status line, which stays below the printed text."""
         if text == self.status: return
         self.status = text
         if self.status_shown: self.stream.write('\r' + ERASE_LINE)
@@ -423,6 +426,7 @@ class StatusLineStream:
         self.at_line_start = True
 
     def clear_status(self):
+        """Remove the status line."""
         if self.status_shown: self.stream.write('\r' + ERASE_LINE)
         self.status = None
         self.status_shown = False
@@ -725,6 +729,7 @@ class CaptureOutput (object):
         # Close the duplicate stream:
         os.close(self.streamfd)
     def readOutput(self):
+        """Read the captured output until the escape character."""
         while True:
             content = os.read(self.pipe_out, os.O_RDONLY)
             char = content.decode(self.original_stream.encoding)
@@ -1128,12 +1133,14 @@ class SocketTimeout:
         self.old_timeout = None
 
     def start(self):
+        """Set the socket timeout, saving the current one."""
         # Save the current timeout
         self.old_timeout = socket.getdefaulttimeout()
         # Set the new timeout
         socket.setdefaulttimeout(self.seconds)
 
     def stop(self):
+        """Restore the original socket timeout."""
         # Restore the original timeout
         socket.setdefaulttimeout(self.old_timeout)
 

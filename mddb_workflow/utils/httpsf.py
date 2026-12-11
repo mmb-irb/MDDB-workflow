@@ -49,6 +49,7 @@ class FileHandler(Operations):
             setattr(self, function_name, create_whistleblower(function_name))
 
     def __call__(self, function_name: str, *args, **kwargs):
+        """Call a FUSE function by its name."""
         function = getattr(self, function_name)
         return function(*args)
 

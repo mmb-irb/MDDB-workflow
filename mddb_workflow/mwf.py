@@ -2487,10 +2487,12 @@ class Project:
 
     # DANI: Arreglo cutre para que las cosas funcionen
     def get_charges(self):
+        """Get the atom charges of the reference MD."""
         return self.reference_md.charges
     charges = property(get_charges, None, None, "Atom charges (read only)")
 
     def get_md_charges(self):
+        """Get the atom charges of every MD."""
         return [md.charges for md in self.mds]
     md_charges = property(get_md_charges, None, None, "Atom charges from each MD (read only)")
 

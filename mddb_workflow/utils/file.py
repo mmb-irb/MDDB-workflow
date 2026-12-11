@@ -162,8 +162,10 @@ class File:
 
     # Set a couple of additional functions according to pytraj format requirements
     def is_pytraj_supported(self) -> bool:
+        """Check if pytraj can read the file format."""
         return self.format in PYTRAJ_SUPPORTED_FORMATS
     def get_pytraj_parm_format(self) -> Optional[str]:
+        """Get the pytraj parm format of the file, if any."""
         return PYTRAJ_PARM_FORMAT.get(self.format, None)
 
     def remove(self):
