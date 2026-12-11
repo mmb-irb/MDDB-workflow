@@ -10,6 +10,7 @@ from mddb_workflow.utils.auxiliar import save_json
 
 
 def pytraj_residue_pairs(resid_1, resid_2):
+    """Get the pytraj masks of every pair of residues from two residue lists."""
     # get list of residue pairs
     # residue_pairs = list(product(*residue_lists))
     residue_pairs = [f":{i} :{j}" for i, j in product(resid_1, resid_2)]
@@ -17,11 +18,13 @@ def pytraj_residue_pairs(resid_1, resid_2):
 
 
 def mdtraj_residue_pairs(resid_1, resid_2):
+    """Get every pair of residues from two residue lists."""
     residue_pairs = list(product(resid_1, resid_2))
     return residue_pairs
 
 
 def pytraj_distances(traj, residue_pairs):
+    """Get the distances between residue pairs along the trajectory with pytraj."""
     # get pairwise minimal distances
     dists = pt.distance(traj, residue_pairs)
     dists = dists.reshape(-1, dists.shape[0])
@@ -29,6 +32,7 @@ def pytraj_distances(traj, residue_pairs):
 
 
 def mdtraj_distances(traj, residue_pairs):
+    """Get the distances between residue pairs along the trajectory with mdtraj."""
     dists, _ = mdt.compute_contacts(traj, contacts=residue_pairs)
     return dists
 
@@ -39,6 +43,7 @@ def get_most_frequent_pairs(
         residue_pairs,
         frequency_threshold,
         distance_threshold):
+    """Get the residue pairs in contact in more frames than the frequency threshold."""
     # how frequent does the contact need to be: frequency_threshold
     threshold = frequency_threshold * len(traj)
     # set contact definitions: distance_threshold
@@ -57,6 +62,7 @@ def get_most_frequent_pairs(
 
 
 def sigmoid(x):
+    """Apply the logistic sigmoid function."""
     return 1/(1+np.exp(-x))
 
 
@@ -70,7 +76,7 @@ def pca_contacts(
         distance_threshold=15.0,
         frequency_threshold=0.05,
         smooth=5.0):
-
+    """Run a PCA of the distances between the residues of every interaction."""
     print('-> Running PCA contacts analysis')
 
     # Return before doing anything if there are no interactions

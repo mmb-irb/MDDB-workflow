@@ -938,6 +938,7 @@ def get_xtc_frame_count(xtc_path: str, verbose: bool = True) -> int:
 
 # Set the workflow task to read frames
 def count_xtc_frames(trajectory_file: 'File') -> int:
+    """Count the frames of an xtc trajectory file."""
     return get_xtc_frame_count(xtc_path=trajectory_file.path)
 
 

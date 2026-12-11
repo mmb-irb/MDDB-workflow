@@ -200,7 +200,7 @@ def update_projects(
     faith: bool = False,
     include: list[str] | None = None,
     exclude: list[str] | None = None):
-
+    """Run the outdated tasks of the projects in a node and optionally load the new outputs."""
     # If all nodes are requested then simply call this same function with every node
     if node_url_or_alias == ALL_FLAG:
         # Get the available nodes

@@ -227,6 +227,7 @@ def get_interproscan_results(
     chains_data: list,
     chains_references_file: 'File',
 ) -> None:
+    """Wait for the InterProScan jobs and save their results in the chains data."""
     start_time = time.time()
     # Jobs which fail in InterProScan are sent again, since failures are often temporary problems on their side
     MAX_RESUBMISSIONS = 2

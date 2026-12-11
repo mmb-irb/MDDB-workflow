@@ -65,6 +65,7 @@ read_existing_url_retried = retry_request(read_url, retry_not_found=True)
 
 
 def get_available_nodes() -> dict[str, str]:
+    """Get the name and API URL of every MDDB node, by alias."""
     nodes_url = f'{GLOBAL_SERVER_URL}rest/current/nodes'
     try:
         nodes_data = json.loads(read_url_retried(nodes_url))

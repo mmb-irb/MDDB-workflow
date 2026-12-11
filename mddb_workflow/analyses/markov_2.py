@@ -25,7 +25,7 @@ def markov(
     cg_selection: 'Selection',
     nodes_number: int = 20,
 ):
-
+    """Get the most populated frames and the transition probabilities between them."""
     print('-> Running Markov analysis')
 
     # If there is no populations then we stop here

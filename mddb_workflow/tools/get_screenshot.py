@@ -555,4 +555,5 @@ def point_adds_vector(point: tuple, vector: tuple) -> tuple:
 
 
 def multiply_vector(vector: tuple, multiplier: float) -> tuple:
+    """Multiply a vector by a number."""
     return tuple([vector[d] * multiplier for d in range(3)])

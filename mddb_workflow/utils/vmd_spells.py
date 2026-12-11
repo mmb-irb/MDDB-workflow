@@ -772,6 +772,7 @@ RESTART_ATOM_COUNT_LOG_2 = r'rst7plugin\) This restartcrd has ([0-9]*) atoms.'
 
 
 def get_rst7_atom_count(restart_filepath: str) -> int:
+    """Get the atom count of an Amber restart (rst7) file from the VMD logs."""
     # Prepare a script for VMD to run. This is Tcl language
     # Just exit as soon as it loads the input file
     commands_filepath = get_auxiliar_commands_filepath()

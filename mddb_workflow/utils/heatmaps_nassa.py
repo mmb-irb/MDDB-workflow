@@ -241,7 +241,7 @@ def arlequin_plot(
         unit_len,
         base,
         label_offset=0.5):
-
+    """Save the arlequin plots of a helical parameter, which color every unit by its distance to the global mean."""
     xaxis, yaxis, tetramer_order = get_axes(unit_len, base)
     df, xaxis, yaxis = reorder_labels_straight_plot(df, unit_name, tetramer_order)
     df1, xaxis1, yaxis1 = reorder_labels_rotated_plot(df, unit_name, tetramer_order)
@@ -364,6 +364,7 @@ def arlequin_plot(
 
 
 def bconf_heatmap(df, fname, save_path, subunit_len, base="T", label_offset=0.05):
+    """Save the heatmap of the backbone conformation percentages of every unit."""
     print('subunit len: ', subunit_len)
     if subunit_len == 3:
         yaxis = [
@@ -491,6 +492,7 @@ def bconf_heatmap(df, fname, save_path, subunit_len, base="T", label_offset=0.05
 
 
 def correlation_plot(data, fname, save_path, base="T", label_offset=0.05):
+    """Save the correlation heatmaps of every pair of coordinates and of all of them together."""
     # define colormap
     cmap = mpl.colors.ListedColormap([
         "blue",
@@ -572,6 +574,7 @@ def basepair_plot(
         save_path,
         base="T",
         label_offset=0.05):
+    """Save the correlation heatmaps of every basepair group and of all basepairs together."""
     # define colormap
     cmap = mpl.colors.ListedColormap([
         "blue",

@@ -11,6 +11,7 @@ def generate_nassa_config(
         unit_len: int,
         n_sequences: int,
  ):
+    """Write the NASSA configuration file for the given MD folders and sequences, and return its path."""
     nassa_config = {
                     'unit_name': 'hexamer',
                     'unit_len': 6,

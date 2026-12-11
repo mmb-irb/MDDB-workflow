@@ -454,6 +454,7 @@ def terminal_execution(
 
 
 def send_files(sequence: str, frames_limit: int, output_directory: str):
+    """Classify the .ser files of the current directory and compute their stiffness, averages and backbone populations."""
     files_averages = []
     files_backbones = []
     files_allbackbones = []
@@ -565,6 +566,7 @@ def get_stiffness(sequence, files, info_dict, frames_limit):
 # AGUS: funciona para todas las secuencias o MD al mismo tiempo y el WF para cada proyecto/MD
 # AGUS: además, ahora se define por defecto el nombre de la unidad como hexámero
 def transform(data, unit_name='hexamer'):
+    """Get the stiffness, covariances and constants of every sequence in a serializable format."""
     sequences = data.pop('sequences')
     results = {"stiffness": [], "covariances": {}, "constants": {}}
     for traj, seq in enumerate(sequences):
@@ -609,6 +611,7 @@ def transform(data, unit_name='hexamer'):
 def get_stiffness_seq(
         sequence,
         series_dict):
+    """Get the stiffness table, covariances and constants of every hexamer in a sequence."""
     # get stiffness table for a given trajectory
     coordinates = list(series_dict.keys())
     results = {"stiffness": {}, "covariances": {}, "constants": {}}
@@ -649,6 +652,7 @@ def get_subunit_stiffness(
         coordinates,
         scaling=[1, 1, 1, 10.6, 10.6, 10.6],
         KT=0.592186827):
+    """Get the stiffness diagonal, constants and covariances of a hexamer from its coordinate series."""
     import numpy.ma as ma
 
     def circ_avg(xarr, degrees=True):
@@ -832,6 +836,7 @@ def average_std(dataf, baselen, sequence):
 
 
 def average_std_intra(dataf, baselen, sequence):
+    """Compute average and standard deviation for intra base pair parameters."""
     # For hexamers, baselen has to be 2
     baselen = 2
     # discard first and last base(pairs) from sequence
@@ -852,6 +857,7 @@ def average_std_intra(dataf, baselen, sequence):
 
 # FUNCTION TO CONTROL
 def flow_files_backbone(files, info_dict):
+    """Compute sugar puckering, canonical alpha/gamma and BI/BII populations from the backbone files."""
     # Store files related to Puckering computations
     puckering_files = []
     # Store files related to Canonical Alpha Gamma computations
@@ -1000,6 +1006,7 @@ def check_alpgamm(alphaC, gammaC, alphaW, gammaW):
 
 
 def bi_populations(bfiles):
+    """Compute BI and BII populations from the epsilon and zeta files."""
     for file in bfiles:
         if file[-7:] == "ilC.ser":
             epsilc = file

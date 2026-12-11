@@ -74,6 +74,7 @@ def reverse_sequence(sequence, DNA=True):
 
 
 def write_sequence(nucleic_acid, filename):
+    """Write the sequence and its inverse complement to a file."""
     assert isinstance(nucleic_acid, NucleicAcid)
     output = f"{nucleic_acid.sequence}\n{nucleic_acid.ic_sequence}"
     pathlib.Path(filename).write_text(output)

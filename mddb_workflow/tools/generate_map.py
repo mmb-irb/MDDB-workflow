@@ -38,6 +38,7 @@ stderr_backup = sys.stderr
 
 
 def add_leading_and_trailing_gaps(alignment: Alignment) -> Alignment:
+    """Extend the alignment to the whole sequences, with the unaligned ends as gaps."""
     coords = alignment.coordinates
 
     # We need to add two columns on each side of the coordinates matrix.

@@ -66,6 +66,7 @@ def get_residue_groups(structure: 'Structure') -> dict[str, list['Residue']]:
 
 
 def is_polymer(residues: list['Residue']) -> bool:
+    """Check if the residues are protein or nucleic acid, by the name of the first one."""
     return residues[0].name in PROTEIN_RESIDUE_NAME_LETTERS or residues[0].name in NUCLEIC_RESIDUE_NAME_LETTERS
 
 
