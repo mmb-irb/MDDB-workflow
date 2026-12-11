@@ -15,11 +15,35 @@ on:
     paths:
       - 'mddb_workflow/**'
       - 'envs/environment.yml'
+      - 'pyproject.toml'
+      - '.github/workflows/CI.yml'
   # everyday Monday to Saturday at 7am UTC
   schedule:
     - cron: "0 7 * * 1-6"
 
 jobs:
+  # Lint with the ruff version pinned in the dev extras of pyproject.toml, using its lint config
+  lint:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v5
+
+      - name: Read the pinned ruff version
+        id: ruff
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'EOF'
+          import tomllib
+          with open('pyproject.toml', 'rb') as file:
+              dev = tomllib.load(file)['project']['optional-dependencies']['dev']
+          print('spec=' + next(spec for spec in dev if spec.startswith('ruff==')))
+          EOF
+
+      - name: Run ruff
+        run: pipx run --spec "${{ steps.ruff.outputs.spec }}" ruff check --output-format=github mddb_workflow
+
   # Name of the Job
   install_and_test:
     strategy:
