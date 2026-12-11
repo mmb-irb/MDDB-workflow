@@ -66,8 +66,8 @@ class Register:
         }
         return dictionary
 
-    def update_test(self, key: str, value: Optional[bool]):
-        """Update a test result and save the register."""
+    def update_test(self, key: str, value: Optional[bool | Literal['na']]):
+        """Update a test result (passed, failed, not run or 'na' when not applicable) and save the register."""
         self.tests[key] = value
         self.save()
 

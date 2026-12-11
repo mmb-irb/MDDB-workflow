@@ -72,7 +72,7 @@ def is_ferroheme(mda_atoms: 'MDAnalysis.AtomGroup') -> bool:
         return False
 
 
-def residue_to_inchi(task: tuple['MDAnalysis.AtomGroup', int]) -> tuple[str, str, int]:
+def residue_to_inchi(task: tuple['MDAnalysis.AtomGroup', list[int]]) -> tuple[str, str, list[int], Optional[str]]:
     """Process a single residue to get its InChI key and related information."""
     resatoms, resindices = task
     # Convert to RDKIT and get InChI data

@@ -69,12 +69,12 @@ def generate_protein_mapping(
     database: 'Database',
     remote: 'Remote',
     cache: 'Cache',
-    register: dict,
+    register: 'Register',
     mercy: list[str] = [],
     input_protein_references: list | dict = [],
     pdb_ids: list[str] = [],
     local_blast: bool = False,
-) -> dict:
+) -> list[dict]:
     """Map the structure aminoacids sequences against the Uniprot reference sequences.
     References are uniprot accession ids and they are optional.
     For each reference, align the reference sequence with the topology sequence.
@@ -120,7 +120,7 @@ class ProteinMapper:
         database: 'Database',
         remote: 'Remote',
         cache: 'Cache',
-        register: dict,
+        register: 'Register',
         mercy: list[str] = [],
         input_protein_references: list | dict = [],
         pdb_ids: list[str] = [],
@@ -536,7 +536,7 @@ class ProteinMapper:
 
     # -- Orchestration ----------------------------------------------------------------------------
 
-    def run(self) -> dict:
+    def run(self) -> list[dict]:
         """Run the whole mapping pipeline and return the protein parsed chains."""
         # Remove previous warnings, if any
         self.register.remove_warnings(REFERENCE_SEQUENCE_FLAG)
@@ -601,7 +601,7 @@ def export_references(mapping_data: list, protein_references_file: 'File'):
     save_json(final_references, protein_references_file.path, indent=4)
 
 
-def import_references(protein_references_file: 'File') -> list:
+def import_references(protein_references_file: 'File') -> dict:
     """Import reference json file so we do not have to rerun this process every time."""
     print(' Importing references from ' + protein_references_file.path)
     # Read the file

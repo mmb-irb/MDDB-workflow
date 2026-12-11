@@ -2170,7 +2170,7 @@ class Structure:
         return pytraj_topology
 
     SUPPORTED_SELECTION_SYNTAXES = {'vmd', 'pytraj', 'gmx'}
-    def select(self, selection_string: str, syntax: str = 'vmd') -> Optional['Selection']:
+    def select(self, selection_string: str, syntax: str = 'vmd') -> 'Selection':
         """Select atoms from the structure thus generating an atom indices list.
 
         Different tools may be used to make the selection:

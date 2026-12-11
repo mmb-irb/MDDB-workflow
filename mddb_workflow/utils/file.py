@@ -108,7 +108,7 @@ class File:
         return strftime(DATE_STYLE, gmtime(raw_mtime))
     mtime = property(get_mtime, None, None, "File last modification date (read only)")
 
-    def get_size(self) -> str:
+    def get_size(self) -> int:
         """Get the file size in bytes."""
         return getsize(self.path)
     size = property(get_size, None, None, "File size in bytes (read only)")
