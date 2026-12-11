@@ -10,6 +10,7 @@ from mddb_workflow.utils.auxiliar import numerate_filename, get_analysis_name
 from mddb_workflow.utils.auxiliar import reprint
 from mddb_workflow.utils.constants import OUTPUT_CLUSTERS_FILENAME, OUTPUT_CLUSTER_SCREENSHOT_FILENAMES, CLUSTERS_ANALYSIS_VERSION
 from mddb_workflow.utils.file import File
+from mddb_workflow.tools.get_reduced_trajectory import calculate_frame_step
 from mddb_workflow.tools.get_screenshot import get_screenshot
 from mddb_workflow.utils.type_hints import *
 
@@ -26,6 +27,12 @@ def clusters_analysis(
     is_time_dependent: bool,
     # Time between frames in ns; without it frames are not known to be evenly spaced in time
     input_framestep: Optional[float],
+    # Maximum number of frames to cluster. Longer trajectories are read every few frames, evenly in time,
+    # with the same step as other analyses with a frames limit. HDBSCAN memory and time grow with the
+    # square of the frames: ~1.6 GB and 95 s at 100,000 frames, ~160 GB and hours at 1,000,000.
+    # Clustering fewer frames finds the same states (measured from 20,000 to 200,000 frames).
+    # Frame numbers in the output stay frames of the whole trajectory.
+    frames_limit: int = 100_000,
     # Atom selection for the overall clustering
     overall_selection: str = "name CA or name C5'",
     # PCA: fraction of variance to retain (e.g. 0.95 keeps enough components for 95%)
@@ -53,6 +60,7 @@ def clusters_analysis(
 ):
     """Run the cluster analysis using HDBSCAN on Cartesian coordinates reduced with PCA,
     followed by TICA when frames are a time series.
+    Trajectories longer than frames_limit are clustered every few frames, evenly in time.
     """
     runs = []
 
@@ -80,10 +88,24 @@ def clusters_analysis(
     output_analysis_filepath = f'{output_directory}/{OUTPUT_CLUSTERS_FILENAME}'
     output_screenshot_filepath = f'{output_directory}/{OUTPUT_CLUSTER_SCREENSHOT_FILENAMES}'
 
+    # Cluster at most frames_limit frames, taken every frame_step frames
+    # Clustered frames are numbered in this subsample below, and converted to trajectory frames in the output
+    with mdt.open(trajectory_file.path) as frames_counter:
+        n_trajectory_frames = len(frames_counter)
+    frame_step, _ = calculate_frame_step(n_trajectory_frames, frames_limit)
+    clustered_framestep = input_framestep * frame_step if input_framestep else input_framestep
+
     # Load only the atoms used by some run, since the whole system may not fit in memory
     loaded_atom_indices = np.array(sorted(set().union(*[run['selection'].atom_indices for run in runs])))
-    traj = mdt.load(trajectory_file.path, top=structure_file.path, atom_indices=loaded_atom_indices)
+    traj = mdt.load(trajectory_file.path, top=structure_file.path, atom_indices=loaded_atom_indices,
+        stride=frame_step if frame_step > 1 else None)
     full_topology = mdt.load_topology(structure_file.path)
+    if frame_step > 1:
+        print(f' Clustering every {frame_step} frames: {traj.n_frames} of {n_trajectory_frames} frames'
+            f' (limit {frames_limit})')
+
+    def to_trajectory_frames(frames: list[int]) -> list[int]:
+        return [frame * frame_step for frame in frames]
 
     auxiliar_structure = structure.copy()
     output_summary = []
@@ -134,7 +156,7 @@ def clusters_analysis(
         elif not input_framestep:
             tica_skip_reason = 'the time between frames (framestep) is unknown'
         else:
-            tica_lag = max(1, round(tica_lag_time / input_framestep))
+            tica_lag = max(1, round(tica_lag_time / clustered_framestep))
             if traj.n_frames <= tica_lag:
                 tica_skip_reason = f'not enough simulated time: the trajectory is shorter than the TICA lag ({tica_lag_time:g} ns)'
         if tica_skip_reason is None:
@@ -142,8 +164,8 @@ def clusters_analysis(
             slowest_relaxation_time = relaxation_time(tica_eigenvalues[0], tica_lag)
             if traj.n_frames < tica_min_time_ratio * slowest_relaxation_time:
                 tica_skip_reason = (f'not enough simulated time: the slowest motion takes'
-                    f' ~{slowest_relaxation_time * input_framestep:.3g} ns to relax, which is too long compared'
-                    f' to the trajectory length ({traj.n_frames * input_framestep:.3g} ns) to observe repeated transitions')
+                    f' ~{slowest_relaxation_time * clustered_framestep:.3g} ns to relax, which is too long compared'
+                    f' to the trajectory length ({traj.n_frames * clustered_framestep:.3g} ns) to observe repeated transitions')
         use_tica = tica_skip_reason is None
         if use_tica:
             kinetic_variance = tica_eigenvalues ** 2 / np.sum(tica_eigenvalues ** 2)
@@ -154,7 +176,7 @@ def clusters_analysis(
             # as the slowest one and dilute the density; weight each by its share of kinetic variance
             clustering_features = tica_coordinates[:, :n_tica_components] * kinetic_variance[:n_tica_components]
             kept_kinetic_variance = float(cumulative_kinetic_variance[n_tica_components - 1])
-            print(f' TICA (lag {tica_lag} frames = {tica_lag * input_framestep:g} ns): kept {n_tica_components} components'
+            print(f' TICA (lag {tica_lag * frame_step} frames = {tica_lag * clustered_framestep:g} ns): kept {n_tica_components} components'
                 f' ({kept_kinetic_variance*100:.1f}% kinetic variance)')
         else:
             clustering_features = features_pca[:, :max_clustering_components]
@@ -260,8 +282,8 @@ def clusters_analysis(
             cluster_arr = np.array(cluster)
             centroid = clustering_features[cluster_arr].mean(axis=0)
             dists_to_centroid = np.sum((clustering_features[cluster_arr] - centroid) ** 2, axis=1)
-            most_representative_frame = int(cluster_arr[np.argmin(dists_to_centroid)])
-            least_representative_frame = int(cluster_arr[np.argmax(dists_to_centroid)])
+            most_representative_frame = int(cluster_arr[np.argmin(dists_to_centroid)]) * frame_step
+            least_representative_frame = int(cluster_arr[np.argmax(dists_to_centroid)]) * frame_step
             representative_frames.append(most_representative_frame)
             least_representative_frames.append(least_representative_frame)
 
@@ -286,7 +308,7 @@ def clusters_analysis(
             clusters, representative_frames, least_representative_frames
         ):
             output_clusters.append({
-                'frames': cluster_frames,
+                'frames': to_trajectory_frames(cluster_frames),
                 'main': most_representative_frame,
                 'less': least_representative_frame,
             })
@@ -299,12 +321,12 @@ def clusters_analysis(
                 'from': int(key[0]),
                 'to': int(key[1]),
                 'count': transition_counts.get(key, 0),
-                'frames': transition_frame_map.get(key, []),
+                'frames': [to_trajectory_frames(segment) for segment in transition_frame_map.get(key, [])],
             }
             for key in all_transition_keys
         ]
         output_excursions = [
-            {'cluster': int(c), 'frames': frames}
+            {'cluster': int(c), 'frames': [to_trajectory_frames(segment) for segment in frames]}
             for c, frames in excursion_frame_map.items()
         ]
 
@@ -315,6 +337,8 @@ def clusters_analysis(
             'transitions': output_transitions,
             'excursions': output_excursions,
             'reduction': 'tica' if use_tica else 'pca',
+            # Trajectory frames between consecutive clustered frames
+            'step': frame_step,
             'version': CLUSTERS_ANALYSIS_VERSION,
         }
 

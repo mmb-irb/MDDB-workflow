@@ -68,6 +68,11 @@ Fixed
   (they have volume 0), a pocket run interrupted half way is no longer taken as finished when the analysis is resumed,
   pockets are followed only along the complete frames of the trajectory, and a failed analysis no longer leaves the
   process in the MD directory
+- Clusters analysis: trajectories longer than 100,000 frames are clustered every few frames, evenly in time (the step
+  of the other analyses with a frames limit), instead of running out of memory: HDBSCAN memory and time grow with the
+  square of the frames, and a 1,000,001-frame trajectory needed ~160 GB (now 1.8 GB and 2 minutes). Frame numbers stay
+  frames of the whole trajectory and a new ``step`` key gives the spacing. Shorter trajectories give the same output,
+  so the version stays 0.2.0
 
 [0.1.15] - 2026-12-01
 =====================

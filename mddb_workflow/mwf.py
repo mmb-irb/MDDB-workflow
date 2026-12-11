@@ -1446,8 +1446,8 @@ class MD:
         rmsd_pairwise, {'frames_limit': 200, 'overall_selection': "name CA or name C5'"})
 
     # Run the cluster analysis
-    run_clusters_analysis = Task('clusters', 'Clusters analysis',
-        clusters_analysis, {'frames_limit': 1000})
+    # Its frames limit is a default argument of the analysis, so it is not part of the task input cksums
+    run_clusters_analysis = Task('clusters', 'Clusters analysis', clusters_analysis)
 
     # Calculate the distance mean and standard deviation of each pair of residues
     run_dist_perres_analysis = Task('dist', 'Distance per residue',
