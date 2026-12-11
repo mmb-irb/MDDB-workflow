@@ -277,13 +277,15 @@ def generate_topology(
     # The topology stores only a flag for these fields
     # Binary files have fixed size values so the API can read only the values of specific atoms or residues
 
-    # Use the smallest data type to store indices, given the number of possible values
     def get_index_dtype(count: int) -> str:
+        """Get the smallest data type to store indices, given the number of possible values."""
         return 'uint16' if count <= 2 ** 16 else 'uint32'
 
-    # Write a list of values to a binary file named after the topology field
-    # Missing values (None) are replaced by a flag value
     def export_values(field: str, values: list, dtype: str, axis: str):
+        """Write a list of values to a binary file named after the topology field.
+
+        Missing values (None) are replaced by a flag value
+        """
         has_missing = None in values
         if has_missing: values = [BIN_MISSING_VALUE if value is None else value for value in values]
         metadata = {
@@ -293,9 +295,11 @@ def generate_topology(
         if has_missing: metadata['missing'] = BIN_MISSING_VALUE
         store_binary_data(values, dtype, metadata, f'{output_directory}/mdf.{field}.bin')
 
-    # Charges: every different set of charges is written to a different file
-    # A .meta.json companion stores which MD indices share every set of charges
     def export_atom_charges():
+        """Write every different set of charges to a different file.
+
+        A .meta.json companion stores which MD indices share every set of charges
+        """
         # Group the indices of all MDs having the same charges
         md_indices_per_set = [[] for _ in range(n_md_charges)]
         for md_index, set_index in enumerate(md_charges_map):
@@ -311,12 +315,14 @@ def generate_topology(
                 'bitsize': 32,
             }, f'{output_directory}/mdf.atom_charges_{set_index}.bin')
 
-    # Bonds: atoms have different number of bonds so we need two files
-    # The bonds file has all bonded atom indices one after the other
-    # The offsets file says where the bonds of every atom start in the bonds file
-    # i.e. bonds of atom i are bonds[offsets[i]:offsets[i+1]]
-    # Atoms with missing bonds have a single bond with a flag value
     def export_atom_bonds():
+        """Write the atom bonds in two files, since atoms have different number of bonds.
+
+        The bonds file has all bonded atom indices one after the other
+        The offsets file says where the bonds of every atom start in the bonds file
+        i.e. bonds of atom i are bonds[offsets[i]:offsets[i+1]]
+        Atoms with missing bonds have a single bond with a flag value
+        """
         offsets = [0]
         bonds = []
         for atom_bonds in final_atom_bonds:

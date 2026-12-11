@@ -93,9 +93,11 @@ def convert(
     input_trajectory_format = trajectory_sample.format
     output_trajectory_format = output_trajectory_file.format
 
-    # Convert the structure
-    # Do it inside a function just to return as soon as we are done
     def convert_structure():
+        """Convert the structure.
+
+        Do it inside a function just to return as soon as we are done
+        """
         # If there is no output filename it means we have nothing to do here
         if not output_structure_file: return
         # If the input and output names match then we are done

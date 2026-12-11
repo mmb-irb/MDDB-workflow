@@ -34,9 +34,12 @@ class FileHandler(Operations):
         # Set all missing fuse functions as whistleblowers
         # Most commands will return a clueless 'function not implemented' error when trying to access any of these functions
         # This prevents the error and intead tells the user which function is being called and not yet implemented
-        # This double function is to avoid overwritting the same function every time
 
         def create_whistleblower(name: str):
+            """Create a function which raises an error naming the missing FUSE function.
+
+            This double function is to avoid overwriting the same function every time
+            """
             def whistleblower(*args):
                 raise RuntimeError('FUSE function not implemented: ' + name)
             return whistleblower

@@ -771,10 +771,12 @@ class MD:
 
             print(f' - {test_nice_name} -> {test_nice_result}')
 
-    # Issue some warnings if failed or never run tests are skipped
-    # This is run after processing input files
     # RUBEN: mover a inpro?
     def _issue_required_test_warnings(self):
+        """Issue some warnings if failed or never run tests are skipped.
+
+        This is run after processing input files
+        """
         for test_name in AVAILABLE_CHECKINGS:
             # If test was not skipped then proceed
             if test_name not in self.project.trust: continue

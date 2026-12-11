@@ -130,10 +130,12 @@ class Topology:
         if self.format == 'tpr': return self._get_box_tpr()
         return None
 
-    # Amber topologies only
-    # Amber stores only the box lengths and the beta angle
-    # https://ambermd.org/FileFormats.php
     def _get_box_amber(self) -> Optional[np.ndarray]:
+        """Get the box vectors of an Amber topology.
+
+        Amber stores only the box lengths and the beta angle
+        https://ambermd.org/FileFormats.php
+        """
         ifbox = self.mine_amber_flag('POINTERS')[AMBER_IFBOX_POINTER]
         if ifbox == 0: return None
         beta, a, b, c = self.mine_amber_flag('BOX_DIMENSIONS')
@@ -142,8 +144,8 @@ class Topology:
         else: alpha = gamma = 90
         return np.array(lengths_and_angles_to_box_vectors(a, b, c, alpha, beta, gamma))
 
-    # GROMACS topologies only
     def _get_box_tpr(self) -> Optional[np.ndarray]:
+        """Get the box vectors of a GROMACS topology."""
         vectors = []
         for line in self.raw_content.split('\n'):
             match = re.search(GROMACS_TPR_BOX_VECTOR_REGEX, line)
@@ -159,10 +161,12 @@ class Topology:
         if self.format == 'prmtop': return self._get_dihedrals_data_amber()
         raise ValueError(f'Reading dihedrals data is not supported in {self.format} topologies')
 
-    # Amber topologies only
-    # Get dihedrals data in a standarized format
-    # https://ambermd.org/FileFormats.php
     def _get_dihedrals_data_amber(self) -> list[dict]:
+        """Get dihedrals data in a standardized format.
+
+        Amber topologies only
+        https://ambermd.org/FileFormats.php
+        """
         # Get dihedral-related values from the topology
         including_hydrogens = self.mine_amber_flag('DIHEDRALS_INC_HYDROGEN')
         excluding_hydrogens = self.mine_amber_flag('DIHEDRALS_WITHOUT_HYDROGEN')

@@ -276,12 +276,14 @@ def get_screenshot(
         # As we are going to compute a line in Y axis we just set AB_vector equal to the rotated y axis
         AB_vector = rotated_y_axis
 
-        # Function to project a point into a line
-        # WARNING: It has been observed experimentally that this function is not working as expected
-        # WARNING: Points are projected in the line but very shifted
-        # WARNING: However the error is the same for the molecule points and the view center
-        # WARNING: For this reason the resulting difference is correct and it works
         def get_projected_point(P_point: Coords) -> Coords:
+            """Project a point into a line.
+
+            WARNING: It has been observed experimentally that this function is not working as expected
+            WARNING: Points are projected in the line but very shifted
+            WARNING: However the error is the same for the molecule points and the view center
+            WARNING: For this reason the resulting difference is correct and it works
+            """
             AP_vector = [A_point[i] + P_point[i] for i in range(3)]
             AP_AB_dot_product = np.dot(AP_vector, AB_vector)
             AB_AB_dot_product = np.dot(AB_vector, AB_vector)
@@ -433,9 +435,9 @@ def get_screenshot(
             # Note that all draw commands work with coordinates and thus they are absolute, not relative to camera
             # Draw the center
             file.write('draw sphere {' + tuple_to_vmd(vmd_center_coordinates) + '} radius 5\n')
-            # Set a function to display vectors
 
             def display_vector(vector: tuple, color: str):
+                """Display a vector."""
                 ref_right_vector = multiply_vector(vector, 100)
                 ref_right_point = point_adds_vector(vmd_center_coordinates, ref_right_vector)
                 ref_left_vector = multiply_vector(vector, -100)

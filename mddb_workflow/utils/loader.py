@@ -106,9 +106,9 @@ class Loader:
         finished = Event()
         # WARNING: This has to be a list por the threads to edit it
         result = [None]
-        # In one hand we check if the process returns output or error
 
         def check_ssh_response():
+            """Check if the process returns output or error."""
             # Watch for any writes in both stdout and stderr
             # The waiting stops as soon as any of the streams has content
             responses, _, _ = select([self.ssh_process.stdout, self.ssh_process.stderr], [], [], SSH_TIMEOUT)
@@ -129,10 +129,12 @@ class Loader:
                 result[0] = False
             # Set the race finished since this process got some response
             finished.set()
-        # In the other hand we shcek if the SSH tunnel is open by trying to connect to the target port
-        # Note that this is necessary for some hosts which do not return output on connect
 
         def check_port():
+            """Check if the SSH tunnel is open by trying to connect to the target port.
+
+            Note that this is necessary for some hosts which do not return output on connect
+            """
             # Do this while the other racing process did not finish yet
             while not finished.is_set():
                 try:

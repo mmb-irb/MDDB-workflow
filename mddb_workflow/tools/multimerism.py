@@ -161,10 +161,12 @@ def get_chain_contacts(
     nucleic_atom_indices = sum([chain.atom_indices for chain in nucleic_chains], [])
     nucleic_selection = structure.select_atom_indices(nucleic_atom_indices)
     hbonds = pt.hbond(pytraj_trajectory, mask=nucleic_selection.to_pytraj())
-    # Set a function to get a structure atom from a pytraj residue number (1-based index) and an atom name
-    # Double check the residue name and return None if it does not match
 
     def get_atom(pytraj_residue_number: int, residue_name: str, atom_name: str) -> Optional['Atom']:
+        """Get a structure atom from a pytraj residue number (1-based index) and an atom name.
+
+        Double check the residue name and return None if it does not match
+        """
         residue_index = pytraj_residue_number - 1
         if residue_index >= len(structure.residues): return None
         residue = structure.residues[residue_index]
@@ -281,9 +283,9 @@ def get_protein_multimerism_keywords(
         # Reference may also be a flag (e.g. no referable, not found) or None
         if type(reference) != dict: continue
         chain_uniprots[chain_data['name']] = reference['uniprot']
-    # Set a function to get a chain identity, which is used to compare chains
 
     def get_chain_identity(chain: 'Chain') -> str:
+        """Get a chain identity, which is used to compare chains."""
         uniprot = chain_uniprots.get(chain.name, None)
         if uniprot: return uniprot
         return chain.get_sequence()

@@ -56,10 +56,12 @@ def hydrogen_bonds(
     pytraj_topology = structure.get_pytraj_topology()
     pytraj_residues = list(pytraj_topology.residues)
 
-    # Transform a pytraj residue numeration (1-based) and an atom name to a 0-based atom index
-    # Double check the residue is the one we expect to find and, if not, use another strategy
-    # Remember that sometimes pytraj may parse residues differently for chaotic topologies
     def pytraj_residue_number_2_residue(pytraj_residue_index: int) -> 'Residue':
+        """Get the structure residue of a pytraj residue numeration (1-based).
+
+        Double check the residue is the one we expect to find and, if not, use another strategy
+        Remember that sometimes pytraj may parse residues differently for chaotic topologies
+        """
         residue_index = pytraj_residue_index - 1
         pytraj_residue = pytraj_residues[residue_index]
         expected_number = pytraj_residue.original_resid
@@ -144,8 +146,8 @@ def hydrogen_bonds(
         nsteps = ceil(snapshots / step)
         # In case we have populations
         if populations:
-            # Set a function to calculate the population-weighted value of a given frame
             def get_populated_value(hbond_value: float, frame: int) -> float:
+                """Calculate the population-weighted value of a given frame."""
                 population = populations[frame]
                 multiplier = population * snapshots
                 return hbond_value * multiplier

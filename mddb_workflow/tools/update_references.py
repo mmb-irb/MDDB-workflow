@@ -181,8 +181,8 @@ def update_references(
             warn(f'The {already_updated_references_count} references already updated in {output_references_filepath} '
                 'are not remade although the update is forced. Move this file elsewhere to remake them.')
 
-    # Set a function to upload the already updated references
     def load_batch():
+        """Upload the already updated references."""
         nonlocal updated_references
         print(f'Loading batch of {len(updated_references)} updated references')
         # Upload the already updated references

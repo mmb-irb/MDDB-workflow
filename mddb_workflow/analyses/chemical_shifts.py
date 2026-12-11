@@ -183,14 +183,17 @@ def chemical_shifts(
     nsteps = ceil(snapshots / step)
 
     # Parse chemical shifts and summarize them along all frames and along frames in every time split
-    # Note that LEGOLAS returns a single value instead of a list when there is only one frame
     def parse_values(text: str) -> list[float]:
+        """Parse a list of chemical shifts.
+
+        Note that LEGOLAS returns a single value instead of a list when there is only one frame
+        """
         values = json.loads(text)
         if type(values) != list: values = [values]
         return values
-    # Split values according to the original trajectory frame they belong to
 
     def split_values(values: list[float]) -> list[list[float]]:
+        """Split values according to the original trajectory frame they belong to."""
         splits = [[] for _ in range(nsteps)]
         for reduced_frame, value in enumerate(values):
             splits[reduced_frame * reduced_step // step].append(value)

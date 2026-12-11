@@ -272,12 +272,14 @@ def pockets(
     # Note that pocket edge points which were tagged but not expanded may still start a new pocket
     expanded_points = set()
 
-    # Given a point which belongs to a pocket, find all pocket points connected to it
-    # This connection must be wide enought for a water molecule to fit in
-    # Grid points are 1 Ångstrom wide and a water molecule has a diameter of 2.75 Ångstroms aprox
-    # So, pocket points must be connected by a net of points at least 3 points wide in all dimensions (x,y,z)
-    # Tag all points with the same pocket number
     def set_pocket(start_point: tuple, pocket_number: int):
+        """Find all pocket points connected to a point which belongs to a pocket.
+
+        This connection must be wide enough for a water molecule to fit in
+        Grid points are 1 Ångstrom wide and a water molecule has a diameter of 2.75 Ångstroms aprox
+        So, pocket points must be connected by a net of points at least 3 points wide in all dimensions (x,y,z)
+        Tag all points with the same pocket number
+        """
         # Tag the start point itself, since only colliding points are tagged below
         pocket_indices = {get_index(*start_point)}
         points = [start_point]
@@ -310,8 +312,8 @@ def pockets(
         pockets[pocket_number] = pocket_indices
         expanded_points.update(visited_points)
 
-    # Find out if a point is surrounded by all pocket points so it could be considered a pocket alone
     def is_pocket_base(start_point: tuple) -> bool:
+        """Find out if a point is surrounded by all pocket points so it could be considered a pocket alone."""
         # Get current point colliders
         colliding_points = get_colliding_points(start_point)
         # Points in the grid border have less colliding points and they can not be a pocket base
@@ -422,8 +424,8 @@ def pockets(
                         file.write(line)
                         count = 0
 
-            # Set a function to get the 'x, y, z' coordinates of a given grid point index
             def get_coordinates(index: int) -> tuple:
+                """Get the 'x, y, z' coordinates of a given grid point index."""
                 x, rem = divmod(index, yl*zl)
                 y, z = divmod(rem, zl)
                 return (x, y, z)

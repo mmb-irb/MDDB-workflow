@@ -368,8 +368,11 @@ def generate_md_metadata(
 
     # The project metadata has the box of the reference replica
     # If this replica has a different box then write it here to replace the project box
-    # Values read from the cache are lists while new values are tuples, so compare them as JSON
     def is_different(value, reference_value) -> bool:
+        """Check if two values are different.
+
+        Values read from the cache are lists while new values are tuples, so compare them as JSON
+        """
         return json.dumps(value) != json.dumps(reference_value)
     metadata = {}
     reference_box, reference_box_size, _, _, reference_box_shape = reference_simulation_box_data

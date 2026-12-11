@@ -720,8 +720,8 @@ def get_interface_atom_indices(
             print(error_logs)
             raise ToolError('Something went wrong with VMD while finding interface atom indices')
 
-    # Set a function to read the VMD output and parse the atom indices string to an array of integers
     def process_vmd_output(output_filename: str) -> list[int]:
+        """Read the VMD output and parse the atom indices string to an array of integers."""
         with open(output_filename, 'r') as file:
             raw_atom_indices = file.read()
         return [int(i) for i in raw_atom_indices.split()]

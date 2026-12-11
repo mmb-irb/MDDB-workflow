@@ -324,8 +324,11 @@ def structure_corrector(
     # Note that atom indices in warnings and VMD scripts would be wrong otherwise
     pending_reports = []
 
-    # If safe bonds do not match structure bonds then we have to fix it
     def check_stable_bonds():
+        """Check the structure bonds against the safe bonds.
+
+        If safe bonds do not match structure bonds then we have to fix it
+        """
         # Save the current structure bonds to further compare with the safe bonds
         current_bonds = structure.bonds
         # Now force safe bonds in the structure even if they "match" already
@@ -383,9 +386,9 @@ def structure_corrector(
             frame_filename = get_pdb_frame(output_structure_file.path, input_trajectory_file.path, failing_frame)
             frame_coords = np.array([atom.coords for atom in Structure.from_pdb_file(frame_filename).atoms])
             remove(frame_filename)
-            # Keep atoms instead of indices, since atoms may be sorted further
 
             def to_atom_bonds(bonds: list[tuple[int, int]]) -> list[tuple['Atom', 'Atom', float]]:
+                """Keep atoms instead of indices, since atoms may be sorted further."""
                 return [(structure.atoms[a], structure.atoms[b], float(np.linalg.norm(frame_coords[a] - frame_coords[b])))
                     for a, b in bonds]
             missing_atom_bonds = to_atom_bonds(missing_bonds)
@@ -406,9 +409,9 @@ def structure_corrector(
                     description += f'\n {header}'
                     for atom_a, atom_b, distance in bonds:
                         description += f'\n  {atom_a.label} — {atom_b.label} ({distance:.2f} Å)'
-                # Atom indices are read now, once atoms are sorted
 
                 def to_index_pairs(bonds: list[tuple['Atom', 'Atom', float]]) -> list[tuple[int, int]]:
+                    """Read the atom index pairs now, once atoms are sorted."""
                     return [tuple(sorted((atom_a.index, atom_b.index))) for atom_a, atom_b, _ in bonds]
                 missing_pairs, unexpected_pairs = to_index_pairs(missing_atom_bonds), to_index_pairs(unexpected_atom_bonds)
                 failing_atoms = Selection(sorted(atom.index for atom in clash_atoms))

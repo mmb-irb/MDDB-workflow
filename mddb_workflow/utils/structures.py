@@ -1684,10 +1684,12 @@ class Structure:
         """
         # Find the position of every atom field in the atom lines
         field_indices = get_mmcif_atom_field_indices(mmcif_content)
-        # Set the fields to be read, which depend on the notation
-        # If an author field is missing then the label field is used
 
         def get_field_index(label_field: str, author_field: str) -> int:
+            """Get the index of the field to be read, which depends on the notation.
+
+            If an author field is missing then the label field is used
+            """
             if author_notation and author_field in field_indices: return field_indices[author_field]
             return field_indices[label_field]
         element_index = field_indices['type_symbol']
@@ -2942,8 +2944,8 @@ class Structure:
 
     def sort_residues(self):
         """Coherently sort residues according to the indices of the atoms they hold."""
-        # Set a function to sort atoms and residues by index
         def by_first_atom_index(residue):
+            """Get the first atom index of a residue, to sort residues by index."""
             return min(residue.atom_indices)
         # Sort residues according to their first atom index
         sorted_residues = sorted(self.residues, key=by_first_atom_index)
@@ -3105,9 +3107,9 @@ class Structure:
             # Fix splitted residues
             if fix_residues:
                 print('        Splitted residues will be merged')
-                # Set a function to sort atoms and residues by index
 
                 def by_index(v):
+                    """Get the index to sort atoms and residues by."""
                     return v._index
                 # Merge splitted residues
                 # WARNING: Merging residues without sorting atoms is possible, but this would be lost after exporting to pdb
@@ -3134,14 +3136,17 @@ class Structure:
                     residue._atom_indices = [new_atom_indices.index(atom_index) for atom_index in residue._atom_indices]
                 # Bonds must be reset since atom indices have changes
                 del self.bonds
-                # Prepare the trajectory atom sorter which must be returned
-                # Include atom indices already so the user has to provide only the structure and trajectory filepaths
 
                 def trajectory_atom_sorter(
                     input_structure_file: 'File',
                     input_trajectory_file: 'File',
                     output_trajectory_file: 'File'
                 ):
+                    """Sort the atoms of a trajectory with the new atom indices.
+
+                    This sorter must be returned
+                    Include atom indices already so the user has to provide only the structure and trajectory filepaths
+                    """
                     sort_trajectory_atoms(
                         input_structure_file,
                         input_trajectory_file,
@@ -3786,17 +3791,17 @@ def filter_mmcif_model(mmcif_content: str, model: int, field_indices: dict[str, 
     field_count = len(field_indices)
     atom_number_index = field_indices['id']
     model_index = field_indices.get('pdbx_PDB_model_num', None)
-    # Check if a line has atom data
 
     def is_atom_line(values: list[str]) -> bool:
+        """Check if a line has atom data."""
         if len(values) != field_count or values[0] not in MMCIF_ATOM_HEADERS: return False
         # WARNING: The atom header is not safe enought
         # Some other header data are free texts which may include these words
         # To make it a bit safer we check that the atom number is present as well, although we don't need it
         return values[atom_number_index].isnumeric()
-    # Get the model number of an atom line
 
     def get_model_number(values: list[str]) -> int:
+        """Get the model number of an atom line."""
         if model_index is None: return 1
         # In a few rare cases the model may be '?' (e.g. 1DOW, 1DQJ)
         model_string = values[model_index]

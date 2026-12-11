@@ -427,8 +427,8 @@ class StatusLineStream:
         self.status = None
         self.status_shown = False
 
-    # Anything else (flush, fileno, encoding...) goes to the original stream
     def __getattr__(self, name: str):
+        """Send anything else (flush, fileno, encoding...) to the original stream."""
         return getattr(self.stream, name)
 
 

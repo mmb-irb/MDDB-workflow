@@ -167,12 +167,12 @@ def get_format_set_suitable_combination(
         # Get the required outputs
         required_outputs = request_format_set.get('outputs', None)
 
-        # For each function + format set possibility which is compatible with the required inputs, return the available outputs
         def get_combinations(
             current_functions: list[Callable],
             current_function_common_inputs: list[dict],
             available_inputs: dict,
         ):
+            """Return the available outputs for each function + format set possibility which is compatible with the required inputs."""
             # Search functions to match formats for every required argument
             for function in available_functions:
                 # Test every function format set independently
@@ -223,13 +223,13 @@ def get_format_set_suitable_combination(
         # Get every possible combination after combining the corresponding functions
         first_available_inputs = request_format_set.get('inputs', None)
         for functions, function_common_inputs, last_common_outputs in get_combinations([], [], first_available_inputs):
-            # Combine all functions into one single function
             def combined_function(
                 input_structure_filename: Optional[str] = None,
                 input_trajectory_filenames: Optional[list[str]] = None,
                 output_structure_filename: Optional[str] = None,
                 output_trajectory_filename: Optional[str] = None
             ):
+                """Combine all functions into one single function."""
                 auxiliar_filenames = []
                 available_structure_filenames = [input_structure_filename]
                 available_trajectory_filenames = [input_trajectory_filenames]  # This is a list of lists

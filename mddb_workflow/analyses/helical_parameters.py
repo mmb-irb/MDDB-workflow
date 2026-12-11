@@ -271,10 +271,10 @@ def hydrogen_bonds(
     if not os.path.exists(output_dat_file):
         raise ToolError(f"Error: {output_dat_file} was not created. Check the cpptraj command and input files.")
 
-    # Renumber the dat file because the first line is repeated
     # AGUS: con esto tuvimos muchos problemas en el proyecto de ABCix y al final optamos por eliminar la primera línea y renumerar todo
     # AGUS: además, también sirvió para comprimir el archivo y leerlo mejor
     def renumber_dat_file(file_path):
+        """Renumber the dat file because the first line is repeated."""
         with open(file_path, 'r') as file:
             lines = file.readlines()
 
@@ -298,8 +298,8 @@ def hydrogen_bonds(
     # Renumber the dat file
     renumber_dat_file(output_dat_file)
 
-    # Set the function to compress the dat file to .bin file
     def compress_dat_to_bin(output_dat_file):
+        """Compress the dat file to .bin file."""
         data = []
         with open(output_dat_file, 'r') as file:
             # Identify which columns we must mine using the headers

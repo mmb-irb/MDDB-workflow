@@ -237,8 +237,8 @@ def standard_topology_filter(
     residue_backmapping = {old_index: new_index for new_index, old_index in enumerate(residue_indices)}
     chain_backmapping = {old_index: new_index for new_index, old_index in enumerate(chain_indices)}
 
-    # Set a function to get substract specific values of a list given by its indices
     def filter_by_indices(values: list, indices: list[int]) -> list:
+        """Get specific values of a list given by its indices."""
         if values == None:
             return None
         return [values[i] for i in indices]

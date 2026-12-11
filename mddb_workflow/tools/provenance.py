@@ -311,9 +311,12 @@ def assign_other_steps(step_ids: list[str], steps: dict, md_step_ids: dict[str, 
             step = steps[step_id]
             for file_id in step['inputs'] + step['outputs']:
                 file_md_keys.setdefault(file_id, set()).add(md_key)
-    # Some of these steps may read the outputs of others, so wait for those to be assigned first
 
     def waits_for_others(step_id: str, pending: list[str]) -> bool:
+        """Check if a step reads the outputs of other pending steps.
+
+        Some of these steps may read the outputs of others, so wait for those to be assigned first
+        """
         inputs = steps[step_id]['inputs']
         return any(input_id in steps[other_id]['outputs']
             for other_id in pending if other_id != step_id for input_id in inputs)
