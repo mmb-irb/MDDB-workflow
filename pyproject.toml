@@ -57,7 +57,7 @@ addopts = "-rfsx -v --durations=10"
 # E,W: pycodestyle, F: pyflakes, D: pydocstyle
 select = ["D", "E", "F", "W"]
 ignore = [
-    "E226", "E501", "E701", "E702", "E711", "E721", "E722",
+    "E226", "E301", "E501", "E701", "E702", "E711", "E721", "E722",
     "F403", "F405",
     "D105", "D107", "D204", "D205", "D100"]
 fixable = [
