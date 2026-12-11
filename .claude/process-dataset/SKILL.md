@@ -45,13 +45,27 @@ dataset was processed with. Different machines (a laptop, the cluster) may have 
 
 ## The datasets tracker
 
-`.claude/datasets.md` (at the workflow repo root, git-ignored) lists every dataset in progress,
-grouped by the MDDB node it goes to, with a short state per dataset and pending cleanups. Read it at
-the start of any dataset work to see where that dataset stands. Update it, and its "Last updated"
-date, whenever a dataset changes state (downloaded, processing, uploading, uploaded, cleaned up) or
-a new one arrives. Keep it to one or a few lines per dataset: the details belong in that dataset's
-README (see "Keep a README booking file"). Remove a dataset once it is uploaded and cleaned up. If
-the file is missing, create it rather than skipping.
+`.claude/datasets.md` (at the workflow repo root, git-ignored) lists every dataset in progress. Read
+it at the start of any dataset work to see where that dataset stands. Update it, and its "Last
+updated" date, whenever a dataset changes stage or a new one arrives.
+
+It is one table, one row per dataset, sorted by stage (`cleanup` first, then `published`, `uploaded`,
+`uploading`, `running`, `downloading`, `blocked`, and `planned` last) and then by node, with these columns:
+
+| Column | Content |
+|---|---|
+| Node | The MDDB node the dataset goes to (CINECA, JSC, IRB, Oxford...) |
+| Dataset | Short name |
+| Stage | One of `planned`, `downloading`, `running`, `uploading`, `uploaded`, `published`, `cleanup`, `blocked`, plus at most a short note such as `(18/26)` |
+| Next | Only the steps still to do, as a list, one per item (`• step<br>• step`): copies and buckets still to delete, any scratch purge or refresh date. Drop a step once it is done; its record goes in the README |
+| Waiting on | Who acts next: user, session, submitter, a migration... |
+| README | Path to the dataset's README (`irb:` for the cluster) |
+
+Keep each cell to a phrase: accessions, job histories, fixes and decisions belong in that dataset's
+README (see "Keep a README booking file"). A published dataset moves to `cleanup` while copies or
+files are left to delete; remove the row once that is done. Datasets not started yet go under
+"Candidates" and cluster-wide notes under "Cluster", one line each. If the file is missing, create it
+rather than skipping.
 
 ## The end-to-end flow
 
