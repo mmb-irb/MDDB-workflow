@@ -45,6 +45,10 @@ Some datasets arrive as a bucket on an S3-compatible object store (e.g. the JSC 
 `rclone lsd minio_jsc:<bucket>/<path>`). `scripts/download_rclone.sh` is the download job. These are
 the lessons from the MDBind batch (2762 projects in the bucket, 979 GB needed out of ~1.7 TB):
 
+**The shared `minio_jsc` key can write and delete in every JSC delivery bucket** (checked with a test file).
+Never run `rclone purge`, `delete`, `sync` or `move` on that remote except on the one bucket the user named,
+and only once its data is archived and verified.
+
 **1. Inspect before downloading anything**
 - `rclone lsd` gives the project folders. Then `rclone ls <remote>/<one_id>` shows one project's
   layout, and `rclone size` its total.
@@ -138,6 +142,21 @@ mwf ds load mwf_ds.sql -o -i '*/mda.rmsf.json'                  # re-upload only
 - **It stops at the first failing project.** The option counters are updated once at the end (or
   after the failure), not after each project. Re-running the same command is safe: already-loaded
   data is conserved and the projects keep their database entry.
+
+### Publishing on the node
+
+Loaded projects are not public until published, which the user decides. The loader has
+`publish <accession>` and `publishall '<mongo query>'`. Run it where the loader's `.env` reaches the
+database:
+- **Select by the exact accession list** (from the upload records), never by collection or range:
+  `{"accession": {"$in": [...]}, "published": false}`. Accessions of one dataset are not contiguous
+  (another dataset's project sat inside MDBind's range), and a collection holds earlier batches too.
+- **Count first** (found, published) with a small Node script on the loader's `mongodb` driver and
+  `.env`, then publish one project and check it on `<node>/api/rest/v1/projects/<accession>`
+  (`published: true`), then `publishall` the rest.
+- **Recount the option counters afterwards.** `publish` only flips the flag; the client's filter counts
+  for published projects are rebuilt only by `database.updateOptionCounts()`, which runs at the end of
+  every load. Call it once in a small script (`getDatabase()` from `src/database/index`, ~1 min on CINECA).
 
 ### The upload record: `.loader_register.json`
 
@@ -294,12 +313,12 @@ copy deleted, in step 6.
    ```
    The zip must pass its test with no warnings, and the count must match the `protected` row of the
    class table. Then copy it to RES and check it as in "Archiving on RES" below (the README's rsync
-   command, MD5 on both sides), into the folder the archive's README gives for uploaded data, with a
-   short note next to it: what the zip holds, where the data itself is (DOI, node), its MD5. The
-   bookkeeping compresses well (IDRome: 1.5 GB of JSON in 366 MB), so the zip is usually under RES's
-   1 GB rule: ask the user whether to store it uncompressed (`zip -0`) instead. Delete the local zip
-   once the RES copy is checked. The README's cleanup entry is written after the backup, so the note
-   next to the zip is what explains it.
+   command, MD5 on both sides), into the folder the archive's README gives for uploaded data, and
+   describe it in the dataset's section of `bookkeeping_README.txt` there (see "One README for all
+   datasets" below). The bookkeeping compresses well (IDRome: 1.5 GB of JSON in 366 MB), so the zip
+   is usually under RES's 1 GB rule: ask the user whether to store it uncompressed (`zip -0`)
+   instead. Delete the local zip once the RES copy is checked. The README's cleanup entry is written after the backup, so the
+   dataset's section in `bookkeeping_README.txt` is what explains the zip.
 3. List the class and check what the script prints (on stderr) against the class table: path count,
    size, patterns that match nothing, and any broken-link warning. Look at a few paths.
    ```bash
@@ -350,6 +369,25 @@ rules below, which may have changed since they were copied here (2026-11):
   transfer node right after the copy, while the files are still on SSD).
 - **Record it** as the archive's README asks (which accessions each archive holds, with notes on the
   data), and the archive names and MD5 in the dataset's README.
+- **Zips only, no small files next to them.** The user wants nothing but the zips in a dataset's RES
+  folder (MDBind, 2026-12): no `README.txt`, MD5 list or accession `.tsv` beside them. Put such notes
+  inside the bookkeeping zip, and keep a copy in the IRB home (e.g. `~/mddb-upload-records/<node>-<date>/`).
+- **One README for all datasets:** `uploaded/others/bookkeeping_README.txt` (user, 2026-12-11; it
+  replaced the per-dataset `<dataset>_README.txt` files). One section per dataset, newest first,
+  covering all of that dataset's archives wherever they are (`raw/<dataset>/` too), never one note per
+  archive. Keep each section easy to read: the source (DOI or URL) and the node (accession range,
+  publish date); one line per archive (size, what it holds); how to restore or re-upload (restore the
+  upload records first); then the MD5s of a few archives in `md5sum` format, with paths relative to
+  `uploaded/others/` (`../../raw/<dataset>/<zip>` for raw zips), so `md5sum -c` checks them. A long
+  MD5 list (one line per replica or chunk) goes in the bookkeeping zip (e.g.
+  `utils/res_archive/<dataset>_raw_zips.md5`), not the README (user, 2026-12-11). The bookkeeping zip
+  goes in `uploaded/others/` too, even when the raw zips are in `raw/<dataset>/` (Heidelberg). Leave
+  out check details and old local paths. To add a dataset, add its section on top and replace the
+  file as in the next point (never rsync `--append` onto it).
+- **Replacing a zip or README already on RES** (e.g. the bookkeeping zip, rebuilt so it holds the final README):
+  never rsync `--append` onto the old file. Copy it as `<name>.zip.new` with the README's rsync, check
+  its MD5 on the transfer node, then `mv -f <name>.zip.new <name>.zip`. The old zip stays until the
+  new one is verified.
 
 ### Making the zips with `zip_projects.py`
 
