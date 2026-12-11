@@ -1260,7 +1260,7 @@ class Chain:
         """Check if any chain atom has missing bonds."""
         return any(atom.bonds == MISSING_BONDS for atom in self.atoms)
 
-    def find_residue(self, number: int, icode: str = '', name: str = None) -> Optional['Residue']:
+    def find_residue(self, number: int, icode: str = '', name: Optional[str] = None) -> Optional['Residue']:
         """Find a residue by its number and insertion code. Name is optional."""
         # Iterate chain residues
         for residue in self.residues:

@@ -9,7 +9,7 @@ import uuid as uuid_module
 class Cache:
     """The cache is used to store data to be reused between different runs."""
 
-    def __init__(self, cache_file: 'File', project_uuid: str = None, uuid: str = None):
+    def __init__(self, cache_file: 'File', project_uuid: Optional[str] = None, uuid: Optional[str] = None):
         """Initialize the cache.
 
         Args:

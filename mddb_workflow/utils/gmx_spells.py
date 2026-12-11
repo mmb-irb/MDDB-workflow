@@ -277,7 +277,7 @@ def get_trajectory_subset(
     input_trajectory_filename: str,
     output_trajectory_filename: str,
     start: int = 0,
-    end: int = None,
+    end: Optional[int] = None,
     step: int = 1,
     frames: list[int] = [],
     skip: list[int] = []

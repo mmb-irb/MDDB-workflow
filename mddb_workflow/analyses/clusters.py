@@ -32,12 +32,12 @@ def clusters_analysis(
     pca_variance_threshold: float = 0.95,
     # Minimum frames a conformational state must occupy to be considered a real cluster.
     # None = 1% of sampled frames (max(3, n_frames // 100)).
-    min_cluster_size: int = None,
+    min_cluster_size: Optional[int] = None,
     # How many close neighbors a frame needs to count as "core" density, rather than a thin bridge.
     # Low values (e.g. 1) make HDBSCAN prone to chaining: elongated clusters linked by a path of
     # nearby frames even when their extremes are structurally very different.
     # None = half of min_cluster_size (at least 3).
-    min_samples: int = None,
+    min_samples: Optional[int] = None,
     # TICA lag time, in ns: the minimum time something must last to count as a conformational state.
     # It is converted to frames with the framestep, and it is never shorter than one frame.
     tica_lag_time: float = 1,

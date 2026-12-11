@@ -130,7 +130,7 @@ class Remote:
         return self._project_data['metadata']['mdFrames']
     snapshots = property(get_snaphsots, None, None, "Number of snapshots in the remote trajectory (read only)")
 
-    def _get_file(self, request_url: str, description: str, output_file: 'File' = None):
+    def _get_file(self, request_url: str, description: str, output_file: Optional['File'] = None):
         """Get the content of a request and optionally save it to a file."""
         file_str = '' if output_file is None else f' ({output_file.path})'
         print(f'Downloading {description}{file_str}\n')

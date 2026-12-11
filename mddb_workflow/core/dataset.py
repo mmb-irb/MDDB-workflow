@@ -490,7 +490,7 @@ class Dataset:
             row = cur.fetchone()
             return (row[0], None) if row else None
 
-    def _read_uuid_from_cache(self, directory: str, make_uuid: bool = False, project_uuid: str = None) -> tuple[str, str | None]:
+    def _read_uuid_from_cache(self, directory: str, make_uuid: bool = False, project_uuid: Optional[str] = None) -> tuple[str, str | None]:
         """Read UUID and project_uuid from cache file in the given directory."""
         directory = Path(directory).resolve()
         if not directory.exists():
@@ -584,7 +584,7 @@ class Dataset:
             for md_dir_path in project_md_dirs:
                 self.add_md(md_dir_path, make_uuid=True, verbose=verbose)
 
-    def get_uuid_status(self, uuid: str, project_uuid: str = None):
+    def get_uuid_status(self, uuid: str, project_uuid: Optional[str] = None):
         """Retrieve a project or MD's status from the database by UUID."""
         status = None
         with self.locked_storage_file:
@@ -634,9 +634,9 @@ class Dataset:
         uuid: str,
         state: State | str,
         message: str,
-        project_uuid: str = None,
-        rel_path: str = None,
-        slurm_job_id: str = None,
+        project_uuid: Optional[str] = None,
+        rel_path: Optional[str] = None,
+        slurm_job_id: Optional[str] = None,
     ):
         """Update or insert (upsert) a project or MD's status in the database.
 
@@ -742,7 +742,7 @@ class Dataset:
             project_uuid = entry[1] if query_scope == 'mds' else None  # project_uuid is the second column in mds
             self.remove_entry_by_uuid(uuid, project_uuid=project_uuid, verbose=verbose)
 
-    def remove_entry_by_uuid(self, uuid: str, project_uuid: str = None, verbose: bool = False):
+    def remove_entry_by_uuid(self, uuid: str, project_uuid: Optional[str] = None, verbose: bool = False):
         """Remove a single project or MD entry from the database by UUID."""
         with self.locked_storage_file:
             cur = self.conn.cursor()
@@ -767,7 +767,7 @@ class Dataset:
             query_path: list[str] = ['*'],
             query_state: list[str] = [],
             query_message: list[str] = [],
-            query_inputs: list[tuple[str, str]] = None,
+            query_inputs: Optional[list[tuple[str, str]]] = None,
             query_name: list[str] = [],
             query_warnings: list[str] = [],
         ):
@@ -873,7 +873,7 @@ class Dataset:
             query_path: list[str] = ['*'],
             query_state: list[str] = [],
             query_message: list[str] = [],
-            query_inputs: list[tuple[str, str]] = None,
+            query_inputs: Optional[list[tuple[str, str]]] = None,
             query_name: list[str] = [],
             query_warnings: list[str] = [],
         ):
@@ -923,7 +923,7 @@ class Dataset:
             query_path: list[str] = ['*'],
             query_state: list[str] = [],
             query_message: list[str] = [],
-            query_inputs: list[tuple[str, str]] = None,
+            query_inputs: Optional[list[tuple[str, str]]] = None,
             query_name: list[str] = [],
             query_warnings: list[str] = [],
         ):
@@ -973,7 +973,7 @@ class Dataset:
             query_path: list[str] = ['*'],
             query_state: list[str] = [],
             query_message: list[str] = [],
-            query_inputs: list[tuple[str, str]] = None,
+            query_inputs: Optional[list[tuple[str, str]]] = None,
             query_name: list[str] = [],
             query_warnings: list[str] = [],
         ):
@@ -1037,7 +1037,7 @@ class Dataset:
             query_path: list[str] = ['*'],
             query_state: list[str] = [],
             query_message: list[str] = [],
-            query_inputs: list[tuple[str, str]] = None,
+            query_inputs: Optional[list[tuple[str, str]]] = None,
             query_name: list[str] = [],
             query_warnings: list[str] = [],
         ):
@@ -1120,19 +1120,19 @@ class Dataset:
                 save_yaml(inputs, inputs_filepath)
 
     def load(self,
-            loader_path: str = None,
-            node: str = None,
+            loader_path: Optional[str] = None,
+            node: Optional[str] = None,
             overwrite: bool = False,
-            include: list[str] = None,
-            exclude: list[str] = None,
+            include: Optional[list[str]] = None,
+            exclude: Optional[list[str]] = None,
             skip_trajectories: bool = False,
             skip_files: bool = False,
             skip_analyses: bool = False,
-            md_directories: list[str] = None,
+            md_directories: Optional[list[str]] = None,
             query_path: list[str] = ['*'],
             query_state: list[str] = [State.DONE.value],
             query_message: list[str] = [],
-            query_inputs: list[tuple[str, str]] = None,
+            query_inputs: Optional[list[tuple[str, str]]] = None,
             query_name: list[str] = [],
             query_warnings: list[str] = [],
         ):
@@ -1224,7 +1224,7 @@ class Dataset:
         loader.close_ssh_connection()
 
     def scan(self,
-        root_dir: str = None,
+        root_dir: Optional[str] = None,
         ignore_dirs: list[str] = [],
         verbose: bool = False,
     ):
@@ -1294,7 +1294,7 @@ class Dataset:
             elif verbose:
                 print(f"  MD already exists: {rel_path} (UUID: {uuid})")
 
-    def _build_where_clause(self, query_path: list[str] = None, query_state: list[str] = None, query_message: list[str] = None) -> tuple[str, list]:
+    def _build_where_clause(self, query_path: Optional[list[str]] = None, query_state: Optional[list[str]] = None, query_message: Optional[list[str]] = None) -> tuple[str, list]:
         """Build a SQL WHERE clause from query parameters.
 
         Args:
@@ -1342,8 +1342,8 @@ class Dataset:
         where_clause = " AND ".join(conditions) if conditions else ""
         return where_clause, params
 
-    def query_table(self, table: str, query_path: list[str] = None, query_state: list[str] = None, query_message: list[str] = None,
-            query_inputs: list[tuple[str, str]] = None, query_name: list[str] = None, query_warnings: list[str] = None) -> list[tuple]:
+    def query_table(self, table: str, query_path: Optional[list[str]] = None, query_state: Optional[list[str]] = None, query_message: Optional[list[str]] = None,
+            query_inputs: Optional[list[tuple[str, str]]] = None, query_name: Optional[list[str]] = None, query_warnings: Optional[list[str]] = None) -> list[tuple]:
         """Query an available table with optional filters.
 
         Args:
@@ -1367,7 +1367,8 @@ class Dataset:
             rows = self._filter_by_warnings(table, rows, query_warnings)
         return rows
 
-    def _filter_by_inputs(self, table: str, rows: list[tuple], query_inputs: list[tuple[str, str]], query_name: list[str]) -> list[tuple]:
+    def _filter_by_inputs(self, table: str, rows: list[tuple], query_inputs: Optional[list[tuple[str, str]]],
+            query_name: Optional[list[str]]) -> list[tuple]:
         """Keep the rows whose project inputs file matches the inputs and name filters."""
         # MDs are filtered by the inputs file of their project
         if table == 'mds':
@@ -1414,7 +1415,7 @@ class Dataset:
         tags = [warning['tag'] for warning in entries[-1]['warnings'] if warning.get('tag')]
         return any(fnmatch.fnmatchcase(tag, pattern) for tag in tags for pattern in patterns)
 
-    def _query_table_sql(self, table: str, query_path: list[str] = None, query_state: list[str] = None, query_message: list[str] = None) -> list[tuple]:
+    def _query_table_sql(self, table: str, query_path: Optional[list[str]] = None, query_state: Optional[list[str]] = None, query_message: Optional[list[str]] = None) -> list[tuple]:
         """Query an available table with the filters which are stored in the database."""
         if table not in ['projects', 'mds']:
             raise ValueError("Table must be either 'projects' or 'mds'")
@@ -1447,7 +1448,7 @@ class Dataset:
             query_path: list[str] = ['*'],
             query_state: list[str] = [],
             query_message: list[str] = [],
-            query_inputs: list[tuple[str, str]] = None,
+            query_inputs: Optional[list[tuple[str, str]]] = None,
             query_name: list[str] = [],
             query_warnings: list[str] = [],
         ):
@@ -1532,10 +1533,10 @@ class Dataset:
             query_path: list[str] | str = [],
             query_state: list[str] | str = [],
             query_message: list[str] | str = [],
-            query_inputs: list[tuple[str, str]] = None,
+            query_inputs: Optional[list[tuple[str, str]]] = None,
             query_name: list[str] = [],
             query_warnings: list[str] = [],
-            query_scope: str = None,
+            query_scope: Optional[str] = None,
     ) -> 'pd.DataFrame':
         """Retrieve a joined view of projects and MDs as a single DataFrame
         with empty values for the not matching columns.
@@ -1712,15 +1713,15 @@ class Dataset:
         return self.dataframe.to_html(escape=False)
 
     def launch(self,
-        cmd: str = None,
+        cmd: Optional[str] = None,
         n_jobs: int = 0,
         pool_size: int = 1,
         slurm: bool = False,
-        job_template: str = None,
+        job_template: Optional[str] = None,
         query_path: list[str] | str = [],
         query_state: list[str] | str = [],
         query_message: list[str] | str = [],
-        query_inputs: list[tuple[str, str]] = None,
+        query_inputs: Optional[list[tuple[str, str]]] = None,
         query_name: list[str] = [],
         query_warnings: list[str] = [],
         debug: bool = False,
@@ -1995,7 +1996,7 @@ def _resolve_directory_patterns(dir_patterns: list[str], root_path: Path = Path(
     return directories
 
 
-def _no_projects_message(query_path: list[str], query_state: list[str], query_message: list[str], query_inputs: list[tuple[str, str]],
+def _no_projects_message(query_path: list[str], query_state: list[str], query_message: list[str], query_inputs: Optional[list[tuple[str, str]]],
         query_name: list[str], query_warnings: list[str]) -> str:
     """Build the message for a query with no matching projects, mentioning only the filters in use."""
     filters = []

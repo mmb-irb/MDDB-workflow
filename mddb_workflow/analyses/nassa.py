@@ -1018,7 +1018,7 @@ def workflow_nassa(
     all: bool = False,
     unit_len: int = 6,
     n_sequences: Optional[int] = '*',
-    seq_path: str = None,
+    seq_path: Optional[str] = None,
     input_md_directories: Optional[list[str]] = None,
     trust: bool = False,
     mercy: bool = False,
