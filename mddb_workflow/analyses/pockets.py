@@ -28,6 +28,7 @@ from os import remove, chdir, getcwd
 import re
 from glob import glob
 from concurrent.futures import ThreadPoolExecutor
+from itertools import product
 
 from subprocess import run, PIPE
 
@@ -47,10 +48,8 @@ from mddb_workflow.utils.type_hints import *
 # Note that pocket atoms are read by their number so chains do not matter
 MDPOCKET_STRUCTURE_FILENAME = '.mdpocket_structure.pdb'
 
-# Set some known error logs to check if we are having them
-KNOWN_MDPOCKET_ERRORS = set([
-    'Error in creating clustering tree, return NULL pointer...breaking up'
-])
+# Known mdpocket error log which makes us stop the pockets search
+MDPOCKET_CLUSTERING_ERROR = 'Error in creating clustering tree, return NULL pointer...breaking up'
 
 # Pdb file with the grid points of all selected pockets together, followed by mdpocket in a single run
 # Mdpocket outputs of this run start with the same prefix
@@ -62,6 +61,9 @@ UNION_POCKET_FILENAME = f'{UNION_POCKET_PREFIX}_pocket.pdb'
 # A 20% margin is added
 MDPOCKET_MEMORY_BASE = 230 * 1024 ** 2
 MDPOCKET_MEMORY_PER_ATOM = 6 * 1024
+
+# Offsets to the 26 grid points touching a grid point by a face, an edge or a corner
+NEIGHBOUR_OFFSETS = [offset for offset in product((-1, 0, 1), repeat=3) if offset != (0, 0, 0)]
 
 # Maximum number of values in the arrays used to calculate pocket volumes (8 bytes each)
 VOLUME_BATCH_VALUES = 2_000_000
@@ -162,22 +164,7 @@ def analyze_pockets_from_md_directory(
 
         print('Searching new pockets')
         print(GREY_HEADER)
-        process = run([
-            "mdpocket",
-            "--trajectory_file",
-            # WARNING: There is a silent sharp limit of characters here
-            # To avoid the problem we must use the relative path instead of the absolute path
-            auxiliar_trajectory_filepath,
-            "--trajectory_format",
-            "xtc",
-            "-f",
-            # WARNING: There is a silent sharp limit of characters here
-            # To avoid the problem we must use the relative path instead of the absolute path
-            auxiliar_structure_filepath,
-            "-o",
-            mdpocket_output,
-        ], stderr=PIPE)
-        error_logs = process.stderr.decode()
+        error_logs = run_mdpocket(auxiliar_trajectory_filepath, auxiliar_structure_filepath, mdpocket_output)
         print(COLOR_END)
 
         # If file does not exist or is still empty at this point then somethin went wrong
@@ -185,73 +172,34 @@ def analyze_pockets_from_md_directory(
             print(error_logs)
             raise ToolError('Something went wrong with mdpocket while searching pockets')
 
-        # Check if we are having concerning error logs
-        errored = False
-        for error in KNOWN_MDPOCKET_ERRORS:
-            matches = re.findall(error, error_logs)
-            count = len(matches)
-            if count > 0:
-                warn(f'We are having "{error}" ({count})')
-                errored = True
-
+        # Check if we are having this concerning error log
         # If so we can stop here since we will not be able to mine the grid filename
-        if errored:
-            if exists(grid_filename):
-                remove(grid_filename)
+        error_count = error_logs.count(MDPOCKET_CLUSTERING_ERROR)
+        if error_count > 0:
+            warn(f'We are having "{MDPOCKET_CLUSTERING_ERROR}" ({error_count})')
+            remove(grid_filename)
             raise ToolError('We had errors with mdpocket while searching pockets')
 
-    # Read and harvest the gird file
+    # Read the grid file: a header with the grid dimensions and origin, then the grid values after 'data follows'
     with open(grid_filename, 'r') as file:
-
-        # First, mine the grid dimensions and origin
-        dimensions = None
-        dimensions_pattern = "counts ([0-9]+) ([0-9]+) ([0-9]+)"
-        origin = None
-        origin_pattern = "origin ([.0-9-]+) ([.0-9-]+) ([.0-9-]+)"
-        for line in file:
-            search = re.search(dimensions_pattern, line)
-            if search != None:
-                dimensions = (int(search.group(1)), int(search.group(2)), int(search.group(3)))
-            search = re.search(origin_pattern, line)
-            if search != None:
-                origin = (float(search.group(1)), float(search.group(2)), float(search.group(3)))
-            if origin and dimensions:
-                break
-        if not dimensions:
-            # This may happend when one of the dimensions is negative, which an mdpocket error
-            # DANI: El origen de esto no está claro pero cuando me pasó vino acompañado de muchos errores:
-            # DANI: '! No Pockets Found while refining' y '! No pocket to reindex.'
-            # DANI: Además de algún 'Error in creating clustering tree, return NULL pointer...breaking up!'
-            raise Exception('Failed to mine dimensions')
-        if not origin:
-            raise Exception('Failed to mine origin')
-
-        # Next, mine the grid values
-        grid_values = []
-        grid_values_pattern = "^([.0-9]+) ([.0-9]+) ([.0-9]+) $"
-        # The last line of the grid may have less than 3 values
-        last_line_grid_values_pattern_1 = "^([.0-9]+) ([.0-9]+) $"
-        last_line_grid_values_pattern_2 = "^([.0-9]+) $"
-        for line in file:
-            search = re.search(grid_values_pattern, line)
-            if (search != None):
-                grid_values.append(float(search.group(1)))
-                grid_values.append(float(search.group(2)))
-                grid_values.append(float(search.group(3)))
-                continue
-            # This should only happend at the end
-            search = re.search(last_line_grid_values_pattern_1, line)
-            if (search != None):
-                grid_values.append(float(search.group(1)))
-                grid_values.append(float(search.group(2)))
-                continue
-            search = re.search(last_line_grid_values_pattern_2, line)
-            if (search != None):
-                grid_values.append(float(search.group(1)))
-                continue
+        header, _, data = file.read().partition('data follows')
+    dimensions_match = re.search(r'counts (\d+) (\d+) (\d+)', header)
+    if not dimensions_match:
+        # This may happend when one of the dimensions is negative, which an mdpocket error
+        # DANI: El origen de esto no está claro pero cuando me pasó vino acompañado de muchos errores:
+        # DANI: '! No Pockets Found while refining' y '! No pocket to reindex.'
+        # DANI: Además de algún 'Error in creating clustering tree, return NULL pointer...breaking up!'
+        raise Exception('Failed to mine dimensions')
+    origin_match = re.search(r'origin ([-.0-9]+) ([-.0-9]+) ([-.0-9]+)', header)
+    if not origin_match:
+        raise Exception('Failed to mine origin')
+    dimensions = tuple(map(int, dimensions_match.groups()))
+    origin = tuple(map(float, origin_match.groups()))
+    # Note that values are kept in a list since single values are read in python loops below, faster than in numpy
+    grid_values = [float(value) for value in data.split()]
 
     # Make sure we mined as many grid values as expected
-    # Otherwise some line was not recognized and the grid indices would be shifted
+    # Otherwise the file is incomplete and the grid indices would be shifted
     expected_values = dimensions[0] * dimensions[1] * dimensions[2]
     if len(grid_values) != expected_values:
         raise Exception(f'Failed to mine grid values: expected {expected_values} but found {len(grid_values)}')
@@ -264,73 +212,30 @@ def analyze_pockets_from_md_directory(
         index = x*yl*zl + y*zl + z
         return index
 
-    # Get the coordinates of the colliding points
-    # Set the x, y and z index limit (i.e. the limit - 1)
-    xil, yil, zil = (xl-1, yl-1, zl-1)
-
     def get_colliding_points(point: tuple) -> list:
-        x, y, z = point[0], point[1], point[2]
-        colliding_points = [
-            (x-1, y-1, z-1),
-            (x-1, y-1, z),
-            (x-1, y-1, z+1),
-            (x-1, y, z-1),
-            (x-1, y, z),
-            (x-1, y, z+1),
-            (x-1, y+1, z-1),
-            (x-1, y+1, z),
-            (x-1, y+1, z+1),
-            (x, y-1, z-1),
-            (x, y-1, z),
-            (x, y-1, z+1),
-            (x, y, z-1),
-            (x, y, z+1),
-            (x, y+1, z-1),
-            (x, y+1, z),
-            (x, y+1, z+1),
-            (x+1, y-1, z-1),
-            (x+1, y-1, z),
-            (x+1, y-1, z+1),
-            (x+1, y, z-1),
-            (x+1, y, z),
-            (x+1, y, z+1),
-            (x+1, y+1, z-1),
-            (x+1, y+1, z),
-            (x+1, y+1, z+1),
-        ]
-        if x <= 0:
-            colliding_points = [point for point in colliding_points if point[0] != x-1]
-        if x >= xil:
-            colliding_points = [point for point in colliding_points if point[0] != x+1]
-        if y <= 0:
-            colliding_points = [point for point in colliding_points if point[1] != y-1]
-        if y >= yil:
-            colliding_points = [point for point in colliding_points if point[1] != y+1]
-        if z <= 0:
-            colliding_points = [point for point in colliding_points if point[2] != z-1]
-        if z >= zil:
-            colliding_points = [point for point in colliding_points if point[2] != z+1]
-        return colliding_points
+        """Get the grid points touching a point, leaving out those beyond the grid border."""
+        x, y, z = point
+        return [(x + dx, y + dy, z + dz) for dx, dy, dz in NEIGHBOUR_OFFSETS
+                if 0 <= x + dx < xl and 0 <= y + dy < yl and 0 <= z + dz < zl]
 
     # Set a cuttoff value to consider a point valid
     cuttoff = 0.5
 
     # Classify all non-zero values by 'pocket' groups according to if they are connected
-    # Store the grid point indices of each pocket by its pocket number
+    # Store the grid point indices of each pocket, in the order pockets are found
     # Note that a grid point may belong to several pockets
-    pockets = {}
-    pockets_count = 0
+    pockets = []
     # Keep track of the points already used to expand any pocket so they do not start a new pocket
     # Note that pocket edge points which were tagged but not expanded may still start a new pocket
     expanded_points = set()
 
-    def set_pocket(start_point: tuple, pocket_number: int):
+    def get_pocket(start_point: tuple) -> set:
         """Find all pocket points connected to a point which belongs to a pocket.
 
         This connection must be wide enough for a water molecule to fit in
         Grid points are 1 Ångstrom wide and a water molecule has a diameter of 2.75 Ångstroms aprox
         So, pocket points must be connected by a net of points at least 3 points wide in all dimensions (x,y,z)
-        Tag all points with the same pocket number
+        Return the grid indices of all these points
         """
         # Tag the start point itself, since only colliding points are tagged below
         pocket_indices = {get_index(*start_point)}
@@ -361,8 +266,8 @@ def analyze_pockets_from_md_directory(
             # Update the points list
             points += new_points
             visited_points.update(new_points)
-        pockets[pocket_number] = pocket_indices
         expanded_points.update(visited_points)
+        return pocket_indices
 
     def is_pocket_base(start_point: tuple) -> bool:
         """Find out if a point is surrounded by all pocket points so it could be considered a pocket alone."""
@@ -397,20 +302,15 @@ def analyze_pockets_from_md_directory(
                 # If it is not wide enought to start a pocket then pass
                 if not is_pocket_base(point):
                     continue
-                # If none of the previous values was marked as a pocket then we set a new pocket number
-                pockets_count += 1
-                set_pocket(start_point=point, pocket_number=pockets_count)
+                # If none of the previous values was marked as a pocket then this is a new pocket
+                pockets.append(get_pocket(point))
 
     if len(pockets) == 0:
         print(' No pockets were found')
         return
-    # Sort pockets by their number of points, biggest first
-    biggest_pockets = sorted(pockets.values(), key=len, reverse=True)
+    # Sort pockets by their number of points, biggest first, and keep only the biggest ones
+    biggest_pockets = sorted(pockets, key=len, reverse=True)[:maximum_pockets_number]
     pockets_number = len(biggest_pockets)
-    # If we have more than the maximum number of pockets then get the first pockets and discard the rest
-    if pockets_number > maximum_pockets_number:
-        biggest_pockets = biggest_pockets[0:maximum_pockets_number]
-        pockets_number = maximum_pockets_number
 
     # Set the dict where all output data will be stored
     output_analysis = []
@@ -469,25 +369,11 @@ def analyze_pockets_from_md_directory(
             chunk_trajectory_filepath = f'{chunk_output}.xtc'
             copy_xtc_frames(auxiliar_trajectory_filepath, chunk_trajectory_filepath, list(range(start, end)),
                 allow_incomplete_last_frame=True)
-        error_logs = run([
-            "mdpocket",
-            "--trajectory_file",
-            # WARNING: There is a silent sharp limit of characters here
-            # To avoid the problem we must use the relative path instead of the absolute path
-            chunk_trajectory_filepath,
-            "--trajectory_format",
-            "xtc",
-            "-f",
-            auxiliar_structure_filepath,
-            "-o",
-            chunk_output,
-            "--selected_pocket",
-            union_pocket_filename,
-            # Mdpocket calculates the volume of every pocket in every frame with a Monte Carlo of 300 x 100 points
-            # These volumes are not used (see below) so do a single iteration to save time
-            # Note that it does not change the alpha spheres mdpocket finds
-            "-v", "1",
-        ], stdout=PIPE, stderr=PIPE).stderr.decode()
+        # Mdpocket calculates the volume of every pocket in every frame with a Monte Carlo of 300 x 100 points
+        # These volumes are not used (see below) so do a single iteration to save time
+        # Note that it does not change the alpha spheres mdpocket finds
+        error_logs = run_mdpocket(chunk_trajectory_filepath, auxiliar_structure_filepath, chunk_output,
+            '--selected_pocket', union_pocket_filename, '-v', '1', quiet=True)
         if not use_trajectory_as_is: remove(chunk_trajectory_filepath)
         # If outputs are not complete at this point then something went wrong
         alpha_spheres = read_finished_mdpocket_run(chunk_output, end - start)
@@ -510,29 +396,38 @@ def analyze_pockets_from_md_directory(
         atoms, volumes = split_union_pocket(pocket_coordinates[p-1], atom_numbers, atom_coordinates,
             frame_alpha_spheres, np.random.default_rng(p))
 
-        # Format the mined data and append it to the output data
         # NEVER FORGET: Mdpocket descriptors of the union pocket are not those of each pocket
         # If other pocket descriptors are ever needed (e.g. drugability score) they must be calculated here
-        output = {
-            'name': pocket_name,
-            'volumes': volumes,
-            'atoms': atoms,
-        }
+        output_analysis.append({'name': pocket_name, 'volumes': volumes, 'atoms': atoms})
 
-        output_analysis.append(output)
-
-    # By default, the starting frame is always 0
-    start = 0
-
-    # Export the analysis in json format
+    # Export the analysis in json format, where the starting frame is always 0
     # Note that we are in the MD directory
-    save_json({'data': output_analysis, 'start': start, 'step': step, 'version': POCKETS_ANALYSIS_VERSION},
+    save_json({'data': output_analysis, 'start': 0, 'step': step, 'version': POCKETS_ANALYSIS_VERSION},
         f'{output_directory_name}/{OUTPUT_POCKETS_FILENAME}')
 
     # Remove the union pocket files, which are not needed anymore
     # Note that this includes outputs of interrupted runs with a different number of chunks
     for union_filepath in glob(f'{output_directory_name}/{UNION_POCKET_PREFIX}_*'):
         remove(union_filepath)
+
+
+def run_mdpocket(
+    trajectory_filepath: str,
+    structure_filepath: str,
+    output_prefix: str,
+    *options: str,
+    quiet: bool = False,
+) -> str:
+    """Run mdpocket along a xtc trajectory and return its error logs.
+
+    Its standard output is shown unless quiet is set (e.g. for runs in parallel).
+    WARNING: There is a silent sharp limit of characters in the paths mdpocket is given
+    https://github.com/Discngine/fpocket/issues/130
+    To avoid the problem paths must be relative to a close directory, so they are as short as possible.
+    """
+    process = run(['mdpocket', '--trajectory_file', trajectory_filepath, '--trajectory_format', 'xtc',
+        '-f', structure_filepath, '-o', output_prefix, *options], stdout=PIPE if quiet else None, stderr=PIPE)
+    return process.stderr.decode()
 
 
 def get_mdpocket_processes(atoms: int, frames: int) -> int:
@@ -568,11 +463,10 @@ def write_pocket_pdb(filepath: str, grid_indices: set, origin: tuple, dimensions
         x, remainder = divmod(index, yl*zl)
         y, z = divmod(remainder, zl)
         atom_number = str(count).rjust(6, ' ')
-        x_coordinate = str(round((origin[0] + x) * 1000) / 1000).rjust(8, ' ')
-        y_coordinate = str(round((origin[1] + y) * 1000) / 1000).rjust(8, ' ')
-        z_coordinate = str(round((origin[2] + z) * 1000) / 1000).rjust(8, ' ')
-        lines.append("ATOM "+ atom_number +"  C   PTH     1    "+ x_coordinate + y_coordinate + z_coordinate +"  0.00  0.00\n")
-        coordinates.append((float(x_coordinate), float(y_coordinate), float(z_coordinate)))
+        point_coordinates = [str(round((start + offset) * 1000) / 1000).rjust(8, ' ')
+            for start, offset in zip(origin, (x, y, z))]
+        lines.append("ATOM "+ atom_number +"  C   PTH     1    "+ ''.join(point_coordinates) +"  0.00  0.00\n")
+        coordinates.append(tuple(map(float, point_coordinates)))
     with open(filepath, 'w') as file:
         file.writelines(lines)
     return np.array(coordinates, dtype=float).reshape(-1, 3)
