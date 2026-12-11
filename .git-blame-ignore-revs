@@ -1,0 +1,40 @@
+# Commits that only change formatting, skipped by git blame.
+# GitHub reads this file by itself; locally run once:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Apply the safe ruff autofixes with the existing lint config
+19115a3aaf32219e4a11052c5fedee4b979726c2
+# Make D300 fixable and apply its ruff fixes
+f77c5d403d1176aa4069555f090dd6ecacfe7697
+# Make E204 fixable and apply its ruff fixes
+60b801ee472f5dd4b33d03628a167d96fff89ce7
+# Make E221 fixable and apply its ruff fixes
+7244f1670faea4bf74040531ac484ae98035dd4a
+# Make E222 fixable and apply its ruff fixes
+0b11b6b46f94b776116dc036d3c871afd1d5bf57
+# Make E227 fixable and apply its ruff fixes
+998f689fb977504e40d0cc5ac7b04297cc2ad3b0
+# Make E228 fixable and apply its ruff fixes
+4528571256bc428c209491449344e5eaf30fed98
+# Make E262 fixable and apply its ruff fixes
+f54291ab853cd42df59f75bcf9d9a55d66397ed7
+# Make E265 fixable and apply its ruff fixes
+6f871398ddb40819722e86fed3b55700627fb267
+# Make E266 fixable and apply its ruff fixes
+e079989ca9abe49be9f466eb14e39fc06df631d2
+# Make E272 fixable and apply its ruff fixes
+38905aee3dacee1a5843a335bcbe013cb1228d05
+# Make E303 fixable and apply its ruff fixes
+487e5c015636ee9d8acace82d6e7f62ac74c5876
+# Make E306 fixable and apply its ruff fixes
+e2bc809f2f47510d9f166dda9a79cf312e0388b4
+# Make E502 fixable and apply its ruff fixes
+5ac57284e20acc4d89a984630f8354bbc6532006
+# Indent a comment like the code around it (E116)
+6d79fa26ea6929e8c5d2900ef21caffefa8c6f6c
+# Re-indent over-indented code (E117)
+876de439b7bcf314912461fe58caf51e96ebbb29
+# Remove trailing whitespace inside docstrings (W291)
+172b10036c4ab866eda83923be4689126caef27f
+# Remove the whitespace of a blank docstring line (W293)
+605565bb81714e057ce82ceada19a3b3d8e2733d
