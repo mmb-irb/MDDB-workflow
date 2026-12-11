@@ -258,6 +258,10 @@ class Dataset:
 
     def _ensure_tables(self):
         """Create tables if they do not exist."""
+        # A read-only dataset (e.g. a coworker's) cannot be migrated, and newer SQLite versions
+        # refuse even the no-op 'CREATE ... IF NOT EXISTS' statements on it
+        if not os.access(self.dataset_path, os.W_OK):
+            return
         with self.locked_storage_file:
             cur = self.conn.cursor()
             # Create projects table
