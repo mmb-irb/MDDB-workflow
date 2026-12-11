@@ -1,4 +1,4 @@
-# Commits that only change formatting, skipped by git blame.
+# Commits that only reformat or mechanically rewrite existing lines, skipped by git blame.
 # GitHub reads this file by itself; locally run once:
 #   git config blame.ignoreRevsFile .git-blame-ignore-revs
 
@@ -38,3 +38,39 @@ e2bc809f2f47510d9f166dda9a79cf312e0388b4
 172b10036c4ab866eda83923be4689126caef27f
 # Remove the whitespace of a blank docstring line (W293)
 605565bb81714e057ce82ceada19a3b3d8e2733d
+# Remove unused imports (F401)
+b5157dbfa0d8bb64ccbc097e52212d4dd7c856f3
+# Remove the f prefix of strings without placeholders (F541)
+cb1c3de72a348ceeab8316bdb41c062b869476c9
+# Drop the helical parameter names the function replaced (F811)
+8f627cf69c70a1b0e38179a793336cfcc4fa417e
+# Mark the subpackages in mddb_workflow.__all__ (F822)
+5c8c3cd193d00982bbe650da12aecfe9fa35967b
+# Remove unused local variables (F841)
+0e158de237a7a13a3560cdbe5d6c36f97aea6829
+# Move module imports to the top (E402)
+d8c1567c4fc254e3a5cd0268049cb2d7d57d3fe1
+# Turn lambda assignments into nested functions (E731)
+416371edfddeaa7e135c648a7fc1d4f5a7e930bc
+# Rename the variables called l (E741)
+208f27e27df8840190506d472295fbcacafde62d
+# Put a one-line docstring on one line (D200)
+f9ab1e2ea75bf5a7dfd2cd5137042d18f65a7245
+# Capitalize the first word of docstrings (D403)
+1428c2b1d8b1b4de3a24be0fdc17305b841b22b5
+# End docstring summaries with a period (D400, D415)
+b540b1fd42809b5ebe4af95e38cff0307add37c8
+# Do not start a docstring with "This" (D404)
+a4d4ec75f2de9546a2a78e5c5e83409521aca5bd
+# Write docstring summaries in imperative mood (D401)
+06912a5083628d513bb2232e4db12ab7a991855d
+# Put the Returns section before Raises (D420)
+edafde16fc7cc040fb72cc08bc7e836930f6d44f
+# Describe the value in property docstrings (D421)
+8d1d9e4a78863c252f87152f5624da61bcd0f911
+# Move the comments describing functions into their docstrings (D103)
+f486bbd33d9aec82d865e885e3426ab153586920
+# Move the comments describing methods into their docstrings (D102)
+244eb6c43ed6c3413aa024993a6c766901a2a5a8
+# Move the comments describing nested functions and private methods into their docstrings
+45d08d8b25547a4cd91d6f5b5169e0a05eb54b00
