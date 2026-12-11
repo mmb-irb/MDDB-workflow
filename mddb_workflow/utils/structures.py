@@ -46,6 +46,9 @@ def get_auxiliar_vmd_filepath(vmd_format: str) -> str:
 # Set some specific constants
 ATOMS_PER_AMINOACID_LIMIT = 30
 
+# Residue names of C-terminal amide caps: N-methyl amide (NME) and plain amide (NH2 in the PDB, NHE in Amber)
+AMIDE_CAP_RESIDUE_NAMES = {'NME', 'NH2', 'NHE'}
+
 # Set the limits to warn about chains which are probably wrongly assigned
 # Number of chains made of a single residue with the same residue name
 SUSPICIOUS_SINGLE_RESIDUE_CHAINS = 10
@@ -825,8 +828,8 @@ class Residue:
             self._classification = 'acetyl'
             return self._classification
         # -------------------------------------------------------------------------------------------------------
-        # Check if it is an N-methyl amide capping terminal
-        if self.name == 'NME':
+        # Check if it is an amide capping terminal
+        if self.name in AMIDE_CAP_RESIDUE_NAMES:
             self._classification = 'amide'
             return self._classification
         # -------------------------------------------------------------------------------------------------------
