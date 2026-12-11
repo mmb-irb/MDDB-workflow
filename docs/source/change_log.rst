@@ -53,7 +53,8 @@ Changed
   and atoms are those of the previous analysis and volumes differ within mdpocket's own noise (about 2% per frame),
   while the analysis is about 15 times faster on 16 CPUs. Per-pocket ``.dx`` grids are no longer written: mdpocket
   does not read them and the loader does not upload them, and they were most of the output disk. fpocket is pinned to
-  version 4 in the environment, since the analysis copies its rules and volume method
+  version 4 in the environment, since the analysis copies its rules and volume method.
+  New ``pockets`` analyses have version 0.0.2, so older ones, whose volumes may be shifted (see Fixed), are outdated
 
 Removed
 -------
