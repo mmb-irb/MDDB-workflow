@@ -47,6 +47,10 @@ def check_temperature_range(temp, mintemp, maxtemp):
             'If the temperature is constant then use "temp" instead.')
 
 
+# A topology file path, or "no" to run without a topology, which YAML reads as false
+TopologyFilepath = Optional[Union[Literal[False], str]]
+
+
 class InputsBaseModel(BaseModel):
     """Base model tolerating (and preserving) unknown fields."""
 
@@ -149,7 +153,7 @@ class MDConfig(InputsBaseModel):
     name: Optional[str] = None
     mdir: Optional[str] = None
     removed: Optional[bool] = None
-    input_topology_filepath: Optional[str] = None
+    input_topology_filepath: TopologyFilepath = None
     input_structure_filepath: Optional[str] = None
     input_trajectory_filepaths: Optional[Union[str, list[str]]] = None
     # Processing parameters which may be different for each MD
@@ -241,7 +245,7 @@ class WorkflowInputs(InputsBaseModel):
     cv19_nanobs: Optional[bool] = None
 
     # Input files
-    input_topology_filepath: Optional[str] = None
+    input_topology_filepath: TopologyFilepath = None
     input_structure_filepath: Optional[str] = None
     input_trajectory_filepaths: Optional[Union[str, list[str]]] = None
     mds: Optional[list[MDConfig]] = None

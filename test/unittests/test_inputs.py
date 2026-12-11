@@ -178,6 +178,19 @@ def test_bad_framestep_is_rejected():
 
 
 @pytest.mark.unit_int
+def test_topology_set_to_no_is_valid():
+    """The template's 'input_topology_filepath: no', which YAML reads as false, is valid in the project and the MDs."""
+    import yaml
+
+    data = yaml.safe_load('input_topology_filepath: no\nmds:\n  - name: replica 1\n    input_topology_filepath: no\n')
+    assert data['input_topology_filepath'] is False
+    assert validate_inputs(data) is data
+    assert validate_inputs({'input_topology_filepath': 'topology.prmtop'})
+    with pytest.raises(InputError):
+        validate_inputs({'input_topology_filepath': True})
+
+
+@pytest.mark.unit_int
 def test_orientation_must_have_16_numbers():
     """The viewer orientation must be a list of exactly 16 numbers."""
     assert validate_inputs({'orientation': list(range(16))})
