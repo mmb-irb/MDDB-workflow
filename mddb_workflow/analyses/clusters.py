@@ -27,11 +27,8 @@ def clusters_analysis(
     is_time_dependent: bool,
     # Time between frames in ns; without it frames are not known to be evenly spaced in time
     input_framestep: Optional[float],
-    # Maximum number of frames to cluster. Longer trajectories are read every few frames, evenly in time,
-    # with the same step as other analyses with a frames limit. HDBSCAN memory and time grow with the
-    # square of the frames: ~1.6 GB and 95 s at 100,000 frames, ~160 GB and hours at 1,000,000.
-    # Clustering fewer frames finds the same states (measured from 20,000 to 200,000 frames).
-    # Frame numbers in the output stay frames of the whole trajectory.
+    # Maximum number of frames to cluster, since HDBSCAN memory and time grow with the square of the frames.
+    # Longer trajectories are clustered every few frames; output frame numbers stay those of the whole trajectory.
     frames_limit: int = 100_000,
     # Atom selection for the overall clustering
     overall_selection: str = "name CA or name C5'",
