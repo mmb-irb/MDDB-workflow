@@ -62,10 +62,10 @@ It is one table, one row per dataset, sorted by stage (`cleanup` first, then `pu
 | README | Path to the dataset's README (`irb:` for the cluster) |
 
 Keep each cell to a phrase: accessions, job histories, fixes and decisions belong in that dataset's
-README (see "Keep a README booking file"). A published dataset moves to `cleanup` while copies or
-files are left to delete; remove the row once that is done. Datasets not started yet go under
-"Candidates" and cluster-wide notes under "Cluster", one line each. If the file is missing, create it
-rather than skipping.
+README (see "Keep a README booking file"). An uploaded dataset, published or not, moves to
+`cleanup` while copies or files are left to delete; remove the row once that is done. Datasets not
+started yet go under "Candidates" and cluster-wide notes under "Cluster", one line each. If the file
+is missing, create it rather than skipping.
 
 ## The end-to-end flow
 
@@ -294,8 +294,8 @@ this order with `scripts/dataset_inventory.py`. Read "Clean up after the upload"
 `references/data-lifecycle.md` (class table, commands, checks) before deleting anything.
 
 1. **Check first:** `--uploads` finds no project without an upload record, no shared accession and
-   no record with only partial loads; the records are on the main copy; the projects are published,
-   if that was the plan; and you know where the data came from.
+   no record with only partial loads; the records are on the main copy; and you know where the data
+   came from. Publishing is not a condition: don't ask about it, the user brings it up.
 2. **Measure every copy** (each host, scratch, backups): size per file name.
 3. **Sort the files into classes** in `utils/cleanup_classes.yaml` until nothing large is
    unclassified. The script never lists the bookkeeping files.

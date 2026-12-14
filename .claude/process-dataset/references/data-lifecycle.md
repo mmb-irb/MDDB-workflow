@@ -145,7 +145,10 @@ mwf ds load mwf_ds.sql -o -i '*/mda.rmsf.json'                  # re-upload only
 
 ### Publishing on the node
 
-Loaded projects are not public until published, which the user decides. The loader has
+Loaded projects are not public until published, which the user decides. **Don't ask about
+publishing**: not as a plan step, an end-of-turn question or a condition of the cleanup. The user
+brings it up; until then record the dataset as uploaded, not published, and go on with the rest
+(publishing needs only the node, so nothing waits for it). When asked, the loader has
 `publish <accession>` and `publishall '<mongo query>'`. Run it where the loader's `.env` reaches the
 database:
 - **Select by the exact accession list** (from the upload records), never by collection or range:
@@ -233,7 +236,8 @@ never read.
   project count (`<node>/api/rest/v1/projects?limit=1`, field `filteredCount`) is only a rough check:
   it may count only published projects, and other uploads change it.
 - The upload records are on the copy future loads will run from (see "The upload record" above).
-- The projects are published, if that was the plan, and the data owners have no corrections pending.
+- The data owners have no corrections pending. Publishing is not a condition, nor a question to ask:
+  the node can publish the projects later without these files (see "Publishing on the node").
 - The user has said which hosts hold copies, which one is the main copy (the one future loads run
   from), and where the data came from (see "Public or shared source" below).
 
