@@ -75,7 +75,7 @@ INPUT_FILE_ARGUMENTS = {
     'input_topology_file',
     'input_trajectory_files',
     'populations',
-    'provenance_crate_files',
+    'provenance_files',
     'provenance_md_files',
     'resorted_bonds_file',
     'resorted_charges_file',

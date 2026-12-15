@@ -1,6 +1,7 @@
-"""Read the provenance of the simulations from the RO-Crates written by the BioBB.
+"""Read the provenance of the simulations from the RO-Crates written by the BioBB and from AiiDA archives.
 
-The provenance may come in several pieces: one crate per workflow and one crate per step.
+The provenance may come in several pieces: one crate per workflow, one crate per step and AiiDA archives.
+AiiDA archives are converted to the same steps and files we read from the crates.
 Pieces are joined through the files: a file written by a step and read by another step has the same cksum.
 Then we walk back from the files of every MD to the steps which produced them.
 Steps needed by all MDs go to the project metadata and the rest go to the metadata of each MD.
@@ -9,20 +10,27 @@ import getpass
 import json
 import os
 import platform
+import re
 import socket
+import sqlite3
+import tempfile
 import uuid
-from datetime import datetime
+import zipfile
+from datetime import datetime, timezone
 from glob import glob
 from os.path import exists, getsize
 
 from mddb_workflow import __version__
 from mddb_workflow.utils.auxiliar import InputError, MISSING_TOPOLOGY, load_json, save_json
 from mddb_workflow.utils.file import File
-from mddb_workflow.utils.quickhash import QUICKHASH_ALGO, QUICKHASH_VERSION, QUICKHASH_SAMPLE_SIZE, quickhash
+from mddb_workflow.utils.quickhash import QUICKHASH_ALGO, QUICKHASH_VERSION, QUICKHASH_SAMPLE_SIZE, quickhash, quickhash_stream
 from mddb_workflow.utils.type_hints import *
 
 # Name of every RO-Crate file
 CRATE_FILENAME = 'ro-crate-metadata.json'
+
+# Extension of the AiiDA archives
+AIIDA_EXTENSION = '.aiida'
 
 # Step parameters about the machine where the step was run, which tell nothing about the simulation
 EXECUTION_PARAMETERS = {
@@ -40,29 +48,34 @@ RECORDED_STEP_DESCRIPTION = 'Skipped by the restart property'
 IGNORED_ENVIRONMENT_FIELDS = {'slurm_job_id'}
 
 
-def find_crate_files(provenance_directory: str) -> list[File]:
-    """Find all RO-Crate files in the provenance directory."""
+def find_provenance_files(provenance_directory: str) -> list[File]:
+    """Find all RO-Crate files and AiiDA archives in the provenance directory."""
     if not exists(provenance_directory): return []
     filepaths = glob(f'{provenance_directory}/**/{CRATE_FILENAME}', recursive=True)
+    filepaths += glob(f'{provenance_directory}/**/*{AIIDA_EXTENSION}', recursive=True)
     return [File(filepath) for filepath in sorted(filepaths)]
 
 
 def get_provenance(
-    provenance_crate_files: list['File'],
+    provenance_files: list['File'],
     provenance_md_files: dict[str, dict],
     processing_crate_files: list['File'],
 ) -> Optional[dict]:
-    """Read the provenance RO-Crates and split the steps into the common ones and the ones of every MD.
-    The input crates go up to the input files and our processing crates go on up to the output files.
+    """Read the provenance RO-Crates and AiiDA archives and split the steps into the common ones and the ones of every MD.
+    The input provenance goes up to the input files and our processing crates go on up to the output files.
     """
-    if len(provenance_crate_files) == 0:
+    if len(provenance_files) == 0:
         print(' There is no provenance')
         return None
     for crate_file in processing_crate_files:
         if crate_file.exists: continue
         raise InputError(f'Missing provenance of the input files processing: {crate_file.path}\n'
             ' The input files were processed by an older version of the workflow. Please process them again with "-ow inpro".')
-    steps, files = read_crates(provenance_crate_files + processing_crate_files)
+    crate_files = [file for file in provenance_files if file.filename == CRATE_FILENAME]
+    aiida_files = [file for file in provenance_files if file.filename.endswith(AIIDA_EXTENSION)]
+    steps, files = read_crates(crate_files + processing_crate_files)
+    for aiida_file in aiida_files:
+        read_aiida_archive(aiida_file, steps, files)
     md_step_ids = find_md_steps(steps, provenance_md_files)
     # Write the steps of every part along with the files they use
     # Files of the common steps are written only in the project part
@@ -218,18 +231,22 @@ def read_file(entity: dict, graph: dict, files: dict, crate_file: 'File') -> str
     quickhash = graph[quickhash_reference['@id']]
     if quickhash['algo'] != 'xxh64-sample' or quickhash['version'] != 1 or quickhash['sample_size'] != QUICKHASH_SAMPLE_SIZE:
         raise InputError(f'Not supported quickhash of file "{entity["name"]}" in {crate_file.path}: {quickhash}')
-    # Build the same cksum we get with File.get_cksum(unsafe=True)
-    size = int(entity['contentSize'])
+    file_format = entity.get('encodingFormat', None)
+    if type(file_format) == dict: file_format = file_format['@id']
+    return add_file(files, entity['name'], int(entity['contentSize']), quickhash['value'], file_format)
+
+
+def add_file(files: dict, name: str, size: int, quickhash_value: str, file_format: Optional[str]) -> str:
+    """Add a file to the files dict and return its id: the same cksum we get with File.get_cksum(unsafe=True)."""
     is_unsafe = size >= 3 * QUICKHASH_SAMPLE_SIZE
-    cksum = f'{size}-{"(UNSAFE)" if is_unsafe else ""}{quickhash["value"]}'
+    cksum = f'{size}-{"(UNSAFE)" if is_unsafe else ""}{quickhash_value}'
     # The same content may have several names (e.g. a renamed file)
     file = files.get(cksum, None)
     if file is None:
         file = {'id': cksum, 'names': [], 'size': size}
-        file_format = entity.get('encodingFormat', None)
-        if file_format: file['format'] = file_format['@id'] if type(file_format) == dict else file_format
+        if file_format: file['format'] = file_format
         files[cksum] = file
-    if entity['name'] not in file['names']: file['names'].append(entity['name'])
+    if name not in file['names']: file['names'].append(name)
     return cksum
 
 
@@ -343,6 +360,171 @@ def as_list(value) -> list:
     if value is None: return []
     if type(value) == list: return value
     return [value]
+
+
+# --- AiiDA archives ---------------------------------------------------------------------------
+
+# Node types in the AiiDA database
+AIIDA_FILE_TYPE = 'data.core.singlefile.'
+AIIDA_CODE_TYPE = 'data.core.code.'
+AIIDA_CALCULATION_TYPE = 'process.calculation.'
+AIIDA_VALUE_TYPES = {'data.core.str.Str.', 'data.core.int.Int.', 'data.core.float.Float.', 'data.core.bool.Bool.'}
+# Data passed to a step which is not a file nor a parameter: folders in the machine where the step ran
+AIIDA_FOLDER_TYPES = {'data.core.remote.RemoteData.', 'data.core.folder.FolderData.'}
+
+# Single numbers in mdp files
+INTEGER_PATTERN = re.compile(r'[+-]?\d+')
+FLOAT_PATTERN = re.compile(r'[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?')
+
+
+def read_aiida_archive(archive_file: 'File', steps: dict, files: dict):
+    """Read the calculations of an AiiDA archive as steps and add them and their files to the steps and files dicts.
+    The archive is a zip with the AiiDA database (sqlite) and the content of the files (repo/<sha256>).
+    Files get the same cksum as in the RO-Crates, so steps from AiiDA and from the crates are linked.
+    """
+    with zipfile.ZipFile(archive_file.path) as archive, tempfile.TemporaryDirectory() as temporary_directory:
+        database_path = archive.extract('db.sqlite3', temporary_directory)
+        connection = sqlite3.connect(database_path)
+        connection.row_factory = sqlite3.Row
+        nodes = {row['id']: dict(row) for row in connection.execute(
+            'select id, uuid, node_type, process_type, label, ctime, mtime, attributes, repository_metadata, user_id, dbcomputer_id from db_dbnode')}
+        links = [dict(row) for row in connection.execute('select input_id, output_id, label, type from db_dblink')]
+        users = {row['id']: dict(row) for row in connection.execute('select id, first_name, last_name from db_dbuser')}
+        computers = {row['id']: dict(row) for row in connection.execute('select id, hostname from db_dbcomputer')}
+        connection.close()
+        for node in nodes.values():
+            node['attributes'] = json.loads(node['attributes'])
+            node['repository_metadata'] = json.loads(node['repository_metadata'])
+        for node in nodes.values():
+            if not node['node_type'].startswith(AIIDA_CALCULATION_TYPE): continue
+            if node['uuid'] in steps: continue
+            steps[node['uuid']] = read_aiida_step(node, nodes, links, users, computers, archive, archive_file, files)
+
+
+def read_aiida_step(
+    node: dict, nodes: dict, links: list[dict], users: dict, computers: dict,
+    archive: zipfile.ZipFile, archive_file: 'File', files: dict,
+) -> dict:
+    """Read an AiiDA calculation as a step and add its files to the files dict."""
+    attributes = node['attributes']
+    # Read the inputs: files and parameters
+    inputs = []
+    parameters = {}
+    for link in links:
+        if link['output_id'] != node['id'] or link['type'] != 'input_calc': continue
+        input_node = nodes[link['input_id']]
+        node_type = input_node['node_type']
+        if node_type.startswith(AIIDA_FILE_TYPE):
+            inputs.append(read_aiida_file(input_node, archive, archive_file, files))
+            # Parse the mdp files, as the BioBB do
+            if input_node['attributes']['filename'].endswith('.mdp'):
+                parameters['grompp.mdp'] = parse_mdp(read_aiida_file_content(input_node, archive, archive_file))
+        # The code is the path to the executable in the machine where the step ran, which tells nothing
+        elif node_type.startswith(AIIDA_CODE_TYPE): continue
+        elif node_type in AIIDA_VALUE_TYPES: parameters[link['label']] = input_node['attributes']['value']
+        elif node_type in AIIDA_FOLDER_TYPES:
+            raise ValueError(f'Unexpected input type "{node_type}" in step {node["uuid"]} from {archive_file.path}')
+        # Parameters of the plugins (e.g. Pdb2gmxParameters) are written as the parameters of the step, like in the BioBB
+        elif link['label'] == 'parameters': parameters.update(input_node['attributes'])
+        else: parameters[link['label']] = input_node['attributes']
+    # Read the output files
+    # Other outputs are the folders where the step ran and the data parsed from its files, which we do not keep
+    outputs = []
+    for link in links:
+        if link['input_id'] != node['id'] or link['type'] != 'create': continue
+        output_node = nodes[link['output_id']]
+        if not output_node['node_type'].startswith(AIIDA_FILE_TYPE): continue
+        outputs.append(read_aiida_file(output_node, archive, archive_file, files))
+    # Name the tool as in the BioBB: package and step
+    # e.g. process type 'aiida.calculations:gromacs.pdb2gmx' and label 'Pdb2gmxCalculation' -> 'aiida_gromacs Pdb2gmx'
+    process_label = attributes['process_label'].removesuffix('Calculation')
+    plugin = node['process_type'].split(':')[-1].split('.')[0] if node['process_type'] else None
+    step = {
+        'id': node['uuid'],
+        'tool': f'aiida_{plugin} {process_label}' if plugin else process_label,
+        'status': get_aiida_status(attributes),
+        'inputs': inputs,
+        'outputs': outputs,
+        'parameters': parameters,
+    }
+    # Add the optional fields only when we have them
+    workflow = next((nodes[link['input_id']]['attributes']['process_label'] for link in links
+        if link['output_id'] == node['id'] and link['type'] == 'call_calc'), None)
+    if workflow: step['workflow'] = workflow
+    version = attributes.get('version', {})
+    version = version.get('plugin', version.get('core', None))
+    if version: step['version'] = version
+    # Times of the AiiDA nodes are in UTC
+    step['start'] = get_aiida_time(node['ctime'])
+    step['end'] = get_aiida_time(node['mtime'])
+    user = users.get(node['user_id'], None)
+    user_name = f'{user["first_name"]} {user["last_name"]}'.strip() if user else None
+    if user_name: step['user'] = user_name
+    computer = computers.get(node['dbcomputer_id'], None)
+    if computer: step['environment'] = {'hostname': computer['hostname']}
+    return step
+
+
+def get_aiida_status(attributes: dict) -> str:
+    """Get the same status we get from the RO-Crates from the state of an AiiDA process.
+    Finished processes are completed only if they ended with no error.
+    """
+    state = attributes['process_state']
+    if state != 'finished': return state
+    return 'completed' if attributes.get('exit_status', 0) == 0 else 'failed'
+
+
+def get_aiida_time(time: str) -> str:
+    """Get a time from the AiiDA database, which is in UTC, written with the time zone as in the RO-Crates."""
+    return datetime.fromisoformat(time).replace(tzinfo=timezone.utc).isoformat()
+
+
+def get_aiida_file_member(node: dict) -> str:
+    """Get the path inside the archive of the content of an AiiDA file node."""
+    filename = node['attributes']['filename']
+    key = node['repository_metadata']['o'][filename]['k']
+    return f'repo/{key}'
+
+
+def read_aiida_file(node: dict, archive: zipfile.ZipFile, archive_file: 'File', files: dict) -> str:
+    """Read an AiiDA file node, add it to the files dict and return its id: our cksum."""
+    filename = node['attributes']['filename']
+    member = get_aiida_file_member(node)
+    if member not in archive.namelist():
+        raise InputError(f'Missing content of file "{filename}" in {archive_file.path}\n'
+            ' The AiiDA archive must include the content of the files, so we can tell which files are the same.')
+    size = archive.getinfo(member).file_size
+    with archive.open(member) as content:
+        quickhash_value = quickhash_stream(content, size)
+    extension = filename.split('.')[-1] if '.' in filename else None
+    file_format = EDAM_FORMATS.get(extension, None)
+    return add_file(files, filename, size, quickhash_value, EDAM_URL + file_format if file_format else None)
+
+
+def read_aiida_file_content(node: dict, archive: zipfile.ZipFile, archive_file: 'File') -> str:
+    """Read the text of an AiiDA file node."""
+    return archive.read(get_aiida_file_member(node)).decode()
+
+
+def parse_mdp(text: str) -> dict:
+    """Parse a Gromacs mdp file as the BioBB write it in the RO-Crates.
+    Keys are written with dashes, since Gromacs reads dashes and underscores the same.
+    Single numbers are written as numbers and the rest as text.
+    """
+    mdp = {}
+    for line in text.splitlines():
+        line = line.split(';')[0].strip()
+        if not line: continue
+        key, value = line.split('=', 1)
+        mdp[key.strip().replace('_', '-')] = parse_mdp_value(value.strip())
+    return mdp
+
+
+def parse_mdp_value(value: str):
+    """Get a number from a mdp value, if it is a single number."""
+    if INTEGER_PATTERN.fullmatch(value): return int(value)
+    if FLOAT_PATTERN.fullmatch(value): return float(value)
+    return value
 
 
 # --- Provenance of our own processing ----------------------------------------------------------

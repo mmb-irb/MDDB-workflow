@@ -30,18 +30,22 @@ def quickhash(path: str, sample_size: int = QUICKHASH_SAMPLE_SIZE) -> str:
     Files smaller than 3 samples are hashed whole, without the size prefix: the plain XXH64 of the file.
     Raise an OSError if the file is shorter than its size when it is read (e.g. truncated during the read).
     """
-    if sample_size < 1: raise ValueError(f'The sample size must be positive: {sample_size}')
-    size = getsize(path)
-    hasher = xxhash.xxh64()
     with open(path, 'rb') as file:
-        if size < 3 * sample_size:
-            _update(hasher, file, size)
-        else:
-            # The size prefix tells apart files of different sizes with the same samples
-            hasher.update(size.to_bytes(8, 'big'))
-            for offset in (0, (size - sample_size) // 2, size - sample_size):
-                file.seek(offset)
-                _update(hasher, file, sample_size)
+        return quickhash_stream(file, getsize(path), sample_size)
+
+
+def quickhash_stream(file, size: int, sample_size: int = QUICKHASH_SAMPLE_SIZE) -> str:
+    """Get the quickhash of an open binary file of the given size, e.g. a file inside a zip archive."""
+    if sample_size < 1: raise ValueError(f'The sample size must be positive: {sample_size}')
+    hasher = xxhash.xxh64()
+    if size < 3 * sample_size:
+        _update(hasher, file, size)
+    else:
+        # The size prefix tells apart files of different sizes with the same samples
+        hasher.update(size.to_bytes(8, 'big'))
+        for offset in (0, (size - sample_size) // 2, size - sample_size):
+            file.seek(offset)
+            _update(hasher, file, sample_size)
     return hasher.hexdigest()
 
 

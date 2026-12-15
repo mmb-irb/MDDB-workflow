@@ -19,6 +19,10 @@ Added
   ``MDDB_workflow ImageAndFit``), their parameters (e.g. the translation actually used in the imaging), times and
   execution environment, so the provenance reaches the output structure, trajectory and topology. Projects processed
   before with input provenance must be processed again (``-ow inpro``)
+- AiiDA archives (``.aiida``) are read again as provenance, from the same provenance directory (``-prov``) as the
+  RO-Crates. Their calculations become steps with the same format (tool, status, parameters, parsed mdp, times, user
+  and machine) and their files get the same cksums from the file contents in the archive, so AiiDA and BioBB steps
+  are joined in the same graph
 
 Changed
 -------

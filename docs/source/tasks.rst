@@ -37,7 +37,7 @@ These tasks are executed once per project:
 
 * ``protmap`` `[source] <https://github.com/mmb-irb/MDDB-workflow/blob/master/mddb_workflow/tools/generate_map.py#L78>`__: map the structure aminoacids sequences against the Uniprot reference sequences.
 
-* ``provenance`` `[source] <https://github.com/mmb-irb/MDDB-workflow/blob/master/mddb_workflow/tools/provenance.py#L39>`__: read the provenance RO-Crates and split the steps into the common ones and the ones of every MD.
+* ``provenance`` `[source] <https://github.com/mmb-irb/MDDB-workflow/blob/master/mddb_workflow/tools/provenance.py#L59>`__: read the provenance RO-Crates and AiiDA archives and split the steps into the common ones and the ones of every MD.
 
 * ``refbonds`` `[source] <https://github.com/mmb-irb/MDDB-workflow/blob/master/mddb_workflow/tools/get_bonds.py#L261>`__: find reference safe bonds in the system. First try to mine bonds from a topology files. If the mining fails then search for the most stable bonds. If we trust in stable bonds then simply return the structure bonds.
 
