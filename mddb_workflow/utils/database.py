@@ -23,6 +23,9 @@ NO_SSL_CONTEXT.verify_mode = ssl.CERT_NONE
 WORKFLOW_REQUEST_SOURCE_HEADER = 'x-mddb-request-source'
 WORKFLOW_REQUEST_SOURCE_VALUE = 'workflow'
 
+# Seconds a liveness check waits for the database, instead of the system's connection timeout (~2 minutes)
+LIVENESS_TIMEOUT = 10
+
 # Set the URL of the global server, including the available nodes
 GLOBAL_SERVER_ALIAS = 'global'
 GLOBAL_SERVER_NAME = 'MDposit'
@@ -40,11 +43,17 @@ def workflow_urlopen(url, *args, **kwargs):
     return urllib.request.urlopen(req, *args, **kwargs)
 
 
-def read_url(request_url: str, output_file: Optional['File'] = None, show_progress: bool = False) -> Optional[bytes]:
+def read_url(
+    request_url: str,
+    output_file: Optional['File'] = None,
+    show_progress: bool = False,
+    timeout: Optional[float] = None,
+) -> Optional[bytes]:
     """Get the content of a request, or write it in a file by chunks if a file is passed.
     The whole request is in here so it is fully repeated when retried, even if it failed in the middle of a download.
+    A timeout, in seconds, applies to the connection and to every read; without it they wait as long as the system does.
     """
-    response = workflow_urlopen(request_url)
+    response = workflow_urlopen(request_url) if timeout is None else workflow_urlopen(request_url, timeout=timeout)
     if output_file is None: return response.read()
     pbar = tqdm(unit='B', unit_scale=True, unit_divisor=1024, miniters=1, desc=' Progress', leave=False) if show_progress else None
     with open(output_file.path, 'wb') as file:
@@ -256,6 +265,8 @@ class Database:
         """
         self.url = None
         self.alias = None
+        # Set once the database fails to answer, so it is not asked again during this run
+        self.unavailable = False
         # Set the database API URL
         if '://' in url_or_alias:
             self.url = url_or_alias
@@ -289,12 +300,23 @@ class Database:
 
     def is_alive(self) -> bool:
         """Check if the database is alive.
+        Once it fails to answer, the database is taken as unavailable for the rest of the run and it is not asked again.
 
         WARNING: Note that this function requires internet connection.
         WARNING: Do not run in by default.
         """
+        if self.unavailable: return False
+        alive = self._check_alive()
+        if not alive:
+            self.unavailable = True
+            warn(f'MDDB database {self.url} is not available. It will not be asked again during this run, '
+                'so references are built from their sources.')
+        return alive
+
+    def _check_alive(self) -> bool:
+        """Request the database root, giving up after LIVENESS_TIMEOUT seconds per attempt."""
         try:
-            read_url_retried(self.url)
+            read_url_retried(self.url, timeout=LIVENESS_TIMEOUT)
             return True
         except urllib.error.HTTPError as error:
             # Server error
@@ -312,7 +334,7 @@ class Database:
             # The error variable as is do not work properly
             # Its 'errno' value is None (at least for tiemout errors)
             actual_error = error.args[0]
-            if actual_error.errno == 110:
+            if getattr(actual_error, 'errno', None) == 110:
                 warn('Timeout error when requesting MDposit. Is the node fallen?')
                 return False
             # Unknown URL error
