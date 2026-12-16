@@ -650,6 +650,11 @@ def check_fitted_trajectory(
     This group is found because the fit fixes its center (see find_fitted_groups), so it is checked as well.
     """
     frames = read_xtc_sample_frames(trajectory_file)
+    # Masses are needed to weight atoms, but the provisional structure may lack elements (e.g. a PDB without them)
+    # Guess them in a copy, so the provisional structure is not modified
+    if any(not atom.element for atom in structure.atoms):
+        structure = structure.copy()
+        structure.fix_atom_elements(show_warnings=False)
     atom_picks, weightings = get_fit_atom_picks(structure), get_fit_weightings(structure)
     selected_atom_indices = set(selection.atom_indices)
     residue_atom_indices = [[index for index in residue.atom_indices if index in selected_atom_indices] for residue in structure.residues]
