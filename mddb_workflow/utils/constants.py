@@ -285,7 +285,7 @@ DEFAULT_RMSD_CUTOFF = 9
 BIMODALITY_BIC_CUTOFF = 50
 # How many times bigger the average jump of the bigger group must be than the one of the smaller group
 # Fragments with many bonds have very regular jumps, so even tiny differences fit better as two groups
-BIMODALITY_SEPARATION_CUTOFF = 1.5
+BIMODALITY_SEPARATION_CUTOFF = 2
 # The same but for distances between molecules, which are not bonds and change much more irregularly
 # e.g. a ligand moves less while bound to the protein than while free
 # Whole molecules jumping across the box still give much bigger separations
