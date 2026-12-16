@@ -155,3 +155,81 @@ class TestCoarseGrainClassification:
         """Dummy atom names do not include beads of unsaturated tails, like D2A."""
         structure = cg_structure([('A', 'DUM', 'DM1 D2A C3A')])
         assert [atom.guess_element() for atom in structure.atoms] == ['Dm', 'Cg', 'Cg']
+
+
+def pdb_atom_line(index: int, name: str, resname: str, number: int, element: str) -> str:
+    """Write a PDB atom line, with the atom index as x coordinate."""
+    return (f'HETATM{index + 1:5d} {name:<4s} {resname:<4s}A{number:4d}    {index:8.3f}{0:8.3f}{0:8.3f}'
+        f'  1.00  0.00          {element:>2s}')
+
+
+def lipid_structure(molecules: int, residue_names: tuple[str, ...]) -> 'Structure':
+    """Build an all atom structure with a water and lipid molecules made of residues bonded in a row.
+    FAT residues are chains of 8 carbons and other residues are a head of a phosphorus and an oxygen,
+    like the tails and head of AMBER lipids (e.g. PA, PC and OL).
+    """
+    lines, bonds = [], []
+
+    def add_atom(name: str, resname: str, number: int, element: str) -> int:
+        index = len(lines)
+        lines.append(pdb_atom_line(index, name, resname, number, element))
+        bonds.append([])
+        return index
+
+    def bond(index: int, other_index: int):
+        bonds[index].append(other_index)
+        bonds[other_index].append(index)
+
+    number = 0
+    for _ in range(molecules):
+        previous_index = None
+        for residue_name in residue_names:
+            number += 1
+            atoms = [(f'C{carbon}', 'C') for carbon in range(1, 9)] if residue_name == 'FAT' else [('P', 'P'), ('O1', 'O')]
+            for atom_name, element in atoms:
+                index = add_atom(atom_name, residue_name, number, element)
+                if previous_index is not None: bond(previous_index, index)
+                previous_index = index
+    oxygen_index = add_atom('O', 'HOH', number + 1, 'O')
+    for name in ('H1', 'H2'):
+        bond(oxygen_index, add_atom(name, 'HOH', number + 1, 'H'))
+    structure = structures.Structure.from_pdb('\n'.join(lines))
+    structure.bonds = bonds
+    return structure
+
+
+@pytest.mark.CI
+class TestPbcGuess:
+    """Lipids are guessed as PBC only with enough lipid molecules for a membrane leaflet.
+    Fewer lipids are ligands (e.g. a fatty acid bound to a protein), which are imaged and analysed with the protein.
+    """
+
+    @pytest.mark.parametrize('molecules, residue_names, lipids_are_pbc', [
+        (1, ('FAT',), False),
+        (23, ('FAT',), False),
+        (24, ('FAT',), True),
+        # Lipids split in bonded residues are counted once, also through a head which is not a lipid
+        (23, ('FAT', 'FAT'), False),
+        (24, ('FAT', 'FAT'), True),
+        (23, ('FAT', 'PC', 'FAT'), False),
+        (24, ('FAT', 'PC', 'FAT'), True),
+    ])
+    def test_lipids_in_pbc_guess(self, molecules: int, residue_names: tuple[str, ...], lipids_are_pbc: bool):
+        """Water is always PBC, lipids only with at least 24 lipid molecules."""
+        structure = lipid_structure(molecules, residue_names)
+        lipids = structure.select_lipids()
+        assert len(lipids) == molecules * residue_names.count('FAT') * 8
+        assert structure.count_molecules(lipids) == molecules
+        expected_pbc = structure.select_water() + (lipids if lipids_are_pbc else structures.Selection())
+        assert structure.select_pbc_guess().atom_indices == expected_pbc.atom_indices
+
+    @pytest.mark.parametrize('molecules, lipids_are_pbc', [(23, False), (24, True)])
+    def test_lipids_missing_bonds(self, molecules: int, lipids_are_pbc: bool):
+        """Residues missing bonds (e.g. ignored bonds) are lipids by their names, and each one is a molecule."""
+        from mddb_workflow.utils.auxiliar import MISSING_BONDS
+        lines = [pdb_atom_line(index, f'C{index % 3 + 1}', 'POPC', index // 3 + 1, 'C') for index in range(molecules * 3)]
+        structure = structures.Structure.from_pdb('\n'.join(lines))
+        structure.bonds = [MISSING_BONDS] * structure.atom_count
+        lipids = structure.select_lipids()
+        assert len(lipids) == molecules * 3
+        assert structure.select_pbc_guess().atom_indices == (lipids.atom_indices if lipids_are_pbc else [])

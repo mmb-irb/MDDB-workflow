@@ -73,6 +73,11 @@ Fixed
   square of the frames, and a 1,000,001-frame trajectory needed ~160 GB (now 1.8 GB and 2 minutes). Frame numbers stay
   frames of the whole trajectory and a new ``step`` key gives the spacing. Shorter trajectories give the same output,
   so the version stays 0.2.0
+- Automatic PBC selection (``pbc_selection: auto``): lipids are PBC only when there are at least 24 lipid molecules,
+  the minimum of a membrane leaflet in the membrane mapping. Before, fewer lipids, such as a fatty acid or a steroid
+  hormone bound to a protein, were PBC too, so they were not imaged with the protein, they were left out of the RMSD,
+  RMSF, clusters and other analyses, and the pockets analysis was skipped. Lipids split in several bonded residues
+  count as one molecule. Projects with such ligands processed before must be processed again
 
 [0.1.15] - 2026-12-01
 =====================

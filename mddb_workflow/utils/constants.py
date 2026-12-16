@@ -720,6 +720,9 @@ FATTY_RESIDUE_NAMES = {
 }
 STEROID_RESIDUE_NAMES = {"CHL", "CHL1", "CHOL", "DCHOL", *SIRAH_STEROID_RESIDUE_NAMES}
 LIPIDS_RESIDUE_NAMES = FATTY_RESIDUE_NAMES.union(STEROID_RESIDUE_NAMES)
+# Minimum number of lipids in a membrane leaflet, 24 lipids like in FATSLiM
+# Systems with fewer lipid molecules have no membranes, so their lipids are ligands or cofactors
+MIN_LEAFLET_LIPIDS = 24
 
 # Set typical residue names to guess what residues are
 STANDARD_SOLVENT_RESIDUE_NAMES = {'SOL', 'WAT', 'HOH', 'TIP', 'TP3', 'SWM4', 'W', *SIRAH_SOLVENT_RESIDUE_NAMES}

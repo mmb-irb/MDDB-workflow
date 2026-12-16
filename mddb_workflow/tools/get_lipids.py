@@ -1,10 +1,9 @@
 import requests
 from functools import lru_cache
 from mddb_workflow.utils.auxiliar import warn, retry_request, RequestError, RateLimitError, get_retry_after, InputError
-from mddb_workflow.utils.constants import LIPID_REFERENCE_VERSION, INCOMPLETE_REFERENCE_VERSION, LIPIDS_MATCH_FLAG
+from mddb_workflow.utils.constants import LIPID_REFERENCE_VERSION, INCOMPLETE_REFERENCE_VERSION, LIPIDS_MATCH_FLAG, MIN_LEAFLET_LIPIDS
 from mddb_workflow.tools.get_inchi_keys import get_database_inchikey_reference
 from mddb_workflow.tools.lipid_classification import classify_lipid, LIPID_CATEGORIES
-from mddb_workflow.tools.membrane_mapping import MIN_LEAFLET_LIPIDS
 from mddb_workflow.utils.selections import Selection
 from mddb_workflow.utils.type_hints import *
 

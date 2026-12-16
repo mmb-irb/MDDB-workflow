@@ -22,7 +22,7 @@ from mddb_workflow.utils.constants import STANDARD_SOLVENT_RESIDUE_NAMES, STANDA
 from mddb_workflow.utils.constants import STANDARD_DUMMY_ATOM_NAMES, DUMMY_ATOM_ELEMENT, CG_ATOM_ELEMENT
 from mddb_workflow.utils.constants import PROTEIN_RESIDUE_NAME_LETTERS, NUCLEIC_RESIDUE_NAME_LETTERS
 from mddb_workflow.utils.constants import DNA_RESIDUE_NAME_LETTERS, RNA_RESIDUE_NAME_LETTERS
-from mddb_workflow.utils.constants import FATTY_RESIDUE_NAMES, STEROID_RESIDUE_NAMES
+from mddb_workflow.utils.constants import FATTY_RESIDUE_NAMES, STEROID_RESIDUE_NAMES, MIN_LEAFLET_LIPIDS
 from mddb_workflow.utils.constants import SIRAH_ION_RESIDUE_NAMES
 from mddb_workflow.utils.constants import AVAILABLE_CAPS, AVAILABLE_LOWS, AVAILABLE_LETTERS
 from mddb_workflow.tools.cg_lipids import coarse_grain_lipid_classification
@@ -2343,6 +2343,28 @@ class Structure:
         """Select lipids."""
         return self.select_by_classification('fatty') + self.select_by_classification('steroid')
 
+    def count_molecules(self, selection: 'Selection', limit: Optional[int] = None) -> int:
+        """Count the molecules with atoms in the selection, stopping at the limit if given.
+        A molecule is a group of bonded residues of any classification, since a lipid may be split in several residues
+        whose head is not a lipid (e.g. PA, PC and OL in AMBER). Residues missing bonds (e.g. ignored bonds) count alone.
+        """
+        visited_residue_indices = set()
+        count = 0
+        for residue_index in self.get_selection_residue_indices(selection):
+            if residue_index in visited_residue_indices: continue
+            count += 1
+            if count == limit: break
+            # Visit every residue bonded to this one, directly or through others
+            pending_residue_indices = [residue_index]
+            while pending_residue_indices:
+                current_residue_index = pending_residue_indices.pop()
+                if current_residue_index in visited_residue_indices: continue
+                visited_residue_indices.add(current_residue_index)
+                residue = self.residues[current_residue_index]
+                if residue.is_missing_any_bonds(): continue
+                pending_residue_indices += residue.get_bonded_residue_indices()
+        return count
+
     def select_carbohydrates(self) -> 'Selection':
         """Select carbohydrates."""
         return self.select_by_classification('carbohydrate')
@@ -2356,10 +2378,17 @@ class Structure:
         return ligands_selection
 
     def select_pbc_guess(self) -> 'Selection':
-        """Return a selection of the typical PBC atoms: solvent, counter ions and lipids.
+        """Return a selection of the typical PBC atoms: solvent, counter ions and membrane lipids.
+        Lipids are guessed as PBC only with enough lipid molecules for a membrane leaflet (MIN_LEAFLET_LIPIDS).
+        Fewer lipids are ligands or cofactors (e.g. a fatty acid or a steroid hormone bound to a protein).
+        Unbound ones are found later by the cross-PBC escape test, which adds them to an automatic PBC selection.
         WARNING: This is just a guess.
         """
-        return self.select_water() + self.select_counter_ions() + self.select_lipids()
+        pbc_selection = self.select_water() + self.select_counter_ions()
+        lipids_selection = self.select_lipids()
+        if self.count_molecules(lipids_selection, limit=MIN_LEAFLET_LIPIDS) >= MIN_LEAFLET_LIPIDS:
+            pbc_selection += lipids_selection
+        return pbc_selection
 
     def select_cg(self) -> 'Selection':
         """Select coarse grain atoms."""

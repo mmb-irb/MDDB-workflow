@@ -4,6 +4,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from MDAnalysis.lib.distances import capped_distance
 from mddb_workflow.utils.auxiliar import save_json, load_json, warn
+from mddb_workflow.utils.constants import MIN_LEAFLET_LIPIDS
 from mddb_workflow.tools.cg_lipids import coarse_grain_lipids
 from mddb_workflow.utils.type_hints import *
 
@@ -16,8 +17,6 @@ MICELLE = 'micelle'
 AGGREGATE_TYPES = [BILAYER, VESICLE, MICELLE]
 # Leaflet of bilayers and vesicles for lipids between both leaflets (e.g. flip-flopping cholesterol)
 MIDPLANE = 'midplane'
-# Minimum number of lipids in a leaflet, 24 lipids like in FATSLiM
-MIN_LEAFLET_LIPIDS = 24
 # Lipids closer than this distance (Å) define the local normal of a lipid, like in FATSLiM
 NORMAL_CUTOFF = 20
 # Lipids closer than this distance (Å) with local normals within this angle (degrees) are in the same leaflet

@@ -1105,7 +1105,7 @@ class MD:
 
     def _parse_pbc_selection(self, reference_structure: 'Structure', verbose: bool = False) -> 'Selection':
         """Parse the periodic boundary conditions selection input.
-        Solvent, counter ions and lipids are guessed as PBC atoms.
+        Solvent, counter ions and membrane lipids are guessed as PBC atoms.
         """
         def guess() -> 'Selection':
             # To guess PBC atoms (with the current implementation) we must make sure there is no CG

@@ -510,6 +510,7 @@ These residues are excluded in the follwoing analyses:
 
 If this field is set to 'auto' then PBC residues are set automatically.
 Solvent, counter ions and membrane lipids are selected in this cases.
+Lipids are selected only when there are at least 24 lipid molecules, the minimum of a membrane leaflet.
 Note that these are the most tipical residues under periodic boundary conditions.
 You may also add your own selection to the automatic one using 'auto + <selection>' (e.g. auto + resname LIG).
 
