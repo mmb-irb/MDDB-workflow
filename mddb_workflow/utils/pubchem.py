@@ -25,6 +25,18 @@ def _is_pubchem_timeout(r: requests.Response) -> bool:
         return False
 
 
+def _is_pubchem_busy(r: requests.Response) -> bool:
+    """Check if PubChem refused a request because it is too busy, which passes if we wait.
+    PubChem answers 503 with the 'PUGREST.ServerBusy' fault, or a page saying it is temporarily unable to process requests.
+    """
+    if 'temporarily unable' in r.text: return True
+    if r.status_code != 503: return False
+    try:
+        return r.json()['Fault']['Code'] == 'PUGREST.ServerBusy'
+    except (ValueError, KeyError, TypeError):
+        return False
+
+
 def _make_get_request(url: str) -> requests.Response:
     return requests.get(url, timeout=PUBCHEM_REQUEST_TIMEOUT)
 
@@ -71,11 +83,13 @@ def make_pubchem_request(
     if r.status_code == 429:
         raise RateLimitError(f"Too many requests in the {error_context} request. Throttling: {throttling}",
             retry_after=get_retry_after(r.headers))
+    # PubChem is too busy when many requests come at once (e.g. a SLURM array starting), so wait as for a 429
+    if _is_pubchem_busy(r):
+        raise RateLimitError(f"PubChem is too busy for the {error_context} request (error {r.status_code}). "
+            f"Throttling: {throttling}", retry_after=get_retry_after(r.headers))
     # Do not retry PubChem timeouts, since they repeat for the same request
     if _is_pubchem_timeout(r):
         raise PubChemTimeoutError(f"The {error_context} request timed out in PubChem")
-    if 'temporarily unable' in r.text:
-        raise requests.exceptions.ConnectionError("PubChem is temporarily unable to process requests. Please try again later.")
     raise RequestError(f"Something went wrong with the {error_context} request (error " + str(r.status_code) + "): " + r.text + "\nThrottling: " + throttling)
 
 

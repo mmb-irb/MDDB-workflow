@@ -7,7 +7,8 @@ from rdkit import Chem
 import mddb_workflow.utils.pubchem as pubchem
 import mddb_workflow.tools.get_ligands as get_ligands
 from mddb_workflow.core.dataclass import InChIKeyData
-from mddb_workflow.utils.auxiliar import RequestError
+import mddb_workflow.utils.auxiliar as auxiliar
+from mddb_workflow.utils.auxiliar import RequestError, RateLimitError, RATE_LIMIT_DELAY, RATE_LIMIT_RETRIES, RETRY_BACKOFF
 from mddb_workflow.utils.cache import Cache
 from mddb_workflow.utils.file import File
 
@@ -57,6 +58,57 @@ def test_other_gateway_timeouts_still_fail(fake_post):
     fake_post.return_value.json.side_effect = ValueError('Not JSON')
     with pytest.raises(RequestError):
         pubchem.pubchem_standardization(PHENOL_INCHI)
+
+
+BUSY_RESPONSE = fake_response(503, {'Fault': {'Code': 'PUGREST.ServerBusy',
+    'Message': 'Too many requests or server too busy'}})
+CID_RESPONSE = fake_response(200, {'IdentifierList': {'CID': [int(PHENOL_CID)]}})
+
+
+@pytest.fixture
+def fake_get(monkeypatch):
+    """Replace the PubChem GET requests and record the waits between retries in 'fake_get.sleeps'."""
+    get = MagicMock()
+    monkeypatch.setattr(pubchem, '_make_get_request', get)
+    get.sleeps = []
+    monkeypatch.setattr(auxiliar.time, 'sleep', get.sleeps.append)
+    return get
+
+
+@pytest.mark.unit_int
+def test_server_busy_is_retried_as_rate_limit(fake_get):
+    """Test that a PubChem ServerBusy answer is retried after waiting as long as for a 429.
+
+    It was not retried at all: in the MISATO pilot (2026-12-16) 5 of 40 SLURM tasks starting at once failed on it.
+    """
+    fake_get.side_effect = [BUSY_RESPONSE, CID_RESPONSE]
+    assert pubchem.make_pubchem_request('url') == CID_RESPONSE.json.return_value
+    assert fake_get.call_count == 2
+    assert fake_get.sleeps == [RATE_LIMIT_DELAY]
+
+
+@pytest.mark.unit_int
+def test_server_busy_gives_up_after_rate_limit_retries(fake_get):
+    """Test that a PubChem which stays busy raises a quiet error after the rate limit retries."""
+    fake_get.return_value = BUSY_RESPONSE
+    with pytest.raises(RateLimitError, match='PubChem is too busy for the InChIKey to PubChem request'):
+        pubchem.make_pubchem_request('url', error_context='InChIKey to PubChem')
+    assert fake_get.call_count == RATE_LIMIT_RETRIES
+    assert fake_get.sleeps == [RATE_LIMIT_DELAY * RETRY_BACKOFF ** i for i in range(RATE_LIMIT_RETRIES - 1)]
+
+
+@pytest.mark.unit_int
+def test_temporarily_unable_is_retried_as_rate_limit(fake_get):
+    """Test that the PubChem page saying it is temporarily unable is retried as a 429, not as a network error.
+
+    As a network error it had 3 tries in 3 s: 4 MISATO pilot tasks failed on it in the same second.
+    """
+    unable = fake_response(503, {})
+    unable.json.side_effect = ValueError('Not JSON')
+    unable.text = '<html><body>PubChem is temporarily unable to process your request.</body></html>'
+    fake_get.side_effect = [unable, unable, CID_RESPONSE]
+    assert pubchem.make_pubchem_request('url') == CID_RESPONSE.json.return_value
+    assert fake_get.sleeps == [RATE_LIMIT_DELAY, RATE_LIMIT_DELAY * RETRY_BACKOFF]
 
 
 @pytest.mark.unit_int
