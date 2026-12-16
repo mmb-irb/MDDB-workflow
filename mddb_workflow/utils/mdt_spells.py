@@ -510,16 +510,37 @@ def is_box_rotated(box_vectors: np.ndarray) -> bool:
     return bool(np.abs(box_vectors[[0, 0, 1], [1, 2, 2]]).max() > ROTATED_BOX_TOLERANCE)
 
 
-def unrotate_box(positions: np.ndarray, box_vectors: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Rotate the coordinates and the box of a frame so the box is not rotated anymore (see is_box_rotated).
-    This way tools which expect boxes not rotated (e.g. MDtraj) can be used with fitted trajectories.
+def get_box_orientation(box_vectors: np.ndarray) -> np.ndarray:
+    """Get the orientation of a box, as the rotation which turns it into a box not rotated (see is_box_rotated).
+    The first vector goes to the x axis and the second vector to the xy plane.
     """
     first_vector, second_vector = box_vectors[0], box_vectors[1]
     x_axis = first_vector / np.linalg.norm(first_vector)
     y_axis = second_vector - (second_vector @ x_axis) * x_axis
     y_axis /= np.linalg.norm(y_axis)
-    basis = np.stack([x_axis, y_axis, np.cross(x_axis, y_axis)], axis=1)
+    return np.stack([x_axis, y_axis, np.cross(x_axis, y_axis)], axis=1)
+
+
+def unrotate_box(positions: np.ndarray, box_vectors: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Rotate the coordinates and the box of a frame so the box is not rotated anymore (see is_box_rotated).
+    This way tools which expect boxes not rotated (e.g. MDtraj) can be used with fitted trajectories.
+    """
+    basis = get_box_orientation(box_vectors)
     return positions @ basis, box_vectors @ basis
+
+
+# Minimum rotation (degrees) of the box along a fitted trajectory to tell it was rotated along with the coordinates
+# A fit turns the box as much as the system turned in the simulation, which is way more than this
+# A box which was not rotated keeps the same orientation in every frame (e.g. 0.00000 degrees), even if its size changes
+BOX_MIN_ROTATION = 0.01
+
+
+def get_box_rotation(boxes: list[np.ndarray]) -> float:
+    """Get the largest rotation (degrees) of the box from the first frame to the other frames.
+    Changes in the box size (e.g. under constant pressure) are not rotations.
+    """
+    reference = get_box_orientation(boxes[0])
+    return max(get_rotation_angle(reference.T @ get_box_orientation(box)) for box in boxes[1:])
 
 
 # Thresholds to guess if a trajectory is fitted

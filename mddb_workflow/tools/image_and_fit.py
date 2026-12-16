@@ -13,7 +13,7 @@ from mddb_workflow.utils.structures import Structure
 from mddb_workflow.utils.auxiliar import MISSING_TOPOLOGY, MISSING_BONDS, InputError, warn
 from mddb_workflow.utils.constants import AUTOMATIC_FLAG, XTC_PRECISION, CG_ATOM_ELEMENT, DUMMY_ATOM_ELEMENT
 from mddb_workflow.utils.mdt_spells import iterate_xtc_frames
-from mddb_workflow.utils.mdt_spells import read_xtc_sample_frames, is_box_rotated, has_box
+from mddb_workflow.utils.mdt_spells import read_xtc_sample_frames, get_box_rotation, BOX_MIN_ROTATION, has_box
 from mddb_workflow.utils.mdt_spells import guess_translation_fitted, find_unrotated_group, find_fitted_groups
 from mddb_workflow.analyses.mindist import find_frame_cross_contacts
 from mddb_workflow.utils.type_hints import *
@@ -687,8 +687,11 @@ def check_fitted_trajectory(
         warn('The trajectory seems to be fitted already, but it has no box.\n'
             ' Periodic boundary conditions are probably broken, so the imaging will probably fail.')
         return fitted, False
-    if any(is_box_rotated(box) for box in boxes): return fitted, False
-    warn('The trajectory seems to be fitted already, but its box is not rotated accordingly.\n'
+    # The box keeps periodic boundary conditions only if it turned along with the coordinates
+    # A box with the same orientation in every frame did not turn, even if it looks rotated (e.g. its vectors are transposed)
+    box_rotation = get_box_rotation(boxes)
+    if box_rotation >= BOX_MIN_ROTATION: return fitted, False
+    warn(f'The trajectory seems to be fitted already, but its box is not rotated accordingly (it turns {box_rotation:.5f} degrees).\n'
         ' Periodic boundary conditions are probably broken, so the simulation box will be ignored and the imaging will probably fail.')
     return fitted, True
 

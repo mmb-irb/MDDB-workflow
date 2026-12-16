@@ -297,3 +297,31 @@ def test_fitted_camk2a(test_data_dir, camk2a_structure, capsys, trajectory, fitt
     selection = camk2a_structure.select_all()
     assert check_fitted_trajectory(trajectory_file, camk2a_structure, selection) == (fitted, broken_pbc)
     if group: assert f'fitted in rotation to {group}' in capsys.readouterr().out
+
+
+def copy_trajectory(input_file: File, output_file: File, change_boxes) -> None:
+    """Write the frames of a trajectory with their boxes changed."""
+    with mdt.formats.XTCTrajectoryFile(input_file.path) as reader:
+        xyz, time, step, boxes = reader.read()
+    with mdt.formats.XTCTrajectoryFile(output_file.path, 'w') as writer:
+        writer.write(xyz, time=time, step=step, box=change_boxes(boxes).astype(np.float32))
+
+
+def test_fitted_camk2a_with_rotated_boxes(test_data_dir, camk2a_structure, tmp_path):
+    """The raw simulation fitted by the workflow, which rotates the boxes along with the coordinates, keeps periodic boundary conditions."""
+    raw_file = File(f'{test_data_dir}/input/fitted_camk2a/raw.xtc')
+    fitted_file = File(str(tmp_path / 'fitted.xtc'))
+    selection = camk2a_structure.select_all()
+    fit_trajectory(raw_file, fitted_file, selection.atom_indices, np.ones(camk2a_structure.atom_count))
+    assert check_fitted_trajectory(fitted_file, camk2a_structure, selection) == (True, False)
+
+
+def test_fitted_camk2a_with_transposed_boxes(test_data_dir, camk2a_structure, tmp_path):
+    """A fitted simulation whose boxes were not rotated breaks periodic boundary conditions, even if boxes look rotated.
+    This happens when box vectors are written as columns instead of rows, so the box keeps its orientation in every frame.
+    """
+    fitted_file = File(f'{test_data_dir}/input/fitted_camk2a/fitted_system.xtc')
+    transposed_file = File(str(tmp_path / 'transposed.xtc'))
+    copy_trajectory(fitted_file, transposed_file, lambda boxes: boxes.transpose(0, 2, 1))
+    selection = camk2a_structure.select_all()
+    assert check_fitted_trajectory(transposed_file, camk2a_structure, selection) == (True, True)
