@@ -1,6 +1,6 @@
 from mddb_workflow.tools.xvg_parse import xvg_parse
 from mddb_workflow.utils.auxiliar import save_json, get_auxiliar_filepath
-from mddb_workflow.utils.constants import REFERENCE_LABELS, OUTPUT_RMSDS_FILENAME, RMSDS_ANALYSIS_VERSION
+from mddb_workflow.utils.constants import REFERENCE_LABELS, OUTPUT_RMSDS_FILENAME, RMSDS_ANALYSIS_VERSION, RMSDS_MAX_CHAINS
 from mddb_workflow.utils.gmx_spells import run_gromacs
 from mddb_workflow.utils.type_hints import *
 
@@ -24,7 +24,9 @@ def rmsds(
     time_splits: int = 100,
     ) -> Optional[tuple[float, float, float]]:
     """Run multiple RMSD analyses. One with each reference (first frame, average structure)
-    and each selection (default: global, protein, nucleic).
+    and each selection (default: global, every protein chain, every nucleic acid chain).
+    If there are too many chains of a kind then they are analyzed together (e.g. protein) to keep the analysis small.
+    Chain groups have the index of their chain in the structure, so they can be matched with the topology chains.
     RMSD is calculated for every frame in the trajectory but results are summarized in time splits.
     For each split we store the mean, standard deviation and maximum RMSD.
     Return the global RMSD against the first frame along the whole trajectory as (mean, stdv, max).
@@ -33,11 +35,21 @@ def rmsds(
     # Set the main output filepath
     output_analysis_filepath = f'{output_directory}/{OUTPUT_RMSDS_FILENAME}'
 
-    # Set the default selections to be analyzed
-    default_selections = {
-        'protein': structure.select_protein(),
-        'nucleic': structure.select_nucleic()
-    }
+    # Set the default selections to be analyzed: every protein chain and every nucleic acid chain
+    # Also keep the index of the chain of every chain selection
+    default_selections: dict[str, 'Selection'] = {}
+    selection_chain_indices: dict[str, int] = {}
+    for kind, kind_selection in [('protein', structure.select_protein()), ('nucleic', structure.select_nucleic())]:
+        chain_selections = [(chain, chain.get_selection() & kind_selection) for chain in structure.chains]
+        chain_selections = [(chain, selection) for chain, selection in chain_selections if selection]
+        # With too many chains, analyze them all together so the analysis does not become too heavy
+        if len(chain_selections) > RMSDS_MAX_CHAINS:
+            default_selections[kind] = kind_selection
+            continue
+        for chain, selection in chain_selections:
+            selection_name = f'{kind} {chain.name}'
+            default_selections[selection_name] = selection
+            selection_chain_indices[selection_name] = chain.index
 
     # Set selections to be analyzed
     selections = {**default_selections}
@@ -53,7 +65,7 @@ def rmsds(
         selections[selection_name] = selection
         # If the ligand selection totally overlaps with a default selection then remove the default
         for default_selection_name, default_selection in default_selections.items():
-            if default_selection == selection: del selections[default_selection_name]
+            if default_selection == selection: selections.pop(default_selection_name, None)
 
     # If there is anything left apart from proteins, nucleic acids and ligands then select it
     missing_regions = structure.select_all()
@@ -138,6 +150,7 @@ def rmsds(
                 'group': group_name,
                 'massw': mass_weighted,
             }
+            if group_name in selection_chain_indices: data['chain'] = selection_chain_indices[group_name]
             output_analysis.append(data)
             # Save the overall global RMSD against the first frame to be returned
             if reference == first_frame_file and group_name == 'global':

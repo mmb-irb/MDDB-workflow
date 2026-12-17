@@ -226,6 +226,9 @@ OUTPUT_CLUSTER_SCREENSHOT_FILENAMES = 'mdf.clusters_*_screenshot_??.webp'
 # Set analyses files to be generated
 OUTPUT_INTERACTIONS_FILENAME = 'mda.interactions.json'
 OUTPUT_RMSDS_FILENAME = 'mda.rmsds.json'
+# Maximum number of protein (or nucleic acid) chains to analyze one by one in the RMSDs analysis
+# With more chains they are analyzed all together, so the analysis does not become too heavy
+RMSDS_MAX_CHAINS = 20
 OUTPUT_TMSCORES_FILENAME = 'mda.tmscores.json'
 OUTPUT_RMSF_FILENAME = 'mda.fluctuation.json'
 OUTPUT_RGYR_FILENAME = 'mda.rgyr.json'
@@ -801,7 +804,7 @@ LIPID_INTERACTIONS_ANALYSIS_VERSION = '0.2.1'
 LIPID_ORDER_ANALYSIS_VERSION = '0.1.2'
 POCKETS_ANALYSIS_VERSION = '0.0.2'
 RGYR_ANALYSIS_VERSION = '0.0.1'
-RMSDS_ANALYSIS_VERSION = '1.0.0'
+RMSDS_ANALYSIS_VERSION = '1.1.0'
 RMSF_ANALYSIS_VERSION = '0.1.0'
 SASA_ANALYSIS_VERSION = '0.0.1'
 THICKNESS_ANALYSIS_VERSION = '0.1.2'
