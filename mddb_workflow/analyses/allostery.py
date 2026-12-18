@@ -28,7 +28,7 @@ import re
 import mdtraj as mdt
 
 from mddb_workflow.tools.get_reduced_trajectory import get_reduced_trajectory
-from mddb_workflow.utils.auxiliar import ToolError, save_json, warn
+from mddb_workflow.utils.auxiliar import ToolError, save_json
 from mddb_workflow.utils.constants import GREY_HEADER, COLOR_END
 from mddb_workflow.utils.constants import OUTPUT_ALLOSTERY_FILENAME
 from mddb_workflow.utils.type_hints import *
@@ -36,8 +36,9 @@ from mddb_workflow.utils.type_hints import *
 # ComPASS needs a PDB structure
 COMPASS_STRUCTURE_FILENAME = 'structure.pdb'
 
-# DANI: Esto es provisional hasta que ComPASS esté en conda
-COMPASS_COMMAND = 'source ~/miniforge3/bin/activate ~/miniforge3/envs/compass; compass {}'
+# ComPASS comes from the 'mdcompass' conda package
+# Images and PyMOL scripts are skipped since we only read the network files
+COMPASS_COMMAND = ['compass', '--no-images', '--no-pymol']
 
 # Set the residues which ComPASS considers as nodes
 # Note that these are the same criteria used by ComPASS internally
@@ -71,8 +72,6 @@ def allostery(
     clique_cutoff: int = 10,
 ):
     """Perform the allostery analysis using ComPASS."""
-    warn('The "allostery" analysis is not yet fully integrated. ComPASS is not installed in the conda enviornment')
-
     # Set the residues to be nodes of the network
     # Residues in PBC and coarse grain residues are excluded
     excluded_residue_indices = set(structure.get_selection_residue_indices(pbc_selection + cg_selection))
@@ -154,7 +153,7 @@ targets =
     # Run ComPASS
     print(' Running ComPASS')
     print(GREY_HEADER, end='')
-    process = run(['bash', '-c', COMPASS_COMMAND.format(COMPASS_CONFIG_FILENAME)],
+    process = run([*COMPASS_COMMAND, COMPASS_CONFIG_FILENAME],
         cwd=compass_directory, stdout=PIPE, stderr=STDOUT)
     logs = process.stdout.decode()
     print(COLOR_END, end='')

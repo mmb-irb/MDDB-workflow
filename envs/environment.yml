@@ -44,6 +44,8 @@ dependencies:
   # Membrane analyses: LiPyphilic for the thickness and gorder for the lipid order (UAOrder and CGOrder)
   - lipyphilic >=0.11.0
   - pygorder >=1.5
+  # ComPASS is used for the allostery analysis
+  - bioconda::mdcompass >=1.1.3,<2
   # Membrane proteins analysis
   - bioconda::chap_mddb
   # - bioconda::chap
