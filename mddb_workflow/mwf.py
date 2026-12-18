@@ -81,6 +81,7 @@ from mddb_workflow.analyses.clusters import clusters_analysis
 from mddb_workflow.analyses.distance_per_residue import distance_per_residue
 from mddb_workflow.analyses.hydrogen_bonds import hydrogen_bonds
 from mddb_workflow.analyses.sasa import sasa
+from mddb_workflow.analyses.dssp import dssp
 from mddb_workflow.analyses.energies import energies, DEFAULT_ENERGIES_ENGINE, check_gridfree_requirements
 from mddb_workflow.analyses.dihedral_energies import compute_dihedral_energies
 from mddb_workflow.analyses.pockets import pockets
@@ -1461,6 +1462,10 @@ class MD:
     run_sas_analysis = Task('sas', 'Solvent accessible surface analysis',
         sasa, {'frames_limit': 100})
 
+    # Secondary structure (DSSP) of the protein residues along the trajectory
+    run_dssp_analysis = Task('dssp', 'Secondary structure analysis',
+        dssp, {'frames_limit': 1000})
+
     # Perform the electrostatic and vdw energies analysis for each pair of interaction agents
     run_energies_analysis = Task('energies', 'Energies analysis',
         energies, {'frames_limit': 100})
@@ -2731,7 +2736,7 @@ class TaskResolver:
     # Default analyses to be run when no task is specified
     DEFAULT_ANALYSES = [
         'clusters', 'dist', 'energies', 'hbonds', 'pca', 'pockets',
-        'rgyr', 'rmsds', 'perres', 'pairwise', 'rmsf', 'sas', 'tmscore',
+        'rgyr', 'rmsds', 'perres', 'pairwise', 'rmsf', 'sas', 'dssp', 'tmscore',
         'density', 'thickness', 'apl', 'lorder', 'linter'
     ]
 

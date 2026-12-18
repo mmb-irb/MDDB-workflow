@@ -9,7 +9,7 @@ from mddb_workflow.utils.constants import PROJECT_METADATA_VERSION, TOPOLOGY_VER
 from mddb_workflow.utils.constants import OUTPUT_METADATA_FILENAME, STANDARD_TOPOLOGY_FILENAME, MEMBRANE_MAPPING_FILENAME
 from mddb_workflow.utils.constants import RED_HEADER, GREEN_HEADER, COLOR_END
 from mddb_workflow.utils.constants import APL_ANALYSIS_VERSION, CHANNELS_ANALYSIS_VERSION, CLUSTERS_ANALYSIS_VERSION
-from mddb_workflow.utils.constants import DENSITY_ANALYSIS_VERSION
+from mddb_workflow.utils.constants import DENSITY_ANALYSIS_VERSION, DSSP_ANALYSIS_VERSION
 from mddb_workflow.utils.constants import ENERGIES_ANALYSIS_VERSION, HBONDS_ANALYSIS_VERSION
 from mddb_workflow.utils.constants import INTERACTIONS_ANALYSIS_VERSION, LIPID_INTERACTIONS_ANALYSIS_VERSION, LIPID_ORDER_ANALYSIS_VERSION
 from mddb_workflow.utils.constants import POCKETS_ANALYSIS_VERSION
@@ -28,6 +28,7 @@ ANALYSIS_VERSIONS = {
     'channels': CHANNELS_ANALYSIS_VERSION,
     'clusters': CLUSTERS_ANALYSIS_VERSION,
     'density': DENSITY_ANALYSIS_VERSION,
+    'dssp': DSSP_ANALYSIS_VERSION,
     'energies': ENERGIES_ANALYSIS_VERSION,
     'hbonds': HBONDS_ANALYSIS_VERSION,
     'inter': INTERACTIONS_ANALYSIS_VERSION,

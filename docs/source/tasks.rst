@@ -86,6 +86,8 @@ Analyses
 
 * ``dist`` `[source] <https://github.com/mmb-irb/MDDB-workflow/blob/master/mddb_workflow/analyses/distance_per_residue.py#L22>`__: calculate the distance mean and standard deviation of each pair of residues of different agents. Note that the distances are calculated for all residues in the agent, not only the interface residues.
 
+* ``dssp`` `[source] <https://github.com/mmb-irb/MDDB-workflow/blob/master/mddb_workflow/analyses/dssp.py#L28>`__: assign the secondary structure of every protein residue along the trajectory with gmx dssp.  Residues in PBC, coarse grain residues and residues missing any of the N, CA or C atoms are not analysed. The output has one string per analysed frame, with one code per analysed residue.
+
 * ``energies`` `[source] <https://github.com/mmb-irb/MDDB-workflow/blob/master/mddb_workflow/analyses/energies.py#L42>`__: perform the electrostatic and vdw energies analysis for each pair of interaction agents.
 
 * ``firstframe`` `[source] <https://github.com/mmb-irb/MDDB-workflow/blob/master/mddb_workflow/tools/get_first_frame.py#L6>`__: get the trajectory first frame in PDB format using Gromacs.

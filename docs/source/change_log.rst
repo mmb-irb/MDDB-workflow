@@ -23,6 +23,9 @@ Added
   RO-Crates. Their calculations become steps with the same format (tool, status, parameters, parsed mdp, times, user
   and machine) and their files get the same cksums from the file contents in the archive, so AiiDA and BioBB steps
   are joined in the same graph
+- Secondary structure analysis (``dssp``): the DSSP code of every protein residue along the trajectory, assigned by
+  ``gmx dssp`` (DSSP 4, with polyproline II helices), in ``mda.dssp.json``. It reads up to 1000 frames, fewer for
+  proteins over 4000 residues so the file stays under 4 MB. New ``dssp`` analyses have version 0.0.1
 
 Changed
 -------

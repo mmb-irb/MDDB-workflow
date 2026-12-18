@@ -38,6 +38,7 @@ ANALYSIS_FLAGS = {
     'density',
     'dihedrals',
     'dist',
+    'dssp',
     'energies',
     'hbonds',
     'helical',
