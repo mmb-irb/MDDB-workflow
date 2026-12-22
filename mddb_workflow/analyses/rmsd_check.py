@@ -52,7 +52,7 @@ SHOWN_FAILED_FRAGMENTS = 3
 # The meta-fragment is not a real molecule, so it must be explained when it fails
 META_FRAGMENT_NAME = 'Inter-fragment distances'
 META_FRAGMENT_EXPLANATION = ('Note that "Inter-fragment distances" is not a real molecule, but the first atom of every molecule not under PBC.'
-    ' Its distances are between the first atom of every molecule and the next one, which should not change suddenly.'
+    ' Its distances are between the first atom of every molecule and the next one, without periodic images, so they should not change suddenly.'
     ' If they do, then whole molecules jumped at once (e.g. across the box boundaries).')
 
 # Check if the output is going to a terminal or not
@@ -186,6 +186,7 @@ def check_trajectory_integrity(
 
     # Meta-fragment: one representative atom (first) per real non-PBC fragment
     # Catches whole-fragment jumps that intra-fragment bond distances cannot see
+    # Its distances do not use periodic images, so a fragment jumping a whole box vector is caught too
     non_pbc_fragments = [fragment for fragment in all_fragments.values() if not fragment.intersection(pbc_selection)]
     if len(non_pbc_fragments) >= 2:
         header_atoms_indices = [fragment.atom_indices[0] for fragment in non_pbc_fragments]
@@ -253,14 +254,18 @@ def check_trajectory_integrity(
     pairs_per_fragment = [len(fragment_bond_pairs[name]) for name in paired_fragment_names]
     fragment_starts = np.cumsum([0] + pairs_per_fragment[:-1])
     all_pairs = np.concatenate([fragment_bond_pairs[name] for name in paired_fragment_names])
+    # Bond distances use the closest periodic image, so a molecule split by the box boundaries keeps its bond distances
+    # Inter-fragment distances do not, so a molecule jumping across the box boundaries is caught
+    periodic_pairs = np.concatenate([np.full(len(fragment_bond_pairs[name]), name != META_FRAGMENT_NAME)
+        for name in paired_fragment_names])
 
     # Every pair changes its distance by a different amount (e.g. rigid and flexible bonds)
     # If changes are summed as they are then jumps of the whole fragment have no simple shape
     # So for the bimodality check every change is divided by how much its pair usually changes
-    squared_pair_scales = get_pair_scales(input_trajectory_filename, all_pairs, snapshots) ** 2
+    squared_pair_scales = get_pair_scales(input_trajectory_filename, all_pairs, periodic_pairs, snapshots) ** 2
 
     # Compute distances for the first frame so the loop always has a previous reference
-    previous_distances = compute_periodic_distances(previous_positions, previous_box, all_pairs)
+    previous_distances = compute_pair_distances(previous_positions, previous_box, all_pairs, periodic_pairs)
 
     # Save all RMSD jumps
     # Jumps of fragments with pairs are saved as one array per frame, with one value per fragment
@@ -275,7 +280,7 @@ def check_trajectory_integrity(
     for positions, box_vectors in pbar:
 
         # Compute bond distance RMSD between consecutive frames for all fragments with pairs at once
-        current_distances = compute_periodic_distances(positions, box_vectors, all_pairs)
+        current_distances = compute_pair_distances(positions, box_vectors, all_pairs, periodic_pairs)
         squared_differences = (current_distances - previous_distances) ** 2
         squared_sums = np.add.reduceat(squared_differences, fragment_starts)
         paired_rmsd_jumps.append(np.sqrt(squared_sums / pairs_per_fragment))
@@ -500,7 +505,7 @@ def check_trajectory_integrity(
             jumps_description = f'Its biggest jump is between frames {jump_frame - 1} and {jump_frame}.'
         notes.append('The fragment is shown in yellow licorice and the atoms of the bonds which change the most in CPK')
         if is_meta_fragment: notes.append(META_FRAGMENT_EXPLANATION)
-        jumping_atoms = find_jumping_atoms(input_trajectory_filename, worst_fragment, worst_pairs, jump_frame)
+        jumping_atoms = find_jumping_atoms(input_trajectory_filename, worst_fragment, worst_pairs, jump_frame, periodic=not is_meta_fragment)
         write_view_script(view_script_filename, input_structure_filename, input_trajectory_filename,
             shown_frames, focus_frame, worst_fragment, jumping_atoms, notes)
         view_hint = f'To see the clearest jumps run:\n  cd {dirname(abspath(view_script_filename))} && vmd -e {basename(view_script_filename)}'
@@ -589,9 +594,25 @@ def compute_periodic_distances(
     return mdt.compute_distances(frame, pairs, periodic=True)[0]
 
 
+def compute_pair_distances(
+    positions: np.ndarray,
+    box_vectors: np.ndarray,
+    pairs: np.ndarray,
+    periodic_pairs: np.ndarray,
+) -> np.ndarray:
+    """Get the distance between the atoms of every pair.
+    Pairs marked in periodic_pairs use the closest periodic image and the rest use positions as they are.
+    """
+    distances = np.linalg.norm(positions[pairs[:, 1]] - positions[pairs[:, 0]], axis=1)
+    if periodic_pairs.any():
+        distances[periodic_pairs] = compute_periodic_distances(positions, box_vectors, pairs[periodic_pairs])
+    return distances
+
+
 def get_pair_scales(
     trajectory_filename: str,
     pairs: np.ndarray,
+    periodic_pairs: np.ndarray,
     snapshots: int,
 ) -> np.ndarray:
     """Find how much the distance of every pair usually changes from one frame to the next.
@@ -605,8 +626,8 @@ def get_pair_scales(
             xyz, _, _, boxes = reader.read(n_frames=2)
             # Trajectories with no box have no periodic boundaries, as a box full of zeros
             if boxes is None: boxes = np.zeros((2, 3, 3), dtype=np.float32)
-            previous_distances = compute_periodic_distances(xyz[0], boxes[0], pairs)
-            distances = compute_periodic_distances(xyz[1], boxes[1], pairs)
+            previous_distances = compute_pair_distances(xyz[0], boxes[0], pairs, periodic_pairs)
+            distances = compute_pair_distances(xyz[1], boxes[1], pairs, periodic_pairs)
             changes.append(np.abs(distances - previous_distances))
     scales = np.median(changes, axis=0)
     still_pairs = pairs[scales == 0]
@@ -703,9 +724,11 @@ def find_jumping_atoms(
     fragment: 'Selection',
     pairs: Optional[np.ndarray],
     jump_frame: int,
+    periodic: bool,
 ) -> 'Selection':
     """Find the atoms of the bonds which change the most in a jump, from the previous frame to the jump frame.
     Fragments with a single atom have no bonds, so the atom itself is returned.
+    Distances use the closest periodic image only if periodic is set, as in the test (inter-fragment distances do not).
     """
     if pairs is None: return fragment
     with mdt.formats.XTCTrajectoryFile(trajectory_filename) as reader:
@@ -713,8 +736,9 @@ def find_jumping_atoms(
         xyz, _, _, boxes = reader.read(n_frames=2)
     # Trajectories with no box have no periodic boundaries, as a box full of zeros
     if boxes is None: boxes = np.zeros((2, 3, 3), dtype=np.float32)
-    previous_distances = compute_periodic_distances(xyz[0], boxes[0], pairs)
-    distances = compute_periodic_distances(xyz[1], boxes[1], pairs)
+    periodic_pairs = np.full(len(pairs), periodic)
+    previous_distances = compute_pair_distances(xyz[0], boxes[0], pairs, periodic_pairs)
+    distances = compute_pair_distances(xyz[1], boxes[1], pairs, periodic_pairs)
     changes = np.abs(distances - previous_distances)
     biggest_changes = np.argsort(-changes)[:HIGHLIGHTED_BONDS]
     # Keep only bonds which change at least half as much as the bond which changes the most
