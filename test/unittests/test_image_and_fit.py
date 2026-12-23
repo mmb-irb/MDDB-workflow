@@ -5,7 +5,7 @@ import mdtraj as mdt
 import numpy as np
 import pytest
 from mddb_workflow.tools.image_and_fit import find_automatic_translation, find_layer_axis, put_fragments_in_box, XTC_PRECISION
-from mddb_workflow.tools.image_and_fit import fit_trajectory, check_fitted_trajectory
+from mddb_workflow.tools.image_and_fit import fit_trajectory, check_fitted_trajectory, find_no_jump_groups, no_jump
 from mddb_workflow.utils.structures import Structure
 from mddb_workflow.utils.auxiliar import InputError
 from mddb_workflow.utils.file import File
@@ -187,6 +187,39 @@ def test_fragments_in_box_keep_bonds(tmp_path):
             steps = np.rint(reader.read()[0][0].astype(np.float64) / XTC_PRECISION).astype(int)
         return np.concatenate([steps[oxygens + 1] - steps[oxygens], steps[oxygens + 2] - steps[oxygens]])
     assert np.array_equal(bond_steps(output_file), bond_steps(input_file))
+
+
+@pytest.mark.parametrize('box', [np.diag([6.0, 6.0, 6.0]), np.array([[6, 0, 0], [-2, 5.66, 0], [-2, -2.83, 4.9]])], ids=['cubic', 'octahedral'])
+@pytest.mark.parametrize('wrapped', [False, True], ids=['whole', 'wrapped'])
+def test_no_jump_swinging_molecules(tmp_path, box, wrapped):
+    """Two long molecules in contact stay whole and together when fitted to one end, even if the other end moves more than half box.
+    The box turns along with the coordinates. Molecules may also be split by the box boundaries in the input.
+    """
+    rng = np.random.default_rng(0)
+    length = 26
+    # Bonded atoms go back to the start, so the first atom of every molecule is far from its center
+    strand = np.array([(0.15 * i, 0, 0) for i in range(length)])
+    reference = np.concatenate([strand, strand[::-1] + [0, 0.4, 0]])
+    frames, boxes = [reference], [box]
+    for _ in range(50):
+        # Turn around the start of the first molecule, up to a half turn
+        rotation, box_rotation = random_rotation(rng), random_rotation(rng)
+        frames.append(reference @ rotation)
+        boxes.append(box @ box_rotation)
+    if wrapped: frames = frames[:1] + [wrap(positions, frame_box) for positions, frame_box in zip(frames[1:], boxes[1:])]
+    input_file, output_file = File(str(tmp_path / 'input.xtc')), File(str(tmp_path / 'output.xtc'))
+    with mdt.formats.XTCTrajectoryFile(input_file.path, 'w') as writer:
+        writer.write(np.array(frames, dtype=np.float32), box=np.array(boxes, dtype=np.float32))
+    atom_bonds = [[other for other in (atom - 1, atom + 1) if 0 <= other < 2 * length and other // length == atom // length]
+        for atom in range(2 * length)]
+    atom_groups, bond_tree = find_no_jump_groups(atom_bonds, SimpleNamespace(atom_count=2 * length))
+    no_jump(input_file, output_file, atom_groups, bond_tree=bond_tree)
+    with mdt.formats.XTCTrajectoryFile(output_file.path) as reader:
+        output_frames = reader.read()[0].astype(np.float64)
+    for positions in output_frames:
+        for molecule in (positions[:length], positions[length:]):
+            assert np.linalg.norm(np.diff(molecule, axis=0), axis=1).max() < 0.16
+        assert np.linalg.norm(positions[:length].mean(axis=0) - positions[length:].mean(axis=0)) < 0.41
 
 
 LAYER_BOXES = [THIN_RECTANGULAR_BOX, THIN_TRICLINIC_BOX, RECTANGULAR_BOX, TRICLINIC_BOX]

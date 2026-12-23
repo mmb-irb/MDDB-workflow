@@ -155,7 +155,7 @@ def image_and_fit(
         # LORE: We were using the Gromacs no-jump, but it decides every atom jump independently
         # LORE: Atoms of the same molecule could end in different periodic images when they moved around half box
         print(' Running no-jump')
-        atom_groups = find_no_jump_groups(topology_bonds, structure)
+        atom_groups, bond_tree = find_no_jump_groups(topology_bonds, structure)
         must_translate = translation != [0, 0, 0]
         if must_translate: print(f'  Translation: {translation[0]} {translation[1]} {translation[2]} nm')
         atom_residues = np.array([atom.residue_index for atom in structure.atoms])
@@ -166,7 +166,7 @@ def image_and_fit(
         # Input and output trajectories may be the same file so we write an intermediate file
         no_jump_trajectory_file = output_trajectory_file.get_prefixed_file('nojump.')
         no_jump(latest_trajectory, no_jump_trajectory_file, atom_groups,
-            translation=np.array(translation, dtype=np.float64), prepare_first_frame=prepare_first_frame)
+            translation=np.array(translation, dtype=np.float64), prepare_first_frame=prepare_first_frame, bond_tree=bond_tree)
         no_jump_trajectory_file.rename_to(output_trajectory_file)
         latest_trajectory = output_trajectory_file
 
@@ -210,9 +210,13 @@ def image_and_fit(
 # Auxiliar functions to aid in the automatic imaging process
 # Mostly made by Claude
 
-def find_no_jump_groups(atom_bonds: Optional[list[list[int]]], structure: 'Structure') -> np.ndarray:
+def find_no_jump_groups(
+    atom_bonds: Optional[list[list[int]]],
+    structure: 'Structure',
+) -> tuple[np.ndarray, Optional[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]]]:
     """Set the group of every atom for the no-jump step, as atoms in the same group move together.
     Molecules are used when there are bonds in the topology, and residues otherwise.
+    Return also the paths along bonds used to make molecules whole (see find_bond_tree), or None if residues are used.
     Bonds are not guessed here since guessing them requires the trajectory to be imaged already.
     """
     if atom_bonds and any(bonds == MISSING_BONDS for bonds in atom_bonds):
@@ -223,16 +227,12 @@ def find_no_jump_groups(atom_bonds: Optional[list[list[int]]], structure: 'Struc
         atom_residue_indices = np.empty(structure.atom_count, dtype=int)
         for residue in structure.residues:
             atom_residue_indices[residue.atom_indices] = residue.index
-        return atom_residue_indices
+        return atom_residue_indices, None
     if len(atom_bonds) != structure.atom_count:
         raise InputError(f'Topology bonds have {len(atom_bonds)} atoms, but the structure has {structure.atom_count} atoms')
     print('  No-jump groups: molecules from topology bonds')
-    pairs = np.array([(atom_index, bonded) for atom_index, bonds in enumerate(atom_bonds) for bonded in bonds], dtype=int)
-    pairs = pairs.reshape(-1, 2)
-    atom_count = structure.atom_count
-    graph = coo_matrix((np.ones(len(pairs), dtype=bool), (pairs[:, 0], pairs[:, 1])), shape=(atom_count, atom_count))
-    _, atom_molecules = connected_components(graph, directed=False)
-    return atom_molecules
+    bond_tree = find_bond_tree(atom_bonds, structure)
+    return bond_tree[0], bond_tree
 
 
 def periodic_mean(fractional: np.ndarray, groups: np.ndarray, group_count: int) -> np.ndarray:
@@ -282,11 +282,16 @@ def no_jump(
     atom_groups: np.ndarray,
     translation: np.ndarray = np.zeros(3),
     prepare_first_frame: Optional[Callable[[np.ndarray, np.ndarray], np.ndarray]] = None,
+    bond_tree: Optional[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = None,
 ):
     """Remove jumps across the box boundaries along the trajectory, keeping the first frame as it is.
     All frames may be translated, and the first frame may be changed before (e.g. to make residues whole).
-    In every frame, each atom is placed in the periodic image closest to where it would be if it moved like its group.
     The movement of every group is found from the previous frame, and it is chosen as the closest to the movement of the whole system.
+    If there is a bond tree (see find_bond_tree) then groups are its fragments: they are made whole along their bonds in every frame,
+    the first one included, and then every fragment is moved as a whole according to its center.
+    Atoms far from the center may move more than half box between frames (e.g. when fitted to a few residues the rest swings around),
+    so they can not be placed according to their own movement: part of the molecule would be left in another image from then on.
+    Without a bond tree each atom is placed in the periodic image closest to where it would be if it moved like its group.
     This way atoms of a group stay together even if they move around half box, and molecules broken in the input are fixed.
     Any box shape is supported since everything is done in box vector units.
     """
@@ -294,6 +299,7 @@ def no_jump(
         if trajectory_file.format != 'xtc':
             raise ValueError(f'No-jump is only supported for xtc trajectories: {trajectory_file.path}')
     group_count = atom_groups.max() + 1
+    group_sizes = np.bincount(atom_groups)
     all_atoms = np.zeros(len(atom_groups), dtype=int)
     previous_positions = None
     with mdt.formats.XTCTrajectoryFile(input_trajectory_file.path) as reader:
@@ -311,6 +317,8 @@ def no_jump(
                 positions = input_positions + translation
                 if previous_positions is None:
                     if prepare_first_frame: positions = prepare_first_frame(positions, box_vectors.astype(np.float64))
+                    if bond_tree and box_vectors.any():
+                        positions = make_fragments_whole(positions, box_vectors.astype(np.float64), bond_tree)
                     positions = keep_on_xtc_grid(input_positions, positions)
                     previous_positions = positions
                     output_xyz[i] = positions
@@ -318,10 +326,21 @@ def no_jump(
                 if not box_vectors.any():
                     raise InputError(f'Frame {step[i]} has no box, so jumps can not be removed')
                 box_vectors = box_vectors.astype(np.float64)
+                if bond_tree: positions = make_fragments_whole(positions, box_vectors, bond_tree)
                 displacements = (positions - previous_positions) @ np.linalg.inv(box_vectors)
+                # Fragments are whole in both frames, so the movement of their centers is just the mean and all their atoms move together
+                if bond_tree:
+                    centers = np.stack([np.bincount(atom_groups, weights=displacements[:, axis]) / group_sizes for axis in range(3)], axis=1)
+                    displacements = centers[atom_groups]
                 # Movement of the whole system, which may be large if the input was centered in every frame
                 system_displacement = periodic_mean(displacements, all_atoms, 1)
                 system_displacement = (system_displacement - closest_images(system_displacement, box_vectors))[0]
+                if bond_tree:
+                    jumps = closest_images(centers - system_displacement, box_vectors)[atom_groups]
+                    positions = keep_on_xtc_grid(input_positions, positions - jumps @ box_vectors)
+                    previous_positions = positions
+                    output_xyz[i] = positions
+                    continue
                 # Movement of every group, as close as possible to the movement of the whole system
                 group_displacements = periodic_mean(displacements - system_displacement, atom_groups, group_count)
                 group_displacements = system_displacement + group_displacements - closest_images(group_displacements, box_vectors)
@@ -398,6 +417,33 @@ def find_bond_tree(atom_bonds: list[list[int]], structure: 'Structure') -> tuple
     return atom_fragments, parents, order, block_ends
 
 
+def make_fragments_whole(
+    positions: np.ndarray,
+    box_vectors: np.ndarray,
+    bond_tree: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray],
+) -> np.ndarray:
+    """Make every bonded fragment whole, by placing every atom in the image closest to the previous atom in its path along bonds.
+    The first atom of every fragment is not moved. See find_bond_tree to get the bond tree.
+    """
+    _, parents, order, block_ends = bond_tree
+    # Atoms with a previous atom in their path, and where their blocks start in the sorted atoms
+    block_starts = np.flatnonzero(parents[order] != -1)
+    path_atoms = order[block_starts]
+    # Find the whole boxes which separate every atom from the previous atom in its path
+    # Every atom must be moved by the sum of boxes along its path, so the boxes of every atom are added to its whole block
+    # The sum along the sorted atoms gives the boxes to move every atom
+    fractional = (positions[path_atoms] - positions[parents[path_atoms]]) @ np.linalg.inv(box_vectors)
+    images = closest_images(fractional, box_vectors)
+    split = np.flatnonzero(images.any(axis=1))
+    positions = positions.copy()
+    if len(split) == 0: return positions
+    changes = np.zeros((len(order) + 1, 3))
+    np.add.at(changes, block_starts[split], images[split])
+    np.add.at(changes, block_ends[path_atoms[split]], -images[split])
+    positions[order] -= np.cumsum(changes[:-1], axis=0) @ box_vectors
+    return positions
+
+
 def put_fragments_in_box(
     input_trajectory_file: 'File',
     output_trajectory_file: 'File',
@@ -415,12 +461,8 @@ def put_fragments_in_box(
     for trajectory_file in [input_trajectory_file, output_trajectory_file]:
         if trajectory_file.format != 'xtc':
             raise ValueError(f'Putting fragments in the box is only supported for xtc trajectories: {trajectory_file.path}')
-    atom_fragments, parents, order, block_ends = find_bond_tree(atom_bonds, structure)
-    # Atoms with a previous atom in their path, and where their blocks start and end in the sorted atoms
-    path_atoms = order[parents[order] != -1]
-    path_parents = parents[path_atoms]
-    block_starts = np.flatnonzero(parents[order] != -1)
-    path_block_ends = block_ends[path_atoms]
+    bond_tree = find_bond_tree(atom_bonds, structure)
+    atom_fragments = bond_tree[0]
     center_atom_indices = center_selection.atom_indices
     centered_fragments = np.unique(atom_fragments[center_atom_indices])
     boxed_atom_indices = np.flatnonzero(~np.isin(atom_fragments, centered_fragments))
@@ -441,19 +483,8 @@ def put_fragments_in_box(
                 if not box_vectors.any():
                     raise InputError(f'Frame {step[i]} has no box, so fragments can not be put in the box')
                 input_positions, box_vectors = positions.astype(np.float64), box_vectors.astype(np.float64)
-                positions = input_positions.copy()
                 inverse_box = np.linalg.inv(box_vectors)
-                # Find the whole boxes which separate every atom from the previous atom in its path
-                # Every atom must be moved by the sum of boxes along its path, so the boxes of every atom are added to its whole block
-                # The sum along the sorted atoms gives the boxes to move every atom
-                fractional = (positions[path_atoms] - positions[path_parents]) @ inverse_box
-                images = closest_images(fractional, box_vectors)
-                split = np.flatnonzero(images.any(axis=1))
-                if len(split) > 0:
-                    changes = np.zeros((len(order) + 1, 3))
-                    np.add.at(changes, block_starts[split], images[split])
-                    np.add.at(changes, path_block_ends[split], -images[split])
-                    positions[order] -= np.cumsum(changes[:-1], axis=0) @ box_vectors
+                positions = make_fragments_whole(input_positions, box_vectors, bond_tree)
                 if len(center_atom_indices) > 0:
                     positions += box_vectors.sum(axis=0) / 2 - positions[center_atom_indices].mean(axis=0)
                 if boundary_axis is not None:

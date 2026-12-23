@@ -380,7 +380,8 @@ def process_input_files(
 
     # Fit only if the trajectory is not fitted already, when the fit is automatic
     # Without atoms to fit on (i.e. everything is PBC) there is nothing to fit
-    if fit == AUTOMATIC_FLAG:
+    automatic_fit = fit == AUTOMATIC_FLAG
+    if automatic_fit:
         fit = bool(center_selection) and not already_fitted
         print(f' Automatic fit: {fit}')
 
@@ -395,6 +396,12 @@ def process_input_files(
             filtered_trajectory_file, topology_bonds, provisional_structure, center_selection)
         print(f' Automatic image: {image}')
         self.cache.update(AUTO_IMAGE_FLAG, image)
+
+    # The imaging centers the system in the box, and boxes turn along with the coordinates in fitted trajectories
+    # Thus the previous fit is lost and the whole system would jump around, so the trajectory must be fitted again
+    if automatic_fit and image and already_fitted and not fit:
+        fit = True
+        print(' The trajectory was fitted already, but it must be fitted again after the imaging')
 
     # --- IMAGING AND FITTING ------------------------------------------------------------
 
