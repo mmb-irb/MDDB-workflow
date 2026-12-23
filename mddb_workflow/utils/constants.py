@@ -286,16 +286,37 @@ FORBIDDEN_DIRECTORY_CHARACTERS = ['.', ',', ';', ':', 'º', '/']
 XTC_PRECISION = 0.001
 
 # Default parameters
+# Maximum z-score of RMSD jumps for the trajectory integrity test to pass
+# This is for the reference framestep (ns), and it increases by 1 with every order of magnitude of the framestep
+# e.g. 9 for 10 ps, 10 for 100 ps, 11 for 1 ns
 DEFAULT_RMSD_CUTOFF = 9
-# How much better two groups of jumps fit the RMSD jumps than one for the trajectory integrity test to fail
-BIMODALITY_BIC_CUTOFF = 50
-# How many times bigger the average jump of the bigger group must be than the one of the smaller group
-# Fragments with many bonds have very regular jumps, so even tiny differences fit better as two groups
-BIMODALITY_SEPARATION_CUTOFF = 2
-# The same but for distances between molecules, which are not bonds and change much more irregularly
-# e.g. a ligand moves less while bound to the protein than while free
-# Whole molecules jumping across the box still give much bigger separations
-META_BIMODALITY_SEPARATION_CUTOFF = 3
+RMSD_CUTOFF_FRAMESTEP = 0.01
+# How much (nm) a single bond must change between two frames for the trajectory integrity test to fail
+# The z-score only tells if a jump is rare in its trajectory, not if it is big
+# Among many frames some thermal changes stand out from the rest although there is nothing wrong
+# e.g. a bond of a strained base changes 0.05 nm once in a RNA simulation with 370,000 frames, and Zn-S bonds reach 0.06 nm
+# In a true artifact some atom is far from its place, so some bond changes much more than bonds ever do in a simulation
+# The limit is for a single bond and not for the RMSD of all bonds, which would hide a single broken bond in a big molecule
+# DANI: Este límite hardcodeado no me gusta nada, pero posponemos el problema
+MIN_BOND_JUMP = 0.1
+# The trajectory integrity test always fails when a single bond changes more than this (nm) between two frames
+# With many jumps the z-score gets low, since the average and the standard deviation get bigger (e.g. below 9 if 5% of frames jump)
+# In 86 simulations from the database, from 1 ps to 10 ns between frames, bonds change up to 0.06 nm (0.33 nm in coarse grain)
+# while they change more than 4 nm when part of the molecule jumps a box
+# Bonds fluctuate much faster than the time between frames, so this does not depend on the framestep
+# It does not depend on the number of atoms either, since it is not an average
+MAX_BOND_JUMP = 1
+# How much (nm) the distance between the centers of two molecules may change between two frames when there is no box
+# This is for the reference framestep, and it increases by the same amount with every order of magnitude of the framestep
+# e.g. 1 nm for 10 ps, 2 nm for 100 ps, 3 nm for 1 ns
+# RNA strands in contact change up to 0.2 nm in 10 ps and 1.2 nm in 1 ns, and a free ligand 0.7 nm in 10 ps and 1.9 nm in 100 ps
+# while strands jumping a box change more than 5 nm
+MOLECULE_JUMP_CUTOFF = 1
+# The same when the framestep is missing in the inputs file
+UNKNOWN_FRAMESTEP_MOLECULE_JUMP_CUTOFF = 3
+# How many times more than usual a molecule must move from another when it jumps across the box boundaries
+# Molecules which usually move around half box between frames (e.g. a free ligand) can not be told apart from box jumps
+BOX_JUMP_RATIO = 4
 DEFAULT_INTERACTION_CUTOFF = 0.1
 
 # Set register cache flags

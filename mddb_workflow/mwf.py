@@ -1360,6 +1360,11 @@ class MD:
             return self._trajectory_integrity
         # Otherwise we must find the value
         skipped_first_frames, skipped_last_frames = self.input_skip_frames or (0, 0)
+        # Frames in a trajectory sample are spread along the whole trajectory, so there is more time between them
+        framestep = self.project.input_framestep
+        if framestep and self.project.sample_trajectory and self.remote:
+            step, _ = calculate_frame_step(self.remote.snapshots, self.project.sample_trajectory)
+            framestep *= step
         self._trajectory_integrity = check_trajectory_integrity(
             input_structure_filename=self.structure_file.path,
             input_trajectory_filename=self.trajectory_file.path,
@@ -1374,6 +1379,7 @@ class MD:
             standard_deviations_cutoff=self.project.rmsd_cutoff,
             update_image=self.update_image_input,
             snapshots=self.snapshots,
+            framestep=framestep,
             md_index=self.index,
             skipped_frames=skipped_first_frames,
             skipped_last_frames=skipped_last_frames,
@@ -1720,6 +1726,7 @@ class Project:
             rmsd_cutoff (float):
                 Set the cutoff for the RMSD sudden jumps analysis to fail.
                 This cutoff stands for the number of standard deviations away from the mean an RMSD value is to be.
+                It is the cutoff for a framestep of 10 ps, and it increases by 1 with every order of magnitude of the framestep.
             interaction_cutoff (float):
                 Set the cutoff for the interactions analysis to fail.
                 This cutoff stands for percent of the trajectory where the interaction happens (from 0 to 1).

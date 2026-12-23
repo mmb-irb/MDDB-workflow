@@ -42,7 +42,7 @@ def test_jumping_atoms(tmp_path, box):
     with mdt.formats.XTCTrajectoryFile(str(tmp_path / 'trajectory.xtc'), 'w') as writer:
         writer.write(positions, box=None if box is None else np.repeat(box[np.newaxis], 2, axis=0))
     pairs = np.array([[0, 1], [1, 2]])
-    jumping_atoms = find_jumping_atoms(str(tmp_path / 'trajectory.xtc'), Selection([0, 1, 2]), pairs, jump_frame=1, periodic=True)
+    jumping_atoms = find_jumping_atoms(str(tmp_path / 'trajectory.xtc'), Selection([0, 1, 2]), pairs, jump_frame=1)
     assert jumping_atoms.atom_indices == [1, 2]
 
 

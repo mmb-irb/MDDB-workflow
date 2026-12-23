@@ -3,56 +3,45 @@ import pytraj as pt
 import numpy as np
 import math
 import sys
+from types import SimpleNamespace
 from os.path import abspath, relpath, dirname, basename
 
 # Visual output tools
 from tqdm import tqdm
 import plotext as plt
-from scipy import special
 
-from mddb_workflow.utils.auxiliar import delete_previous_log, reprint, TestFailure, InputsUpdated, warn, fail
+from mddb_workflow.utils.auxiliar import delete_previous_log, reprint, TestFailure, InputsUpdated, warn, fail, MISSING_BONDS
 from mddb_workflow.utils.auxiliar import round_to_hundredths
-from mddb_workflow.utils.constants import TRAJECTORY_INTEGRITY_FLAG, BIMODALITY_BIC_CUTOFF, BIMODALITY_SEPARATION_CUTOFF
-from mddb_workflow.utils.constants import META_BIMODALITY_SEPARATION_CUTOFF, XTC_PRECISION
+from mddb_workflow.utils.constants import TRAJECTORY_INTEGRITY_FLAG, XTC_PRECISION, MIN_BOND_JUMP, MAX_BOND_JUMP, BOX_JUMP_RATIO
+from mddb_workflow.utils.constants import RMSD_CUTOFF_FRAMESTEP, MOLECULE_JUMP_CUTOFF, UNKNOWN_FRAMESTEP_MOLECULE_JUMP_CUTOFF
 from mddb_workflow.utils.constants import COLOR_END
 from mddb_workflow.utils.pyt_spells import get_pytraj_trajectory
 from mddb_workflow.utils.mdt_spells import iterate_xtc_frames, unrotate_box
 from mddb_workflow.utils.selections import Selection
 from mddb_workflow.analyses.mindist import remove_view_script, MIN_FOCUS_SIZE
 from mddb_workflow.tools.generate_topology import format_selection
+from mddb_workflow.tools.image_and_fit import closest_images, find_bond_tree, make_fragments_whole
 from mddb_workflow.utils.type_hints import *
 
 # Number of bonds which change the most in the biggest jump to be highlighted in the VMD script
 HIGHLIGHTED_BONDS = 5
-
-# Number of jumps of each group to be shown in the VMD script when jumps are split in two groups
-SHOWN_JUMPS_PER_GROUP = 10
 
 # Number of frames shown before and after the biggest jump in the VMD script
 SHOWN_FRAMES_AROUND_JUMP = 10
 
 # With fewer jumps than this the test is not done
 MIN_JUMPS = 3
-# With fewer jumps than this the bimodality check is not done, since two groups of jumps can not be told apart
-MIN_BIMODALITY_JUMPS = 10
-
-# Number of jumps along the trajectory used to find how much every pair of atoms usually changes its distance
-SCALE_SAMPLED_JUMPS = 100
-
-# Fitting two groups of jumps starts with these fractions of the biggest jumps in the bigger group
-# Several starts are tried since the fit may get stuck depending on where it starts
-TWO_GROUPS_START_FRACTIONS = [0.01, 0.05, 0.2, 0.5]
-# The fit stops when the log likelihood improves less than this
-TWO_GROUPS_TOLERANCE = 1e-3
-TWO_GROUPS_MAX_ITERATIONS = 1000
 
 # Number of failed fragments to be shown in the logs, since there may be thousands
 SHOWN_FAILED_FRAGMENTS = 3
 
+# Number of time jumps to be shown in the logs
+SHOWN_TIME_JUMPS = 5
+
 # The meta-fragment is not a real molecule, so it must be explained when it fails
 META_FRAGMENT_NAME = 'Inter-fragment distances'
-META_FRAGMENT_EXPLANATION = ('Note that "Inter-fragment distances" is not a real molecule, but the first atom of every molecule not under PBC.'
-    ' Its distances are between the first atom of every molecule and the next one, without periodic images, so they should not change suddenly.'
+META_FRAGMENT_EXPLANATION = ('Note that "Inter-fragment distances" is not a real molecule, but all molecules not under PBC.'
+    ' Its distances are between the center of every molecule and the next one, without periodic images, so they should not change suddenly.'
     ' If they do, then whole molecules jumped at once (e.g. across the box boundaries).')
 
 # Check if the output is going to a terminal or not
@@ -64,6 +53,47 @@ is_terminal = sys.stdout.isatty()
 # However, after a deep study, it was observed that simulations with similar features may show very different RMSD jumps
 # For this reason now we comptue RMSD jumps along the whole trajectory and check that the biggest jump is not an outlier
 # The outlier is defined according to how many times the standard deviation far from the mean is a value
+
+def scale_cutoff(cutoff: float, framestep: Optional[float]) -> float:
+    """Increase the z-score cutoff by 1 with every order of magnitude of the framestep (ns).
+    The more time between frames the more irregular jumps are.
+    The cutoff is not changed if the framestep is missing or shorter than the reference framestep.
+    """
+    if not framestep: return cutoff
+    return cutoff + max(0, math.log10(framestep / RMSD_CUTOFF_FRAMESTEP))
+
+
+def scale_molecule_jump_cutoff(framestep: Optional[float]) -> float:
+    """Get how much (nm) the distance between two molecules may change from one frame to the next, according to the framestep (ns).
+    The more time between frames the more molecules move, so the cutoff increases with every order of magnitude of the framestep.
+    """
+    if not framestep: return UNKNOWN_FRAMESTEP_MOLECULE_JUMP_CUTOFF
+    return MOLECULE_JUMP_CUTOFF * scale_cutoff(1, framestep)
+
+
+def find_time_jumps(times: np.ndarray) -> list[int]:
+    """Find frames after which the time goes back or changes very differently from the usual (e.g. trajectories joined together).
+    Return the 1-based number of the frame before every jump.
+    """
+    steps = np.diff(times.astype(np.float64))
+    usual_step = np.median(steps)
+    # Times are saved with simple precision, so they are rounded in very long trajectories
+    rounding = 2 * np.spacing(np.abs(times).max().astype(np.float32))
+    tolerance = max(abs(usual_step) / 2, rounding)
+    return [int(index) + 1 for index in np.flatnonzero(np.abs(steps - usual_step) > tolerance)]
+
+
+def warn_time_jumps(times: np.ndarray):
+    """Warn if times in the trajectory show sudden jumps.
+    Times are not always reliable, so this is only shown in the logs: it is not saved in the register, thus it does not reach the database.
+    """
+    time_jumps = find_time_jumps(times)
+    if not time_jumps: return
+    examples = [f'  Frames {frame} and {frame + 1}: {times[frame - 1]:.10g} ps -> {times[frame]:.10g} ps' for frame in time_jumps[:SHOWN_TIME_JUMPS]]
+    if len(time_jumps) > SHOWN_TIME_JUMPS: examples.append('  etc.')
+    warn(f'There are {len(time_jumps)} sudden time jumps in the trajectory, which usually change {np.median(np.diff(times)):.10g} ps between frames'
+        ' (1-based numeration).\n Some frames may be missing or different trajectories may be joined.\n' + '\n'.join(examples))
+
 
 def check_trajectory_integrity(
     input_structure_filename: str,
@@ -82,6 +112,8 @@ def check_trajectory_integrity(
     # Set the image as true in the inputs file if it was automatic and the trajectory was not imaged
     update_image: Callable,
     snapshots: int,
+    # Time between frames (ns) from the inputs file, which may be missing
+    framestep: Optional[float],
     # Used only to suggest how to skip non-equilibrated frames
     md_index: int,
     skipped_frames: int,
@@ -184,23 +216,24 @@ def check_trajectory_integrity(
     # Merge all fragments together
     all_fragments = bonded_fragments | unbonded_fragments
 
-    # Meta-fragment: one representative atom (first) per real non-PBC fragment
+    # Meta-fragment: all real non-PBC fragments
     # Catches whole-fragment jumps that intra-fragment bond distances cannot see
-    # Its distances do not use periodic images, so a fragment jumping a whole box vector is caught too
+    # Its distances are between the centers of fragments, since the ends of flexible molecules move a lot on their own
+    # They do not use periodic images, so a fragment jumping a whole box vector is caught too
     non_pbc_fragments = [fragment for fragment in all_fragments.values() if not fragment.intersection(pbc_selection)]
     if len(non_pbc_fragments) >= 2:
-        header_atoms_indices = [fragment.atom_indices[0] for fragment in non_pbc_fragments]
-        meta_fragment = structure.select_atom_indices(header_atoms_indices)
-        unbonded_fragments[META_FRAGMENT_NAME] = meta_fragment
-        all_fragments[META_FRAGMENT_NAME] = meta_fragment
+        all_fragments[META_FRAGMENT_NAME] = structure.select_atom_indices(
+            [atom_index for fragment in non_pbc_fragments for atom_index in fragment.atom_indices])
 
     print(f'Checking trajectory integrity ({len(all_fragments)} fragments)')
-    check_bimodal = snapshots - 1 >= MIN_BIMODALITY_JUMPS
-    if not check_bimodal: print(f' There are less than {MIN_BIMODALITY_JUMPS} jumps, so the bimodality is not checked')
+    standard_deviations_cutoff = scale_cutoff(standard_deviations_cutoff, framestep)
+    framestep_label = f'{framestep} ns' if framestep else 'missing in the inputs file'
+    print(f' Z-score cutoff: {round_to_hundredths(standard_deviations_cutoff)} (framestep: {framestep_label})')
 
     # Read the trajectory frame by frame with boxes as they are in the file
     # MDtraj would rebuild them not rotated, which is wrong for fitted trajectories
-    frames = iterate_xtc_frames(input_trajectory_filename)
+    times = []
+    frames = iterate_xtc_frames(input_trajectory_filename, times)
 
     # Save the previous frame every time
     previous_positions, previous_box = next(frames)
@@ -254,23 +287,24 @@ def check_trajectory_integrity(
     pairs_per_fragment = [len(fragment_bond_pairs[name]) for name in paired_fragment_names]
     fragment_starts = np.cumsum([0] + pairs_per_fragment[:-1])
     all_pairs = np.concatenate([fragment_bond_pairs[name] for name in paired_fragment_names])
-    # Bond distances use the closest periodic image, so a molecule split by the box boundaries keeps its bond distances
-    # Inter-fragment distances do not, so a molecule jumping across the box boundaries is caught
-    periodic_pairs = np.concatenate([np.full(len(fragment_bond_pairs[name]), name != META_FRAGMENT_NAME)
-        for name in paired_fragment_names])
-
-    # Every pair changes its distance by a different amount (e.g. rigid and flexible bonds)
-    # If changes are summed as they are then jumps of the whole fragment have no simple shape
-    # So for the bimodality check every change is divided by how much its pair usually changes
-    squared_pair_scales = get_pair_scales(input_trajectory_filename, all_pairs, periodic_pairs, snapshots) ** 2
 
     # Compute distances for the first frame so the loop always has a previous reference
-    previous_distances = compute_pair_distances(previous_positions, previous_box, all_pairs, periodic_pairs)
+    # They use the closest periodic image, so a molecule split by the box boundaries keeps its bond distances
+    previous_distances = compute_periodic_distances(previous_positions, previous_box, all_pairs)
+
+    # Whole molecules jumping are searched apart, since distances between molecules change much more irregularly than bonds
+    molecule_jump_finder = None
+    if len(non_pbc_fragments) >= 2:
+        molecule_jump_cutoff = scale_molecule_jump_cutoff(framestep)
+        if not previous_box.any(): print(f' Cutoff for distances between molecules: {round_to_hundredths(molecule_jump_cutoff * 10)} Å')
+        molecule_jump_finder = MoleculeJumpFinder(non_pbc_fragments, structure, molecule_jump_cutoff)
+        molecule_jump_finder.add_frame(previous_positions, previous_box)
 
     # Save all RMSD jumps
     # Jumps of fragments with pairs are saved as one array per frame, with one value per fragment
     paired_rmsd_jumps = []
-    paired_scaled_jumps = []
+    # Save also the biggest change of a single pair in every jump
+    paired_biggest_changes = []
     single_atom_rmsd_jumps = {fragment_name: [] for fragment_name in single_atom_fragment_names}
 
     # Initialize progress bar first
@@ -280,13 +314,13 @@ def check_trajectory_integrity(
     for positions, box_vectors in pbar:
 
         # Compute bond distance RMSD between consecutive frames for all fragments with pairs at once
-        current_distances = compute_pair_distances(positions, box_vectors, all_pairs, periodic_pairs)
+        current_distances = compute_periodic_distances(positions, box_vectors, all_pairs)
         squared_differences = (current_distances - previous_distances) ** 2
         squared_sums = np.add.reduceat(squared_differences, fragment_starts)
         paired_rmsd_jumps.append(np.sqrt(squared_sums / pairs_per_fragment))
-        scaled_squared_sums = np.add.reduceat(squared_differences / squared_pair_scales, fragment_starts)
-        paired_scaled_jumps.append(np.sqrt(scaled_squared_sums / pairs_per_fragment))
+        paired_biggest_changes.append(np.sqrt(np.maximum.reduceat(squared_differences, fragment_starts)))
         previous_distances = current_distances
+        if molecule_jump_finder: molecule_jump_finder.add_frame(positions, box_vectors)
 
         # If the fragment has a single atom then its RMSD is just how much it moved
         # Boxes are not used here, so jumps across the boundaries are also caught
@@ -298,14 +332,16 @@ def check_trajectory_integrity(
         # Update the previous frame as the current one
         previous_positions = positions
 
+    warn_time_jumps(np.array(times))
+
     # Gather the RMSD jumps of every fragment
     paired_rmsd_jumps = np.array(paired_rmsd_jumps)
     fragment_rmsd_jumps = {name: paired_rmsd_jumps[:, i] for i, name in enumerate(paired_fragment_names)}
     fragment_rmsd_jumps.update(single_atom_rmsd_jumps)
-    paired_scaled_jumps = np.array(paired_scaled_jumps)
-    fragment_scaled_jumps = {name: paired_scaled_jumps[:, i] for i, name in enumerate(paired_fragment_names)}
-    # Single atoms have no pairs so their jumps are used as they are
-    fragment_scaled_jumps.update({name: np.array(jumps) for name, jumps in single_atom_rmsd_jumps.items()})
+
+    # Bonds have their own limits, but this makes no sense for pairs of atoms which are not bonded
+    paired_biggest_changes = np.array(paired_biggest_changes)
+    bond_biggest_changes = {name: paired_biggest_changes[:, i] for i, name in enumerate(paired_fragment_names) if name in bonded_fragments}
 
     # Check all fragments and store their test result here before issuing the final report
     fragment_reports = []
@@ -317,7 +353,21 @@ def check_trajectory_integrity(
     for fragment_name, fragment in all_fragments.items():
         show_logs = failed_fragments < SHOWN_FAILED_FRAGMENTS
 
-        # get the results
+        # Whole molecules jumping
+        if fragment_name == META_FRAGMENT_NAME:
+            molecule_jumps, jump_sizes = molecule_jump_finder.find_jumps()
+            if len(molecule_jumps) > 0:
+                failed_fragments += 1
+                if show_logs: print(f' FAIL: Whole molecules jump in {len(molecule_jumps)} frames,'
+                    f' the first time between frames {molecule_jumps[0]} and {molecule_jumps[0] + 1} (1-based numeration)')
+            fragment_reports.append({
+                'name': fragment_name, 'score': 0, 'frame': molecule_jumps[0] if len(molecule_jumps) > 0 else 0,
+                'outliers': len(molecule_jumps), 'bypass': 0, 'molecule_jumps': len(molecule_jumps), 'bond_jumps': 0,
+                'jumps': jump_sizes,
+            })
+            continue
+
+        # Get the results
         rmsd_jumps = fragment_rmsd_jumps[fragment_name]
 
         # Skip fragments for which no metric could be computed (single atoms with no pairs)
@@ -325,6 +375,8 @@ def check_trajectory_integrity(
         # the fragment — likely a cofactor or ligand fully bonded to another fragment in the topology
         if len(rmsd_jumps) == 0:
             raise RuntimeError(f'Fragment "{fragment_name}" could not be analyzed')
+
+        biggest_changes = bond_biggest_changes.get(fragment_name, None)
 
         # Capture outliers
         # If we capture more than 5 we stop searching
@@ -357,6 +409,8 @@ def check_trajectory_integrity(
                 if i - 1 == bypassed_frames:
                     bypassed_frames += 1
                     continue
+                # Small changes may stand out from the rest, but they are not artifacts unless some bond changes a lot
+                if biggest_changes is not None and biggest_changes[i - 1] < MIN_BOND_JUMP: continue
                 # If we are no long bypassing frist frames then outliers mean the test has failed
                 # But don't kill the check just yet
                 if show_logs and outliers_count < 4:
@@ -365,35 +419,16 @@ def check_trajectory_integrity(
                     print(' etc...')
                 outliers_count += 1
 
-        # A jump which breaks the fragment for good leaves big jumps in all the following frames
-        # These jumps make the standard deviation bigger and then the first jump does not stand out in the z score
-        # However, the RMSD jumps are then split in two groups: before and after the break
-        # The same happens when a region jumps and comes back repeatedly along the trajectory
-        # So we also check if two groups of jumps fit the jumps much better than one
-        # Jumps are not in the same order than in time, so a region which jumps and comes back repeatedly is also caught
-        scaled_jumps = fragment_scaled_jumps[fragment_name]
-        bimodality_score, bigger_probabilities, group_means, separation = None, None, None, None
-        if check_bimodal:
-            bimodality_score, bigger_probabilities, group_means = check_bimodality(scaled_jumps)
-            separation = math.sqrt(group_means[1] / group_means[0])
-        bimodal_frames = 0
-        is_meta_fragment = fragment_name == META_FRAGMENT_NAME
-        separation_cutoff = META_BIMODALITY_SEPARATION_CUTOFF if is_meta_fragment else BIMODALITY_SEPARATION_CUTOFF
-        if check_bimodal and bimodality_score > BIMODALITY_BIC_CUTOFF and separation > separation_cutoff:
-            # Find the frames in the group of bigger jumps
-            bigger_group_frames = np.where(bigger_probabilities > 0.5)[0] + 1
-            # If bigger jumps are all in the first frames then these frames are not equilibrated
-            if bigger_group_frames[-1] == len(bigger_group_frames):
-                bypassed_frames = max(bypassed_frames, len(bigger_group_frames))
-            else:
-                bimodal_frames = len(bigger_group_frames)
-                first_frame = bigger_group_frames[0]
-                if show_logs:
-                    print(f' FAIL: RMSD jumps in fragment "{fragment_name}" are split in two groups'
-                        f' (bimodality score = {round_to_hundredths(bimodality_score)}, separation = {round_to_hundredths(separation)}).'
-                        f' {bimodal_frames} jumps are in the group of bigger jumps, the first one between frames {first_frame} and {first_frame + 1}')
+        # When there are many jumps the average and the standard deviation are bigger, so jumps do not stand out in the z-score
+        # e.g. a region which jumps and comes back repeatedly along the trajectory
+        # So bonds have a rigid limit as well, which does not depend on the rest of jumps
+        bond_jumps = np.flatnonzero(biggest_changes > MAX_BOND_JUMP) + 1 if biggest_changes is not None else []
+        if len(bond_jumps) > 0:
+            outliers_count = max(outliers_count, len(bond_jumps))
+            if show_logs: print(f' FAIL: Some bond in fragment "{fragment_name}" changes more than {MAX_BOND_JUMP * 10:g} Å'
+                f' in {len(bond_jumps)} frames, the first time between frames {bond_jumps[0]} and {bond_jumps[0] + 1} (1-based numeration)')
 
-        if outliers_count > 0 or bimodal_frames > 0: failed_fragments += 1
+        if outliers_count > 0: failed_fragments += 1
 
         # Save the report for this fragment
         fragment_reports.append({
@@ -402,14 +437,9 @@ def check_trajectory_integrity(
             'frame': max_z_score_frame,
             'outliers': outliers_count,
             'bypass': bypassed_frames,
-            'bimodality': bimodality_score,
-            'separation': separation,
-            'separation_cutoff': separation_cutoff,
-            'bimodal_frames': bimodal_frames,
+            'molecule_jumps': 0,
+            'bond_jumps': len(bond_jumps),
             'jumps': rmsd_jumps,
-            'scaled_jumps': scaled_jumps,
-            'bigger_probabilities': bigger_probabilities,
-            'group_means': group_means,
         })
 
     hidden_fragments = failed_fragments - SHOWN_FAILED_FRAGMENTS
@@ -417,7 +447,7 @@ def check_trajectory_integrity(
 
     # If there was any outliers or any bypassed frames then the test has failed
     # LORE: Back in the day having bypassed frames was not a test failure, but now it is
-    any_outliers = any(report['outliers'] > 0 or report['bimodal_frames'] > 0 for report in fragment_reports)
+    any_outliers = any(report['outliers'] > 0 for report in fragment_reports)
     any_bypassed_frames = any(report['bypass'] > 0 for report in fragment_reports)
 
     # If the test has failed then display a full report
@@ -432,8 +462,7 @@ def check_trajectory_integrity(
             max_z_score_frame = report['frame']
             outliers = report['outliers']
             bypassed_frames = report['bypass']
-            bimodal_frames = report['bimodal_frames']
-            passed = outliers == 0 and bypassed_frames == 0 and bimodal_frames == 0
+            passed = outliers == 0 and bypassed_frames == 0
             # If the fragment has no problems
             if passed:
                 passed_count += 1
@@ -441,81 +470,62 @@ def check_trajectory_integrity(
             # If the fragment failed to pass the test
             if shown_count == SHOWN_FAILED_FRAGMENTS: continue
             shown_count += 1
-            bimodality_text = '' if report['bimodality'] is None else (
-                f', a bimodality score of {round_to_hundredths(report["bimodality"])}'
-                f' and a separation of {round_to_hundredths(report["separation"])}')
+            if report['molecule_jumps'] > 0:
+                fail(f'"{name}" FAILED since whole molecules jump{COLOR_END}')
+                print(f' Frames with jumps: {report["molecule_jumps"]}')
+                continue
             fail(f'Fragment "{name}" FAILED with a maximum z-score of {max_z_score}'
-                 f' reported between frames {max_z_score_frame} and {max_z_score_frame + 1}'
-                 f'{bimodality_text}{COLOR_END}')
+                 f' reported between frames {max_z_score_frame} and {max_z_score_frame + 1}{COLOR_END}')
             if outliers > 0: print(f' Outliers: {outliers}')
-            if bimodal_frames > 0: print(f' Frames in the group of bigger jumps: {bimodal_frames}')
+            if report['bond_jumps'] > 0: print(f' Frames with some bond changing more than {MAX_BOND_JUMP * 10:g} Å: {report["bond_jumps"]}')
             if bypassed_frames > 0: print(f' Bypassed frames: {bypassed_frames}')
         hidden_fragments = len(fragment_reports) - passed_count - shown_count
         if hidden_fragments > 0: print(f'(and {hidden_fragments} failed fragments more)')
         print(f'{passed_count} other fragments PASSED')
         print('*The z-score of a value means how many times the standard deviation away it is from the average')
-        print('*The bimodality score means how much better two groups of jumps fit the jumps than one (BIC difference)')
-        print('*The separation means how many times bigger the jumps of the bigger group are on average')
-        print('*The bimodality only fails when both the bimodality score and the separation are above their cutoffs')
-        print('*Jumps of every bond are measured relative to how much that bond usually changes, so rigid and flexible bonds count the same')
 
         # Find the worst fragment
-        # Show the most bimodal fragment if any, since its jumps may not stand out in the z score
-        bimodal_reports = [report for report in fragment_reports if report['bimodal_frames'] > 0]
-        if bimodal_reports:
-            worst_report = max(bimodal_reports, key=lambda report: report['bimodality'])
-        elif any_outliers:
-            worst_report = max(fragment_reports, key=lambda report: report['score'])
+        # Show first fragments over the rigid limits, since their jumps may not stand out in the z score
+        if any_outliers:
+            outlier_reports = [report for report in fragment_reports if report['outliers'] > 0]
+            worst_report = max(outlier_reports, key=lambda report: (report['molecule_jumps'] > 0, report['bond_jumps'] > 0, report['score']))
         else:
             worst_report = max(fragment_reports, key=lambda report: report['bypass'])
 
         # Write a VMD script for the user to see the jumps of the worst fragment
         # This is not part of the warning since it is only useful for the workflow user
         worst_fragment = all_fragments[worst_report['name']]
-        worst_pairs = fragment_bond_pairs[worst_report['name']]
         is_meta_fragment = worst_report['name'] == META_FRAGMENT_NAME
         notes = []
-        # If jumps are split in two groups then show some typical jumps of each group
-        # Jumps of the same group may be anywhere along the trajectory, so they are not shown in time order
-        # Every jump is shown with two frames: the frame before the jump and the frame after it
-        if worst_report['bimodal_frames'] > 0:
-            smaller_jump_frames, bigger_jump_frames = pick_typical_jumps(worst_report)
-            shown_frames = [frame for jump_frame in smaller_jump_frames + bigger_jump_frames for frame in (jump_frame - 1, jump_frame)]
-            # Highlight the bonds which change the most in the most typical jump of the bigger group
-            jump_frame = bigger_jump_frames[0]
-            focus_frame = 2 * len(smaller_jump_frames)
-            smaller_count = 2 * len(smaller_jump_frames)
-            notes.append(f'Frames 0 to {smaller_count - 1} are {len(smaller_jump_frames)} typical jumps of the group of smaller jumps')
-            notes.append(f'Frames {smaller_count} to {len(shown_frames) - 1} are {len(bigger_jump_frames)} typical jumps of the group of bigger jumps')
-            notes.append('Every jump is shown as two frames: before and after the jump. Jumps are not in time order')
-            notes.append(f'Trajectory frames: {" ".join(str(frame) for frame in shown_frames)}')
-            jumps_description = (f'{worst_report["bimodal_frames"]} jumps are in the group of bigger jumps'
-                f' (e.g. between frames {jump_frame - 1} and {jump_frame}).')
-        # Otherwise show the biggest jump
-        else:
-            # Frame after the biggest jump, starting at 0
-            jump_frame = int(np.argmax(worst_report['jumps'])) + 1
-            # Show some frames before the jump and the same number of frames after it, as long as they exist
-            last_frame = len(worst_report['jumps'])
-            shown_frames = list(range(max(jump_frame - SHOWN_FRAMES_AROUND_JUMP, 0),
-                min(jump_frame + SHOWN_FRAMES_AROUND_JUMP - 1, last_frame) + 1))
-            focus_frame = shown_frames.index(jump_frame - 1)
-            notes.append(f'Frames {shown_frames[0]} to {shown_frames[-1]} are loaded as frames 0 to {len(shown_frames) - 1}')
-            notes.append(f'The jump is between frames {focus_frame} and {focus_frame + 1}')
-            jumps_description = f'Its biggest jump is between frames {jump_frame - 1} and {jump_frame}.'
-        notes.append('The fragment is shown in yellow licorice and the atoms of the bonds which change the most in CPK')
+        # Show the biggest jump
+        # Frame after the biggest jump, starting at 0
+        jump_frame = int(np.argmax(worst_report['jumps'])) + 1
+        # Show some frames before the jump and the same number of frames after it, as long as they exist
+        last_frame = len(worst_report['jumps'])
+        shown_frames = list(range(max(jump_frame - SHOWN_FRAMES_AROUND_JUMP, 0),
+            min(jump_frame + SHOWN_FRAMES_AROUND_JUMP - 1, last_frame) + 1))
+        focus_frame = shown_frames.index(jump_frame - 1)
+        notes.append(f'Frames {shown_frames[0]} to {shown_frames[-1]} are loaded as frames 0 to {len(shown_frames) - 1}')
+        notes.append(f'The jump is between frames {focus_frame} and {focus_frame + 1}')
+        jumps_description = f'Its biggest jump is between frames {jump_frame - 1} and {jump_frame}.'
+        jumping_label = 'the molecule which jumps' if is_meta_fragment else 'the atoms of the bonds which change the most'
+        notes.append(f'The fragment is shown in yellow licorice and {jumping_label} in CPK')
         if is_meta_fragment: notes.append(META_FRAGMENT_EXPLANATION)
-        jumping_atoms = find_jumping_atoms(input_trajectory_filename, worst_fragment, worst_pairs, jump_frame, periodic=not is_meta_fragment)
+        jumping_atoms = molecule_jump_finder.find_jumping_molecule(jump_frame) if is_meta_fragment else \
+            find_jumping_atoms(input_trajectory_filename, worst_fragment, fragment_bond_pairs[worst_report['name']], jump_frame)
         write_view_script(view_script_filename, input_structure_filename, input_trajectory_filename,
             shown_frames, focus_frame, worst_fragment, jumping_atoms, notes)
         view_hint = f'To see the clearest jumps run:\n  cd {dirname(abspath(view_script_filename))} && vmd -e {basename(view_script_filename)}'
 
         # Describe the worst fragment and its jumps in the warning
         failed_count = len(fragment_reports) - passed_count
-        description = (f'{failed_count} of {len(fragment_reports)} fragments failed. The worst one is "{worst_report["name"]}"'
-            f', with a maximum z-score of {round_to_hundredths(worst_report["score"])} (cutoff {standard_deviations_cutoff})'
-            f', a bimodality score of {round_to_hundredths(worst_report["bimodality"])} (cutoff {BIMODALITY_BIC_CUTOFF})'
-            f' and a separation of {round_to_hundredths(worst_report["separation"])} (cutoff {worst_report["separation_cutoff"]})')
+        description = f'{failed_count} of {len(fragment_reports)} fragments failed. The worst one is "{worst_report["name"]}"'
+        if worst_report['molecule_jumps'] > 0:
+            description += f', since whole molecules jump in {worst_report["molecule_jumps"]} frames'
+        else:
+            description += f', with a maximum z-score of {round_to_hundredths(worst_report["score"])} (cutoff {round_to_hundredths(standard_deviations_cutoff)})'
+            if worst_report['bond_jumps'] > 0:
+                description += f', and some bond changing more than {MAX_BOND_JUMP * 10:g} Å in {worst_report["bond_jumps"]} frames'
         if worst_report['bypass'] > 0:
             description += f', and {worst_report["bypass"]} bypassed frames at the beginning'
         description += f'.\n{jumps_description}'
@@ -594,129 +604,81 @@ def compute_periodic_distances(
     return mdt.compute_distances(frame, pairs, periodic=True)[0]
 
 
-def compute_pair_distances(
-    positions: np.ndarray,
-    box_vectors: np.ndarray,
-    pairs: np.ndarray,
-    periodic_pairs: np.ndarray,
-) -> np.ndarray:
-    """Get the distance between the atoms of every pair.
-    Pairs marked in periodic_pairs use the closest periodic image and the rest use positions as they are.
+def get_closest_vectors(vectors: np.ndarray, box_vectors: np.ndarray) -> np.ndarray:
+    """Get the shortest periodic image of every vector, or the same vectors if there is no box."""
+    if not box_vectors.any(): return vectors
+    return vectors - closest_images(vectors @ np.linalg.inv(box_vectors), box_vectors) @ box_vectors
+
+
+class MoleculeJumpFinder:
+    """Find whole molecules jumping from one frame to the next.
+    With a box, these are molecules jumping across its boundaries, i.e. moving a whole box vector.
+    Without a box, these are molecules whose distance to the previous molecule changes more than a cutoff (nm).
+    The movement of every molecule is measured from the previous molecule in the list, so it does not matter if the whole system moves.
+    Centers of whole molecules are used, since the ends of flexible molecules may move a lot on their own.
     """
-    distances = np.linalg.norm(positions[pairs[:, 1]] - positions[pairs[:, 0]], axis=1)
-    if periodic_pairs.any():
-        distances[periodic_pairs] = compute_periodic_distances(positions, box_vectors, pairs[periodic_pairs])
-    return distances
 
+    def __init__(self, fragments: list['Selection'], structure: 'Structure', distance_cutoff: float):
+        """Set the molecules to be checked. Molecules are made whole along their bonds, unless they are missing bonds."""
+        self.fragments = fragments
+        self.distance_cutoff = distance_cutoff
+        self.has_box = True
+        self.atom_indices = np.concatenate([fragment.atom_indices for fragment in fragments])
+        self.sizes = np.array([len(fragment) for fragment in fragments])
+        self.starts = np.cumsum(self.sizes) - self.sizes
+        new_indices = {int(atom_index): index for index, atom_index in enumerate(self.atom_indices)}
+        bonds = []
+        for atom_index in self.atom_indices:
+            atom_bonds = structure.bonds[atom_index]
+            bonds.append([] if atom_bonds == MISSING_BONDS else
+                [new_indices[bonded] for bonded in atom_bonds if bonded in new_indices])
+        self.bond_tree = find_bond_tree(bonds, SimpleNamespace(atom_count=len(bonds)))
+        self.previous_vectors, self.previous_closest_vectors = None, None
+        # Movement of every molecule in every frame, both as it is and using the closest periodic image
+        self.moves, self.closest_moves = [], []
+        # Change in the distance from every molecule to the previous one in every frame, as they are
+        self.distance_changes = []
 
-def get_pair_scales(
-    trajectory_filename: str,
-    pairs: np.ndarray,
-    periodic_pairs: np.ndarray,
-    snapshots: int,
-) -> np.ndarray:
-    """Find how much the distance of every pair usually changes from one frame to the next.
-    It is the median change in some jumps spread along the trajectory, so a few strange jumps do not affect it.
-    """
-    jump_frames = np.unique(np.linspace(1, snapshots - 1, SCALE_SAMPLED_JUMPS).astype(int))
-    changes = []
-    with mdt.formats.XTCTrajectoryFile(trajectory_filename) as reader:
-        for jump_frame in jump_frames:
-            reader.seek(jump_frame - 1)
-            xyz, _, _, boxes = reader.read(n_frames=2)
-            # Trajectories with no box have no periodic boundaries, as a box full of zeros
-            if boxes is None: boxes = np.zeros((2, 3, 3), dtype=np.float32)
-            previous_distances = compute_pair_distances(xyz[0], boxes[0], pairs, periodic_pairs)
-            distances = compute_pair_distances(xyz[1], boxes[1], pairs, periodic_pairs)
-            changes.append(np.abs(distances - previous_distances))
-    scales = np.median(changes, axis=0)
-    still_pairs = pairs[scales == 0]
-    if len(still_pairs) > 0:
-        raise ValueError(f'The distance between some pairs of atoms (e.g. atoms {still_pairs[0][0]} and {still_pairs[0][1]})'
-            ' does not change in most frames. Are there repeated frames in the trajectory?')
-    return scales
+    def add_frame(self, positions: np.ndarray, box_vectors: np.ndarray):
+        """Measure how much every molecule moved since the previous frame."""
+        box_vectors = box_vectors.astype(np.float64)
+        positions = positions[self.atom_indices].astype(np.float64)
+        # Boxes are not expected to be in some frames only
+        self.has_box = box_vectors.any()
+        if self.has_box: positions = make_fragments_whole(positions, box_vectors, self.bond_tree)
+        centers = np.add.reduceat(positions, self.starts, axis=0) / self.sizes[:, None]
+        vectors = np.diff(centers, axis=0)
+        closest_vectors = get_closest_vectors(vectors, box_vectors)
+        if self.previous_vectors is not None:
+            moves = np.linalg.norm(vectors - self.previous_vectors, axis=1)
+            # A molecule left boxes away moves a lot in every frame if the box turns (i.e. fitted trajectories), and this would hide its jumps
+            # So the movement is measured also between the closest images of both molecules, where it does not matter how far they are
+            # The movement as it is may be smaller when molecules are together but their centers are far (e.g. long molecules)
+            closest_moves = [np.linalg.norm(get_closest_vectors(vectors - self.previous_vectors, box_vectors), axis=1),
+                np.linalg.norm(get_closest_vectors(closest_vectors - self.previous_closest_vectors, box_vectors), axis=1)]
+            self.moves.append(moves)
+            self.distance_changes.append(np.abs(np.linalg.norm(vectors, axis=1) - np.linalg.norm(self.previous_vectors, axis=1)))
+            self.closest_moves.append(np.min(closest_moves, axis=0))
+        self.previous_vectors, self.previous_closest_vectors = vectors, closest_vectors
 
+    def find_jumps(self) -> tuple[np.ndarray, np.ndarray]:
+        """Get the frames after which there is a jump, starting at 1, and the biggest movement in every frame.
+        Without a box, a jump is just a distance changing more than the cutoff.
+        With a box, in a jump the molecule would have moved less using another periodic image, and it moved much more than it usually does.
+        """
+        if not self.has_box:
+            changes = np.array(self.distance_changes)
+            return np.flatnonzero((changes > self.distance_cutoff).any(axis=1)) + 1, changes.max(axis=1)
+        moves, closest_moves = np.array(self.moves), np.array(self.closest_moves)
+        usual_moves = np.median(closest_moves, axis=0)
+        jumps = (moves > closest_moves + XTC_PRECISION) & (moves > BOX_JUMP_RATIO * usual_moves)
+        # Movements which are not jumps are shown with their closest image so jumps are always the biggest ones
+        return np.flatnonzero(jumps.any(axis=1)) + 1, np.where(jumps, moves, closest_moves).max(axis=1)
 
-def fit_gamma_shape(log_ratio: float) -> float:
-    """Find the shape of the gamma distribution which fits best some values.
-    The log ratio is the log of the mean of the values minus the mean of the logs of the values.
-    It starts from an approximation which is then refined a few times.
-    """
-    shape = (3 - log_ratio + math.sqrt((log_ratio - 3) ** 2 + 24 * log_ratio)) / (12 * log_ratio)
-    for _ in range(10):
-        shape -= (math.log(shape) - special.digamma(shape) - log_ratio) / (1 / shape - special.polygamma(1, shape))
-    return shape
-
-
-def gamma_log_densities(values: np.ndarray, log_values: np.ndarray, shape: float, scale: float) -> np.ndarray:
-    """Get the log of the gamma distribution density for every value."""
-    return (shape - 1) * log_values - values / scale - shape * math.log(scale) - special.gammaln(shape)
-
-
-def check_bimodality(jumps: np.ndarray) -> tuple[float, np.ndarray, tuple[float, float]]:
-    """Check if jumps are split in two groups: normal jumps and bigger jumps.
-    When nothing is wrong squared jumps follow a gamma distribution: many small values and a tail of bigger values.
-    So we fit one gamma and two gammas and check how much better two gammas fit, as a BIC difference.
-    Both gammas have the same shape, so they differ only in the size of their jumps.
-    Return the bimodality score, the probability of every jump to be in the group of bigger jumps
-    and the average squared jump of each group, smaller group first.
-    """
-    values = jumps ** 2
-    # A jump may be exactly 0 because of the trajectory precision, but a gamma has no values at 0
-    values = np.maximum(values, values[values > 0].min())
-    log_values = np.log(values)
-    mean_log = log_values.mean()
-    # Fit one gamma
-    shape = fit_gamma_shape(math.log(values.mean()) - mean_log)
-    one_gamma_log_likelihood = gamma_log_densities(values, log_values, shape, values.mean() / shape).sum()
-    # Fit two gammas
-    # Every start puts a different number of the biggest jumps in the bigger group and the best fit is kept
-    best_log_likelihood = -np.inf
-    for start_fraction in TWO_GROUPS_START_FRACTIONS:
-        bigger_probabilities = (values >= np.quantile(values, 1 - start_fraction)).astype(float)
-        log_likelihood = -np.inf
-        for _ in range(TWO_GROUPS_MAX_ITERATIONS):
-            # Update the gammas according to which jumps are in every group
-            bigger_weight = bigger_probabilities.mean()
-            smaller_mean = np.average(values, weights=1 - bigger_probabilities)
-            bigger_mean = np.average(values, weights=bigger_probabilities)
-            shape = fit_gamma_shape(bigger_weight * math.log(bigger_mean)
-                + (1 - bigger_weight) * math.log(smaller_mean) - mean_log)
-            # Update which jumps are in every group according to the gammas
-            smaller_log_densities = math.log(1 - bigger_weight) + gamma_log_densities(values, log_values, shape, smaller_mean / shape)
-            bigger_log_densities = math.log(bigger_weight) + gamma_log_densities(values, log_values, shape, bigger_mean / shape)
-            total_log_densities = np.logaddexp(smaller_log_densities, bigger_log_densities)
-            bigger_probabilities = np.exp(bigger_log_densities - total_log_densities)
-            previous_log_likelihood = log_likelihood
-            log_likelihood = total_log_densities.sum()
-            if log_likelihood - previous_log_likelihood < TWO_GROUPS_TOLERANCE: break
-        if log_likelihood > best_log_likelihood:
-            best_log_likelihood = log_likelihood
-            best_fit = (bigger_probabilities, smaller_mean, bigger_mean)
-    bigger_probabilities, smaller_mean, bigger_mean = best_fit
-    # The group which starts with the biggest jumps may end up being the smaller one
-    if bigger_mean < smaller_mean:
-        bigger_probabilities = 1 - bigger_probabilities
-        smaller_mean, bigger_mean = bigger_mean, smaller_mean
-    # One gamma has 2 parameters (shape and scale) and two gammas have 4 (shape, two scales and the weight)
-    log_n = math.log(len(values))
-    one_gamma_bic = 2 * log_n - 2 * one_gamma_log_likelihood
-    two_gammas_bic = 4 * log_n - 2 * best_log_likelihood
-    return one_gamma_bic - two_gammas_bic, bigger_probabilities, (smaller_mean, bigger_mean)
-
-
-def pick_typical_jumps(report: dict) -> tuple[list[int], list[int]]:
-    """Pick the most typical jumps of every group, i.e. the ones closest to the average of their group.
-    Return the frame after every jump, starting at 0, with the most typical jump first.
-    """
-    values = report['scaled_jumps'] ** 2
-    is_bigger = report['bigger_probabilities'] > 0.5
-    picked_frames = []
-    for in_group, group_mean in zip([~is_bigger, is_bigger], report['group_means']):
-        group_indices = np.where(in_group)[0]
-        typical_indices = group_indices[np.argsort(np.abs(values[group_indices] - group_mean))]
-        picked_frames.append([int(index) + 1 for index in typical_indices[:SHOWN_JUMPS_PER_GROUP]])
-    return tuple(picked_frames)
+    def find_jumping_molecule(self, jump_frame: int) -> 'Selection':
+        """Get the molecule which moved the most to reach a frame, starting at 0."""
+        sizes = self.moves if self.has_box else self.distance_changes
+        return self.fragments[int(np.argmax(sizes[jump_frame - 1])) + 1]
 
 
 def find_jumping_atoms(
@@ -724,11 +686,10 @@ def find_jumping_atoms(
     fragment: 'Selection',
     pairs: Optional[np.ndarray],
     jump_frame: int,
-    periodic: bool,
 ) -> 'Selection':
     """Find the atoms of the bonds which change the most in a jump, from the previous frame to the jump frame.
     Fragments with a single atom have no bonds, so the atom itself is returned.
-    Distances use the closest periodic image only if periodic is set, as in the test (inter-fragment distances do not).
+    Distances use the closest periodic image, as in the test.
     """
     if pairs is None: return fragment
     with mdt.formats.XTCTrajectoryFile(trajectory_filename) as reader:
@@ -736,9 +697,8 @@ def find_jumping_atoms(
         xyz, _, _, boxes = reader.read(n_frames=2)
     # Trajectories with no box have no periodic boundaries, as a box full of zeros
     if boxes is None: boxes = np.zeros((2, 3, 3), dtype=np.float32)
-    periodic_pairs = np.full(len(pairs), periodic)
-    previous_distances = compute_pair_distances(xyz[0], boxes[0], pairs, periodic_pairs)
-    distances = compute_pair_distances(xyz[1], boxes[1], pairs, periodic_pairs)
+    previous_distances = compute_periodic_distances(xyz[0], boxes[0], pairs)
+    distances = compute_periodic_distances(xyz[1], boxes[1], pairs)
     changes = np.abs(distances - previous_distances)
     biggest_changes = np.argsort(-changes)[:HIGHLIGHTED_BONDS]
     # Keep only bonds which change at least half as much as the bond which changes the most
