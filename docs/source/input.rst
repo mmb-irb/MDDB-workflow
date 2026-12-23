@@ -959,7 +959,7 @@ Equivalent to the "-skip" ("--skip_frames") command line argument.
 
 Set which checkings are allowed to fail without killing the process.
 Set 'true' to allow all checkings to fail.
-Available checkings: stabonds, cohbonds, intrajrity, pbcontacts, elements, refseq, interact, ligands, lipids, chains, largeaa
+Available checkings: stabonds, cohbonds, intrajrity, pbcontacts, elements, refseq, interact, ligands, lipids, chains, largeaa, disulfide
 Equivalent to the "-m" ("--mercy") command line argument.
 
 

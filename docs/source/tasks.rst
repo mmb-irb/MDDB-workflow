@@ -17,6 +17,8 @@ These tasks are executed once per project:
 
 * ``inchikeys`` `[source] <https://github.com/mmb-irb/MDDB-workflow/blob/master/mddb_workflow/tools/get_inchi_keys.py#L149>`__: generate a dictionary mapping InChI keys to residue information for non-standard residues.  This function uses MDAnalysis to parse the input structure and topology files and identifies residues that are not classified as 'ion', 'solvent', 'nucleic', or 'protein'. For each identified residue, it converts the structure to RDKit format to obtain the InChI key and InChI string. The resulting data is stored in dictionaries to map InChI keys to residue details and residue names to InChI keys. PDB coordinates are necessary to distinguish stereoisomers. 
 
+* ``disulfide`` `[source] <https://github.com/mmb-irb/MDDB-workflow/blob/master/mddb_workflow/tools/check_disulfides.py>`__: check that disulfide bonds in UniProt and in the PDB are also in the system.
+
 * ``inchimap`` `[source] <https://github.com/mmb-irb/MDDB-workflow/blob/master/mddb_workflow/tools/get_inchi_keys.py#L314>`__: generate InChI references for the database.
 
 * ``inputs`` `[source] <https://github.com/mmb-irb/MDDB-workflow/blob/master/mddb_workflow/mwf.py#L1475>`__: set a function to load the inputs yaml file.
@@ -143,7 +145,7 @@ These are predefined groups of tasks that can be specified with a single flag.
 
 * ``meta`` (``pmeta``, ``mdmeta``): run project and md metadata analyses.
 
-* ``network`` (``resmap``, ``ligmap``, ``lipmap``, ``chains``, ``pdbs``, ``memmap``): run dependencies which require internet connection.
+* ``network`` (``resmap``, ``ligmap``, ``lipmap``, ``chains``, ``pdbs``, ``memmap``, ``disulfide``): run dependencies which require internet connection.
 
 * ``minimal`` (``pmeta``, ``mdmeta``, ``stopology``): run dependencies required by the web client to work.
 

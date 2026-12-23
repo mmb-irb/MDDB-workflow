@@ -266,6 +266,19 @@ These are the available tests:
   If this process is allowed to fail then the unmatched protein region will remain with no UniProt reference.
   Note that proteins which are not to match anything such as antibodies or artifical constructs are to be tagged as 'no referable' in the inputs file.
 
+- **disulfide** - Disulfide bonds (mercy only)
+
+  Make sure known disulfide bonds are in the system.
+  If a disulfide bond in UniProt is missing in the system then the test fails.
+  Bonds with a description in UniProt (e.g. redox-active) happen only in some conditions, so they are only logged.
+  If there is any mutation closer than 10 Å to the missing bond then it is also only logged and the test is not applicable.
+  Bonds are searched in the PDB as well, since UniProt does not have all the residues bonded between different proteins.
+  The PDB ids in the inputs file are used. If there are none then PDB entries with the same UniProt ids are searched.
+  Two cysteines are considered to be bonded in the PDB when their sulfurs are closer than 3 Å.
+  If one of these bonds is missing then there is a warning in the metadata, but the test does not fail.
+  The test is not applicable if there is no known bond to be checked.
+  This test requires internet connection, so it is not part of the input files processing.
+
 - **interact** - Stable interactions (mercy only)
 
   Make sure defined interactions are actually happening and stable enough to be computed.

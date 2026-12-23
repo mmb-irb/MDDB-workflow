@@ -180,6 +180,8 @@ TRAJECTORY_INTEGRITY_VIEW_FILENAME = '.trajectory_integrity_jump.tcl'
 STABLE_BONDS_VIEW_FILENAME = '.stable_bonds.tcl'
 # VMD script to see the atoms with a wrong number of bonds, written when the coherent bonds test fails
 COHERENT_BONDS_VIEW_FILENAME = '.coherent_bonds.tcl'
+# VMD script to see the missing disulfide bonds, written when the disulfide bonds test fails
+DISULFIDE_BONDS_VIEW_FILENAME = '.disulfide_bonds.tcl'
 # VMD script to see the molecule whose InChI could not be found
 INCHI_FAILURE_VIEW_FILENAME = '.inchi_failure.tcl'
 
@@ -317,11 +319,12 @@ LIPIDS_MATCH_FLAG = 'lipids'
 CHAINS_ANALYSIS = 'chains'
 FAITH_BYPASS = 'faith'
 LARGE_AMINOACID_FLAG = 'largeaa'
+DISULFIDE_BONDS_FLAG = 'disulfide'
 
 # State all the available checkings, which may be trusted
 AVAILABLE_CHECKINGS = [STABLE_BONDS_FLAG, COHERENT_BONDS_FLAG, TRAJECTORY_INTEGRITY_FLAG, CROSS_PBC_FLAG]
 # State all critical process failures, which are to be lethal for the workflow unless mercy is given
-AVAILABLE_FAILURES = AVAILABLE_CHECKINGS + [CORRECT_ELEMENTS, REFERENCE_SEQUENCE_FLAG, STABLE_INTERACTIONS_FLAG, LIGANDS_MATCH_FLAG, LIPIDS_MATCH_FLAG, CHAINS_ANALYSIS, LARGE_AMINOACID_FLAG]
+AVAILABLE_FAILURES = AVAILABLE_CHECKINGS + [CORRECT_ELEMENTS, REFERENCE_SEQUENCE_FLAG, STABLE_INTERACTIONS_FLAG, LIGANDS_MATCH_FLAG, LIPIDS_MATCH_FLAG, CHAINS_ANALYSIS, LARGE_AMINOACID_FLAG, DISULFIDE_BONDS_FLAG]
 
 # Set which tests are to be run when some input files are modified
 STRUCTURE_TESTS = [STABLE_BONDS_FLAG, COHERENT_BONDS_FLAG]
@@ -360,6 +363,7 @@ NICE_NAMES = {
     LIPIDS_MATCH_FLAG: 'Fatty residues matched to lipids',
     CHAINS_ANALYSIS: 'Chains analysis',
     LARGE_AMINOACID_FLAG: 'Aminoacid number of atoms check',
+    DISULFIDE_BONDS_FLAG: 'Disulfide bonds test',
 }
 
 # List supported formats

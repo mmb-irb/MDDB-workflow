@@ -45,6 +45,7 @@ from mddb_workflow.tools.generate_metadata import prepare_project_metadata, gene
 from mddb_workflow.tools.chains import prepare_chain_references
 from mddb_workflow.tools.generate_pdb_references import prepare_pdb_references
 from mddb_workflow.tools.generate_map import generate_protein_mapping
+from mddb_workflow.tools.check_disulfides import check_disulfides
 from mddb_workflow.tools.multimerism import get_chain_contacts
 from mddb_workflow.tools.get_inchi_keys import generate_inchikeys, generate_inchi_references
 from mddb_workflow.tools.get_lipids import generate_lipid_references
@@ -2578,6 +2579,10 @@ class Project:
     get_protein_references_file = get_protein_map.get_output_file_getter('protein_references_file')
     protein_references_file = property(get_protein_references_file, None, None, "File including protein refereces data mined from UniProt (read only)")
 
+    # Check that disulfide bonds in UniProt and in the PDB are also in the system
+    # This is not part of the input files processing since it requires internet connection
+    check_disulfide_bonds = Task('disulfide', 'Disulfide bonds test', check_disulfides)
+
     get_chain_references = Task('chains', 'Chain references', prepare_chain_references,
         output_filenames={'chains_references_file': OUTPUT_CHAINS_FILENAME})
 
@@ -2728,7 +2733,7 @@ class TaskResolver:
         'download': list(input_files.keys()),
         'setup': list(processed_files.keys()),
         'meta': ['pmeta', 'mdmeta'],
-        'network': ['resmap', 'ligmap', 'lipmap', 'chains', 'pdbs', 'memmap'],
+        'network': ['resmap', 'ligmap', 'lipmap', 'chains', 'pdbs', 'memmap', 'disulfide'],
         'minimal': ['pmeta', 'mdmeta', 'stopology'],
         'interdeps': ['inter', 'pairwise', 'hbonds', 'energies', 'perres', 'clusters', 'dist'],
         'membs': ['memmap', 'density', 'thickness', 'apl', 'lorder', 'linter', 'channels']
@@ -2740,7 +2745,7 @@ class TaskResolver:
         'density', 'thickness', 'apl', 'lorder', 'linter'
     ]
 
-    DEFAULT_PROJECT_TASKS = ['stopology', 'screenshot', 'pmeta', 'pdbs', 'chains']
+    DEFAULT_PROJECT_TASKS = ['disulfide', 'stopology', 'screenshot', 'pmeta', 'pdbs', 'chains']
     DEFAULT_MD_TASKS = ['inpro', 'mdmeta', 'inter']
 
     def __init__(
@@ -2833,7 +2838,9 @@ class TaskResolver:
     @property
     def project_tasks(self) -> list[str]:
         """Tasks that apply to the project level."""
-        return [t for t in self.tasks if t in self.project_requestables]
+        tasks = [t for t in self.tasks if t in self.project_requestables]
+        # The disulfide bonds test goes first since the project metadata includes its warnings
+        return sorted(tasks, key=lambda task: task != 'disulfide')
 
     @property
     def md_tasks(self) -> list[str]:

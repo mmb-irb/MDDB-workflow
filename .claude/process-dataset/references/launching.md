@@ -215,7 +215,7 @@ newer workflow, typically to fix trajectories that look wrong in the web client.
 - **`-t/--trust <checks>`** skips checks; **`-m/--mercy <checks>`** lets them fail without stopping the
   run. Checks: `stabonds`, `cohbonds`, `intrajrity` (trajectory integrity: sudden jumps, permanent
   fragment breaks), `pbcontacts` (contacts across the box); mercy also accepts `elements`, `refseq`,
-  `interact`, `ligands`, `lipids`, `chains`, `largeaa`. Failed checks under mercy become warnings that
+  `interact`, `ligands`, `lipids`, `chains`, `largeaa`, `disulfide`. Failed checks under mercy become warnings that
   `mwf ds ls -wn <tag>` finds afterwards.
 
 ## Controlling scope and dry-running
