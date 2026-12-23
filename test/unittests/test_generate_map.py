@@ -90,3 +90,25 @@ def test_align_ambiguous_residue_letters():
     mapping, _ = align(new, fragment)
     start = new.index('IIGGR') + 1
     assert mapping == [None if letter in 'ZJ' else start + i for i, letter in enumerate(fragment)]
+
+
+# Human FABP4 (P15090) first residues
+FABP4 = 'MCDAFVGTWKLVSSENFDDYMKEVGVGFATRKVAGMAKPNMIISVNGDVITIKSESTFKN'
+
+
+@pytest.mark.parametrize('sequence, expected', [
+    (FABP4, list(range(1, 61))),
+    # Residues missing in the system
+    (FABP4[10:], list(range(11, 61))),
+    (FABP4[:20] + FABP4[30:], [*range(1, 21), *range(31, 61)]),
+    # A mutation, also in the first residue
+    ('A' + FABP4[1:30] + 'W' + FABP4[31:], list(range(1, 61))),
+    # Residues which are not in the reference: a tag at the start (e.g. MDDB A0GSF), an insertion and a tag at the end
+    ('RGSH' + FABP4, [None] * 4 + list(range(1, 61))),
+    (FABP4[:30] + 'GGSGG' + FABP4[30:], [*range(1, 31), *[None] * 5, *range(31, 61)]),
+    (FABP4 + 'HHHHHH', [*range(1, 61), *[None] * 6]),
+])
+def test_align_numbers(sequence: str, expected: list):
+    """Numbers are the ones in the reference, even if the system has residues which are not there."""
+    mapping, _ = align(FABP4, sequence)
+    assert mapping == expected

@@ -628,8 +628,9 @@ aligner.extend_gap_score = -0.5
 def align(ref_sequence: str, new_sequence: str, verbose: bool = False) -> Optional[tuple[list, float]]:
     """Align two aminoacid sequences.
 
-    Return a list with the reference residue indexes (values)
+    Return a list with the reference residue numbers, starting at 1 (values)
     which match each new sequence residues indexes (indexes)
+    Residues which are not in the reference (e.g. tags) have no number (None)
     Return also the score of the alignment
     Return None when there is not valid alignment at all
     Set verbose = True to see a visual summary of the sequence alignments in the logs.
@@ -673,7 +674,7 @@ def align(ref_sequence: str, new_sequence: str, verbose: bool = False) -> Option
     best_alignment_with_gaps = add_leading_and_trailing_gaps(best_alignment)
     # Extract the allignment sequences
     # aligned_ref, aligned_sequence = best_alignment_with_gaps.sequences
-    # aligned_ref = best_alignment_with_gaps[0] # AGUS: Puede ser útil en el futuro
+    aligned_ref = best_alignment_with_gaps[0]
     aligned_sequence = best_alignment_with_gaps[1]
     # Obtain the score of the alignment
     score = best_alignment.score
@@ -697,7 +698,11 @@ def align(ref_sequence: str, new_sequence: str, verbose: bool = False) -> Option
     # Match each residue
     aligned_mapping = []
     aligned_index = 0
-    for position, letter in enumerate(aligned_sequence):
+    # Count reference residues, since positions in the alignment also include gaps in the reference
+    # WARNING: Counts start at 1, not 0, as uniprot residue counts do
+    reference_number = 0
+    for position, (reference_letter, letter) in enumerate(zip(aligned_ref, aligned_sequence)):
+        if reference_letter != '-': reference_number += 1
         # Guions are skipped
         if letter == '-':
             continue
@@ -710,9 +715,9 @@ def align(ref_sequence: str, new_sequence: str, verbose: bool = False) -> Option
             aligned_mapping.append(None)
             aligned_index += 1
             continue
-        # Otherwise add the equivalent aligned index to the mapping
-        # WARNING: Add +1 since uniprot residue counts start at 1, not 0
-        aligned_mapping.append(position + 1)
+        # Residues which are not in the reference have no number
+        # Otherwise add the equivalent reference number to the mapping
+        aligned_mapping.append(None if reference_letter == '-' else reference_number)
         aligned_index += 1
 
     return aligned_mapping, normalized_score
